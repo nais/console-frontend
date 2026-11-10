@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { isRetiredVulnerabilityIssue } from '#lib/domain/issues/retiredVulnerabilityIssues.js';
 	import { Alert, Badge, Heading, ShButton, ShInput, Tag } from '#lib/shadcn/ui/index.js';
-	import { MagnifyingGlassIcon, PlusIcon } from '#lib/icons/index.js';
+	import { MagnifyingGlassIcon, PlusIcon, TreePine } from '#lib/icons/index.js';
 	import { envTagVariant } from '#lib/envTagVariant.js';
+	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import Collection from '#lib/ui/Collection.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
@@ -17,6 +18,7 @@
 	import Onboarding from './Onboarding.svelte';
 
 	let { data }: PageProps = $props();
+	const holidaySeason = $derived(holidayPreview.isActive(data.holidaySeason));
 	let { UserTeams, HomeAttention, HomeActivity, HomeTeamSummaries } = $derived(data);
 	const uid = $props.id();
 	let teamFilter = $state('');
@@ -98,8 +100,14 @@
 			</aside>
 		</div>
 	{:else}
-		<header class="home-header">
+		<header class={['home-header', { 'holiday-header': holidaySeason }]}>
 			<Heading as="h1" size="xlarge">Your overview</Heading>
+			{#if holidaySeason}
+				<div class="holiday-greeting">
+					<TreePine aria-hidden="true" />
+					<p>Happy holidays &mdash; and may your deployments be uneventful.</p>
+				</div>
+			{/if}
 			<p>
 				{quietAttention
 					? 'No critical issues across your teams.'
@@ -276,6 +284,39 @@
 	.home-header p {
 		margin-top: var(--nais-space-6);
 	}
+
+	.holiday-header {
+		padding: var(--nais-space-24);
+		border: var(--sh-border-width) solid var(--border);
+		border-inline-start: var(--nais-space-4) solid var(--success);
+		border-radius: var(--nais-radius-12);
+		background:
+			radial-gradient(
+				ellipse at top right,
+				color-mix(in srgb, var(--warning-muted) 65%, transparent),
+				transparent 65%
+			),
+			linear-gradient(110deg, var(--card), var(--success-muted));
+	}
+
+	.holiday-greeting {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--nais-space-8);
+		margin-top: var(--nais-space-8);
+	}
+
+	.holiday-greeting :global(svg) {
+		flex-shrink: 0;
+		width: var(--nais-space-20);
+		height: var(--nais-space-20);
+		color: var(--success);
+	}
+
+	.holiday-greeting p {
+		margin: 0;
+	}
+
 	.heading-title,
 	.entry-context {
 		gap: var(--nais-space-8);

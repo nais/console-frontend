@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { LeaveIcon, MoonIcon, SunIcon } from '#lib/icons/index.js';
+	import { LeaveIcon, MoonIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
+	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
 	import {
 		ActionMenu,
 		ActionMenuDivider,
@@ -12,9 +13,11 @@
 	import type { Snippet } from 'svelte';
 
 	let {
-		trigger
+		trigger,
+		holidaySeason = false
 	}: {
 		trigger: Snippet<[Record<string, unknown>]>;
+		holidaySeason?: boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -48,6 +51,15 @@
 	</ActionMenuRadioGroup>
 	{#if saveError}
 		<Alert variant="error" size="small">{saveError}</Alert>
+	{/if}
+	{#if holidaySeason}
+		<ActionMenuDivider />
+		<ActionMenuItem
+			icon={holidayMotion.paused ? PlayIcon : Pause}
+			onselect={() => holidayMotion.toggle()}
+		>
+			{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
+		</ActionMenuItem>
 	{/if}
 	<ActionMenuDivider />
 	<ActionMenuItem href="/oauth2/logout" icon={LeaveIcon} data-sveltekit-reload>

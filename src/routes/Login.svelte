@@ -2,6 +2,10 @@
 	import { page } from '$app/state';
 	import { Alert, Button, CopyButton, Heading, TextField } from '#lib/shadcn/ui/index.js';
 	import { CheckmarkCircleIcon } from '#lib/icons/index.js';
+	import HolidayLights from '#lib/ui/HolidayLights.svelte';
+	import HolidaySnow from '#lib/ui/HolidaySnow.svelte';
+	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
+	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import Logo from '../Logo.svelte';
 	import { isNaisdevice } from './Naisdevice.svelte';
 
@@ -10,6 +14,7 @@
 	};
 
 	let { userAgent }: { userAgent: string } = $props();
+	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
 
 	let chromiumBasedOnMac: boolean = $derived(
 		userAgent.indexOf('Chrome/') > 0 && userAgent.indexOf('Mac') > -1
@@ -26,6 +31,11 @@
 	</style>
 </svelte:head>
 
+{#if holidaySeason}
+	<HolidaySnow />
+	<HolidayLights />
+{/if}
+
 <div class="wrapper">
 	<div class="login">
 		{#if isNaisdevice()}
@@ -36,7 +46,7 @@
 		{/if}
 
 		<Heading as="h1" size="large" spacing>
-			<Logo height=".8em" />
+			<Logo height=".8em" holiday={holidaySeason} />
 			Nais Console
 		</Heading>
 		{#if page.url.searchParams?.get('error')}
@@ -57,6 +67,14 @@
 		<Button as="a" href="/oauth2/login?redirect_uri={redirectPath(page.url)}" variant="primary">
 			Log in to Nais Console
 		</Button>
+
+		{#if holidaySeason}
+			<div class="holiday-motion-control">
+				<Button variant="tertiary" size="xsmall" onclick={() => holidayMotion.toggle()}>
+					{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
+				</Button>
+			</div>
+		{/if}
 
 		{#if isNaisdevice() && chromiumBasedOnMac}
 			<p class="help">
@@ -95,6 +113,10 @@
 	.login {
 		text-align: center;
 		max-width: 800px;
+	}
+
+	.holiday-motion-control {
+		margin-top: var(--nais-space-16);
 	}
 
 	.naisdevice-banner {

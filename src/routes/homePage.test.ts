@@ -28,6 +28,7 @@ function mockStore<S extends Readable<object>>(store: S, overrides: Partial<Stor
 }
 
 interface HomePageOptions {
+	holidaySeason?: boolean;
 	totalTeams?: number;
 	attentionError?: boolean;
 	activityError?: boolean;
@@ -41,6 +42,7 @@ interface HomePageOptions {
 }
 
 function pageData({
+	holidaySeason = false,
 	totalTeams = 1,
 	attentionError = false,
 	activityError = false,
@@ -61,6 +63,7 @@ function pageData({
 		reconcilerStatusError: null,
 		githubOrganization: 'test',
 		theme: 'light',
+		holidaySeason,
 		userAgent: '',
 		meta: {},
 		UserInfo: new UserInfoStore(),
@@ -193,6 +196,31 @@ test.each([
 ])('normalizes rendered HTML comments in %s', (html, expected) => {
 	expect(normalizeHtml(html)).toBe(expected);
 });
+
+test('does not show the holiday greeting outside the season', async () => {
+	const html = await body();
+	expect(html).not.toContain('Happy holidays');
+	expect(html).not.toContain('holiday-header');
+	expect(html).not.toContain('holiday-greeting');
+});
+
+test.each([0, 3])(
+	'keeps operational messages alongside the holiday greeting (%i critical)',
+	async (criticalCount) => {
+		const html = await body({ holidaySeason: true, criticalCount });
+
+		expect(html).toContain('Happy holidays');
+		expect(html).toContain('and may your deployments be uneventful.');
+		expect(html).toContain('holiday-header');
+		expect(html).toContain('holiday-greeting');
+		if (criticalCount > 0) {
+			expect(html).toContain('Needs attention');
+			expect(html).toContain('Application is not running');
+		} else {
+			expect(html).toContain('No critical issues across your teams.');
+		}
+	}
+);
 
 test('prioritizes teams and pins over activity while keeping zero-state information quiet', async () => {
 	const html = await body();

@@ -11,7 +11,10 @@
 	import { ActionMenu, ActionMenuItem, Button, Theme } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ErrorIndicator from '#lib/ui/ErrorIndicator.svelte';
+	import HolidayLights from '#lib/ui/HolidayLights.svelte';
+	import HolidaySnow from '#lib/ui/HolidaySnow.svelte';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
+	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import UserSettingsMenu from './UserSettingsMenu.svelte';
 
 	import {
@@ -94,6 +97,7 @@
 	let teamSearchTimeout: ReturnType<typeof setTimeout> | undefined;
 	let teamSearchRequest = 0;
 	let loadingMoreTeams: ReturnType<NonNullable<Props['loadMoreTeams']>> | undefined;
+	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
 
 	const isMac = browser && navigator.platform === 'MacIntel';
 
@@ -249,7 +253,10 @@
 
 <div class="sh-shell">
 	<a href={`#${uid}-main`} class="skip-link">Skip to content</a>
-	<header class="sh-topnav">
+	{#if holidaySeason}
+		<HolidaySnow />
+	{/if}
+	<header class={['sh-topnav', { holiday: holidaySeason }]}>
 		<div class="topnav-left">
 			<button
 				type="button"
@@ -263,7 +270,7 @@
 			</button>
 
 			<a href="/" class="brand-link" title="Nais Console">
-				<Logo height="22px" />
+				<Logo height="22px" holiday={holidaySeason} />
 				<span class="brand-title">Nais Console</span>
 			</a>
 
@@ -499,7 +506,7 @@
 			</button>
 
 			<div class="user-pill" title={user?.name}>
-				<UserSettingsMenu>
+				<UserSettingsMenu {holidaySeason}>
 					{#snippet trigger(props)}
 						<Button
 							{...props}
@@ -521,6 +528,11 @@
 				</UserSettingsMenu>
 			</div>
 		</div>
+		{#if holidaySeason}
+			<div class="seasonal-lights">
+				<HolidayLights />
+			</div>
+		{/if}
 	</header>
 
 	<div class="sh-body">
@@ -591,6 +603,22 @@
 		gap: var(--nais-space-16);
 		background-color: var(--card);
 		border-bottom: 1px solid var(--border);
+	}
+
+	.sh-topnav.holiday {
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--success-muted) 40%, var(--card)),
+			var(--card) 45%,
+			color-mix(in srgb, var(--warning-muted) 35%, var(--card))
+		);
+	}
+
+	.seasonal-lights {
+		position: absolute;
+		inset-inline: 0;
+		top: 100%;
+		pointer-events: none;
 	}
 
 	.topnav-left {
