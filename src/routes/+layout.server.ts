@@ -24,6 +24,7 @@ export async function load(event) {
 		githubOrganization: event.locals.githubOrganization,
 		theme: theme as 'dark' | 'light',
 		holidaySeason: holidayPreview || month === 11 || (month === 0 && today.getUTCDate() <= 6),
+		adventDate: today.toISOString().slice(0, 10),
 		userAgent: event.request.headers.get('user-agent') || 'unknown'
 	};
 }

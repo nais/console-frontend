@@ -3,6 +3,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { apmServicesURL, docURL, tenantURL } from '#lib/doc.js';
+	import { getAdventCalendar } from '#lib/domain/advent/calendar.js';
 	import SearchModal from '#lib/domain/search/SearchModal.svelte';
 	import Feedback from '#lib/feedback/Feedback.svelte';
 	import GrafanaIcon from '#lib/icons/GrafanaIcon.svelte';
@@ -98,6 +99,9 @@
 	let teamSearchRequest = 0;
 	let loadingMoreTeams: ReturnType<NonNullable<Props['loadMoreTeams']>> | undefined;
 	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
+	const advent = $derived(
+		getAdventCalendar(page.data.adventDate, page.url.searchParams.get('day'))
+	);
 
 	const isMac = browser && navigator.platform === 'MacIntel';
 
@@ -506,7 +510,10 @@
 			</button>
 
 			<div class="user-pill" title={user?.name}>
-				<UserSettingsMenu {holidaySeason}>
+				<UserSettingsMenu
+					{holidaySeason}
+					adventHref={advent.unlockedDays ? advent.href : undefined}
+				>
 					{#snippet trigger(props)}
 						<Button
 							{...props}

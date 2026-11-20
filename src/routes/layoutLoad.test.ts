@@ -22,6 +22,7 @@ const event = {
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason: false,
+		adventDate: '2026-11-12',
 		userAgent: ''
 	},
 	url: new URL('http://localhost/'),

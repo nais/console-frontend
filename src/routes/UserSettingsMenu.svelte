@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LeaveIcon, MoonIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
+	import { LeaveIcon, MoonIcon, PackageIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
 	import {
@@ -14,10 +14,12 @@
 
 	let {
 		trigger,
-		holidaySeason = false
+		holidaySeason = false,
+		adventHref
 	}: {
 		trigger: Snippet<[Record<string, unknown>]>;
 		holidaySeason?: boolean;
+		adventHref?: string;
 	} = $props();
 
 	let open = $state(false);
@@ -60,6 +62,9 @@
 		>
 			{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
 		</ActionMenuItem>
+	{/if}
+	{#if adventHref}
+		<ActionMenuItem href={adventHref} icon={PackageIcon}>Advent calendar</ActionMenuItem>
 	{/if}
 	<ActionMenuDivider />
 	<ActionMenuItem href="/oauth2/logout" icon={LeaveIcon} data-sveltekit-reload>

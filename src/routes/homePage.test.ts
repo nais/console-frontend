@@ -64,6 +64,7 @@ function pageData({
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason,
+		adventDate: '2026-11-12',
 		userAgent: '',
 		meta: {},
 		UserInfo: new UserInfoStore(),
