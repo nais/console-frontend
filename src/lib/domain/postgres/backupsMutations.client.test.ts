@@ -100,6 +100,7 @@ function mountPage(
 		});
 		cleanup = () => unmount(component);
 	} else {
+		page.url = new URL(`https://console.test/team/${page.params.team}/postgres?view=backups`);
 		const component = mount(TeamPostgresPage, {
 			target: document.body,
 			props: {
