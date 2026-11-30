@@ -7,18 +7,26 @@
 		sort,
 		onsortchange,
 		header,
-		children
+		children,
+		interactive = true
 	}: {
 		label: string;
 		sort?: TableSortState;
 		onsortchange?: (key: string) => void;
 		header: Snippet;
 		children: Snippet;
+		interactive?: boolean;
 	} = $props();
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus enables native horizontal scrolling.) -->
-<div class="table-scroll resource-table" role="region" aria-label={label} tabindex="0">
+<div
+	class="table-scroll resource-table"
+	class:interactive
+	role="region"
+	aria-label={label}
+	tabindex="0"
+>
 	<Table size="medium" {sort} {onsortchange}>
 		<Thead>
 			<Tr>{@render header()}</Tr>
@@ -81,7 +89,7 @@
 		border-bottom: none;
 	}
 
-	.resource-table :global(tbody tr:hover) {
+	.resource-table.interactive :global(tbody tr:hover) {
 		background-color: var(--card-hover);
 	}
 

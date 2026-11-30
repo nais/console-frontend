@@ -1,3 +1,4 @@
+import { page } from '$app/state';
 import { TeamPostgresStore } from '$houdini';
 import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
@@ -128,6 +129,7 @@ describe('Postgres table', () => {
 					teamEnvironment: { environment: { name: 'dev-gcp' } }
 				}
 			];
+			page.url.searchParams.set('view', 'backups');
 			const { body } = await renderPage();
 
 			expect(body).toContain('frogres-dr-1');
@@ -138,6 +140,7 @@ describe('Postgres table', () => {
 				'href="/team/test/postgres/create?environment=dev-gcp&amp;backup=frogres-dr-1&amp;mode=backup"'
 			);
 		} finally {
+			page.url.searchParams.delete('view');
 			vi.useRealTimers();
 		}
 	});

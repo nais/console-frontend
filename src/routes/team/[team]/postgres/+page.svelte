@@ -27,12 +27,13 @@
 		Checkbox,
 		Loader,
 		StatusIndicator,
+		NavTabs,
 		Tag,
 		Td,
 		Th,
 		Tr
 	} from '#lib/shadcn/ui/index.js';
-	import { FunnelIcon } from '#lib/icons/index.js';
+	import { FunnelIcon, PlusIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -72,6 +73,13 @@
 	const selectedEnvironments = $derived(
 		page.url.searchParams.get('environments')?.split(',').filter(Boolean) ?? []
 	);
+	const view = $derived(page.url.searchParams.get('view') === 'backups' ? 'backups' : 'postgres');
+	function viewHref(next: 'postgres' | 'backups') {
+		const entries = [...page.url.searchParams].filter(([key]) => key !== 'view');
+		if (next === 'backups') entries.push(['view', 'backups']);
+		const query = new URLSearchParams(entries).toString();
+		return query ? `${page.url.pathname}?${query}` : page.url.pathname;
+	}
 	const selectedLabels = $derived(
 		page.url.searchParams.get('labels')?.split(',').filter(Boolean) ?? []
 	);
@@ -136,8 +144,36 @@
 	</div>
 {:else if $TeamPostgres.data}
 	{const postgreses = $derived($TeamPostgres.data.team.postgreses)}
-	<div class="layout-two-column">
+	{#if backups}
+		<NavTabs
+			items={[
+				{ value: 'postgres', label: 'Postgres', href: viewHref('postgres') },
+				{ value: 'backups', label: 'Backups', href: viewHref('backups') }
+			]}
+			value={view}
+			ariaLabel="Postgres views"
+		/>
+	{/if}
+	<div class="layout-two-column" class:tab-content={!!backups}>
 		<div>
+			{#if backups && view === 'backups'}
+				{@render backupList(backups)}
+			{:else}
+				{@render postgresList()}
+			{/if}
+		</div>
+		{#snippet filtersToggle()}
+			<button
+				type="button"
+				class="sidebar-toggle"
+				aria-expanded={filtersOpen}
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<FunnelIcon aria-hidden="true" style="font-size: var(--sh-font-size-base)" />
+				Filters
+			</button>
+		{/snippet}
+		{#snippet postgresList()}
 			<Collection
 				title="Postgres"
 				icon={PostgreSQLIcon}
@@ -150,18 +186,11 @@
 							as="a"
 							href="/team/{page.params.team}/postgres/create"
 							size="small"
-							variant="secondary">Create Postgres</Button
+							variant="secondary"
+							icon={PlusIcon}>Create Postgres</Button
 						>
 					{/if}
-					<button
-						type="button"
-						class="sidebar-toggle"
-						aria-expanded={filtersOpen}
-						onclick={() => (filtersOpen = !filtersOpen)}
-					>
-						<FunnelIcon aria-hidden="true" style="font-size: var(--sh-font-size-base)" />
-						Filters
-					</button>
+					{@render filtersToggle()}
 				{/snippet}
 				{#if postgreses.pageInfo.totalCount > 0}
 					<ResourceTable label="Postgres">
@@ -230,53 +259,52 @@
 						)
 				}}
 			/>
-
-			{#if backups}
-				<div class="backups-section">
-					<Collection
-						title="Backups"
-						icon={PostgreSQLIcon}
-						headerBorder={false}
-						count={backupCount}
-					>
-						{#if filteredBackups.length > 0}
-							<PostgresBackupsTable
-								backups={filteredBackups}
-								teamSlug={page.params.team!}
-								showSource
-								canManage
-								ondelete={(backup) =>
-									(backupToDelete = {
-										backup,
-										teamSlug: data.teamSlug,
-										pathname: page.url.pathname
-									})}
-							/>
-						{:else}
-							<EmptyState
-								title="No backups."
-								description="Backups remain available here even after their source Postgres database is deleted."
-							/>
-						{/if}
-					</Collection>
-					<Pagination
-						page={backups.pageInfo}
-						loaders={{
-							loadPreviousPage: () =>
-								changeParams(
-									{ backupAfter: '', backupBefore: backups.pageInfo.startCursor ?? '' },
-									{ noScroll: true }
-								),
-							loadNextPage: () =>
-								changeParams(
-									{ backupBefore: '', backupAfter: backups.pageInfo.endCursor ?? '' },
-									{ noScroll: true }
-								)
-						}}
-					/>
-				</div>
-			{/if}
-		</div>
+		{/snippet}
+		{#snippet backupList(
+			backups: NonNullable<typeof $TeamPostgres.data>['team']['postgresBackups']
+		)}
+			<div>
+				<Collection title="Backups" icon={PostgreSQLIcon} headerBorder={false} count={backupCount}>
+					{#snippet actions()}
+						{@render filtersToggle()}
+					{/snippet}
+					{#if filteredBackups.length > 0}
+						<PostgresBackupsTable
+							backups={filteredBackups}
+							teamSlug={page.params.team!}
+							showSource
+							canManage
+							ondelete={(backup) =>
+								(backupToDelete = {
+									backup,
+									teamSlug: data.teamSlug,
+									pathname: page.url.pathname
+								})}
+						/>
+					{:else}
+						<EmptyState
+							title="No backups."
+							description="Backups remain available here even after their source Postgres database is deleted."
+						/>
+					{/if}
+				</Collection>
+				<Pagination
+					page={backups.pageInfo}
+					loaders={{
+						loadPreviousPage: () =>
+							changeParams(
+								{ backupAfter: '', backupBefore: backups.pageInfo.startCursor ?? '' },
+								{ noScroll: true }
+							),
+						loadNextPage: () =>
+							changeParams(
+								{ backupBefore: '', backupAfter: backups.pageInfo.endCursor ?? '' },
+								{ noScroll: true }
+							)
+					}}
+				/>
+			</div>
+		{/snippet}
 		<CollapsibleSidebar bind:open={filtersOpen}>
 			<SurfaceCard title="Filters">
 				<details class="filter-section" open>
@@ -293,7 +321,7 @@
 						{/each}
 					</div>
 				</details>
-				{#if postgreses.facets.labels.length > 0}
+				{#if view === 'postgres' && postgreses.facets.labels.length > 0}
 					<LabelFacets
 						labels={postgreses.facets.labels}
 						{selectedLabels}
@@ -333,9 +361,5 @@
 <style>
 	.deletion-alert {
 		margin-bottom: var(--nais-space-24);
-	}
-
-	.backups-section {
-		margin-top: var(--nais-space-24);
 	}
 </style>
