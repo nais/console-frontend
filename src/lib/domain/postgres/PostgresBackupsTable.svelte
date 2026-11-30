@@ -54,7 +54,7 @@
 		{/if}
 	{/snippet}
 	{#each backups as backup (backup.id)}
-		<Tr>
+		<Tr shadeOnHover={false}>
 			<Td>
 				<div class="status-cell">
 					{#if backup.errorMessage}

@@ -162,6 +162,17 @@
 				{@render postgresList()}
 			{/if}
 		</div>
+		{#snippet filtersToggle()}
+			<button
+				type="button"
+				class="sidebar-toggle"
+				aria-expanded={filtersOpen}
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<FunnelIcon aria-hidden="true" style="font-size: var(--sh-font-size-base)" />
+				Filters
+			</button>
+		{/snippet}
 		{#snippet postgresList()}
 			<Collection
 				title="Postgres"
@@ -179,15 +190,7 @@
 							icon={PlusIcon}>Create Postgres</Button
 						>
 					{/if}
-					<button
-						type="button"
-						class="sidebar-toggle"
-						aria-expanded={filtersOpen}
-						onclick={() => (filtersOpen = !filtersOpen)}
-					>
-						<FunnelIcon aria-hidden="true" style="font-size: var(--sh-font-size-base)" />
-						Filters
-					</button>
+					{@render filtersToggle()}
 				{/snippet}
 				{#if postgreses.pageInfo.totalCount > 0}
 					<ResourceTable label="Postgres">
@@ -262,6 +265,9 @@
 		)}
 			<div>
 				<Collection title="Backups" icon={PostgreSQLIcon} headerBorder={false} count={backupCount}>
+					{#snippet actions()}
+						{@render filtersToggle()}
+					{/snippet}
 					{#if filteredBackups.length > 0}
 						<PostgresBackupsTable
 							backups={filteredBackups}
