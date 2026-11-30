@@ -37,7 +37,7 @@
 	let { backups, teamSlug, showSource = false, canManage = false, ondelete }: Props = $props();
 </script>
 
-<ResourceTable label="Backups">
+<ResourceTable label="Backups" interactive={false}>
 	{#snippet header()}
 		<Th class="status-column">Status</Th>
 		<Th>Name</Th>
@@ -75,7 +75,7 @@
 				</div>
 			</Td>
 			<Td>
-				<span class="resource-name">{backup.name}</span>
+				<span class="backup-name">{backup.name}</span>
 				{#if backup.errorMessage}
 					<div class="error-note">{backup.errorMessage}</div>
 				{/if}
@@ -142,6 +142,11 @@
 </ResourceTable>
 
 <style>
+	.backup-name {
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
 	.error-note {
 		margin-top: var(--nais-space-4);
 		font-size: var(--sh-font-size-xs);
