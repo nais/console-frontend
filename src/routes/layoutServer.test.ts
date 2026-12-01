@@ -1,16 +1,13 @@
 import { vi } from 'vitest';
 import { load } from './+layout.server.js';
 
-const config = vi.hoisted(() => ({ value: '', v0s: '' }));
+const config = vi.hoisted(() => ({ value: '' }));
 const environment = vi.hoisted(() => ({ dev: false }));
 
 vi.mock('$app/env', () => environment);
 vi.mock('$app/env/private', () => ({
 	get LEGACY_DEPLOY_DISABLED() {
 		return config.value;
-	},
-	get V0S_VULNERABILITIES_ENABLED() {
-		return config.v0s;
 	}
 }));
 
@@ -31,7 +28,6 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
 	config.value = '';
-	config.v0s = '';
 	environment.dev = false;
 	event.url = new URL('http://localhost/');
 });
@@ -55,24 +51,6 @@ test.each(['TRUE', '1', 'invalid'])(
 		);
 	}
 );
-
-test.each([
-	['', false],
-	['false', false],
-	['true', true]
-])('exposes v0s vulnerabilities %s as the boolean %s', async (value, expected) => {
-	config.value = '';
-	config.v0s = value;
-	expect((await load(event as Parameters<typeof load>[0])).v0sVulnerabilities).toBe(expected);
-});
-
-test.each(['TRUE', '1', 'invalid'])('rejects invalid v0s configuration: %s', async (value) => {
-	config.value = '';
-	config.v0s = value;
-	await expect(load(event as Parameters<typeof load>[0])).rejects.toThrow(
-		'V0S_VULNERABILITIES_ENABLED must be true or false'
-	);
-});
 
 test.each([
 	['2026-01-01T00:00:00.000Z', true],

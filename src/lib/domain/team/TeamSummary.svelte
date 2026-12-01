@@ -2,10 +2,10 @@
 	import IssuePills from '#lib/domain/issues/IssuePills.svelte';
 	import { ShSpinner } from '#lib/shadcn/ui/index.js';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
-	import type { TeamSummaryCost$result } from '$houdini';
+	import type { TeamSummaryCost$result, TeamSummaryVulnerabilities$result } from '$houdini';
 	import { BellDotFillIcon, PiggybankIcon, VirusIcon, VitalsIcon } from '#lib/icons/index.js';
 	import { AreaChart } from 'layerchart';
-	import { euroTooltipFormatter } from '#lib/utils/formatters.js';
+	import { euroTooltipFormatter, numberFormatter } from '#lib/utils/formatters.js';
 
 	interface Props {
 		teamSlug: string;
@@ -16,6 +16,9 @@
 		loading?: boolean;
 		costData?: TeamSummaryCost$result | null;
 		costLoading?: boolean;
+		vulnerabilitySummary?: TeamSummaryVulnerabilities$result['team']['vulnerabilityFindings']['summary'];
+		vulnerabilitiesLoading?: boolean;
+		vulnerabilitiesFailed?: boolean;
 	}
 
 	let {
@@ -26,7 +29,10 @@
 		firingAlerts = 0,
 		loading = false,
 		costData = null,
-		costLoading = false
+		costLoading = false,
+		vulnerabilitySummary,
+		vulnerabilitiesLoading = false,
+		vulnerabilitiesFailed = false
 	}: Props = $props();
 
 	let totalIssues = $derived(criticalIssues + warningIssues + todoIssues);
@@ -66,9 +72,19 @@
 	});
 
 	let dataLoading = $derived(loading);
+	const scans = $derived(vulnerabilitiesFailed ? undefined : vulnerabilitySummary?.coverage);
+	const hasScans = $derived(!!scans?.scanned);
+	const exploited = $derived(
+		hasScans ? vulnerabilitySummary?.knownExploitedVulnerabilityCount : undefined
+	);
+	const critical = $derived(hasScans ? vulnerabilitySummary?.countsBySeverity.critical : undefined);
+	const hasSecuritySignal = $derived((exploited ?? 0) > 0 || (critical ?? 0) > 0);
 
 	let allSuccess = $derived(
-		totalIssues === 0 && firingAlerts === 0 && (!costTrend || costTrend.change <= 5)
+		totalIssues === 0 &&
+			firingAlerts === 0 &&
+			!hasSecuritySignal &&
+			(!costTrend || costTrend.change <= 5)
 	);
 </script>
 
@@ -106,15 +122,34 @@
 					</div>
 				</a>
 
-				<a href="/team/{teamSlug}/vulnerabilities" class="metric">
+				<a href="/team/{teamSlug}/vulnerabilities" class="metric" class:danger={hasSecuritySignal}>
 					<div class="metric-top">
 						<span class="metric-category">Vulnerabilities</span>
-						<div class="metric-icon">
+						<div class="metric-icon" class:danger={hasSecuritySignal}>
 							<VirusIcon />
 						</div>
 					</div>
 					<div class="metric-body">
-						<span class="metric-label">View vulnerabilities</span>
+						<span class="metric-value"
+							>{exploited === undefined ? '—' : numberFormatter(exploited)}</span
+						>
+						{#if exploited !== undefined && critical !== undefined && scans}
+							<span class="metric-label">Known exploited</span>
+							<span class="metric-label">
+								{numberFormatter(critical)} critical ·
+								{numberFormatter(scans.scanned)} / {numberFormatter(scans.totalWorkloads)} workloads scanned
+							</span>
+						{:else}
+							<span class="metric-label">
+								{vulnerabilitiesFailed
+									? 'Vulnerability data unavailable'
+									: vulnerabilitiesLoading
+										? 'Loading scan coverage…'
+										: scans
+											? 'No workloads scanned'
+											: 'View vulnerabilities'}
+							</span>
+						{/if}
 					</div>
 				</a>
 

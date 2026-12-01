@@ -56,17 +56,10 @@ overviews. Activity logs and modern deployment metadata remain available.
 
 ### v0s vulnerabilities
 
-Fasit's `v0sVulnerabilitiesEnabled` is passed to Console as `V0S_VULNERABILITIES_ENABLED`, with
-the same accepted values. When `true`, the CVE database, CVE details, tenant and team vulnerability
-overviews, and application and job vulnerability pages read from v0s. Workload health also uses
-v0s coverage and known-exploited counts. A v0s request failure does not fall back to v13s.
-The legacy read path is selected only when the flag is off.
-
-The same flag exposes direct v0s assessment actions to team members on workload and team CVE
-pages. Enable `nais-api`'s `v0s.suppressionsEnabled` for every tenant with the Console flag on
-as part of the same rollout. The API still authorizes each write. Verify creating, updating, and
-removing assessments before disabling v13s suppression forwarding. New direct v0s writes are
-not written back to v13s on rollback.
+Console uses v0s for vulnerability views, workload health, and assessments. There is no v13s
+fallback or Console rollout flag. Assessment writes require `nais-api`'s
+`v0s.suppressionsEnabled`; the API authorizes each write. Rolling Console back to a version that
+reads v13s does not copy v0s assessments back to v13s.
 Console uses scan coverage for scan status and does not use the retired KEV-based Issues as an
 Urgent signal.
 

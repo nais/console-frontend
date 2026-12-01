@@ -1,0 +1,16 @@
+query TeamSummaryVulnerabilities($team: Slug!) {
+	team(slug: $team) {
+		vulnerabilityFindings(first: 1) {
+			summary {
+				knownExploitedVulnerabilityCount
+				countsBySeverity {
+					critical
+				}
+				coverage {
+					scanned
+					totalWorkloads
+				}
+			}
+		}
+	}
+}

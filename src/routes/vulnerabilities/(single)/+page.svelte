@@ -5,28 +5,17 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let { TenantVulnerabilites, TenantV0sOverview } = $derived(data);
-	let exploitedWorkloadCount = $derived(
-		$TenantVulnerabilites?.data?.exploitedWorkloads.pageInfo.totalCount ?? 0
-	);
+	let { TenantV0sOverview } = $derived(data);
 
 	const knownExploitedHref = resolve('/vulnerabilities/(single)/teams');
 </script>
 
 <div class="wrapper">
-	{#if TenantV0sOverview}
-		<GraphErrors errors={$TenantV0sOverview?.errors} />
-		{#if $TenantV0sOverview?.data && !$TenantV0sOverview.errors?.length}
-			<VulnerabilitySummary
-				v0sSummary={$TenantV0sOverview.data.vulnerabilityFindings.summary}
-				{knownExploitedHref}
-			/>
-		{/if}
-	{:else if $TenantVulnerabilites?.data?.vulnerabilitySummary}
+	<GraphErrors errors={$TenantV0sOverview?.errors} />
+	{#if $TenantV0sOverview?.data && !$TenantV0sOverview.errors?.length}
 		<VulnerabilitySummary
-			vulnerabilitySummary={$TenantVulnerabilites.data.vulnerabilitySummary}
+			v0sSummary={$TenantV0sOverview.data.vulnerabilityFindings.summary}
 			{knownExploitedHref}
-			knownExploitedWorkloadCount={exploitedWorkloadCount}
 		/>
 	{/if}
 </div>

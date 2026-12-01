@@ -1,4 +1,9 @@
-import { load_TeamHealth, load_TeamOverview, load_TeamSummaryCost } from '$houdini';
+import {
+	load_TeamHealth,
+	load_TeamOverview,
+	load_TeamSummaryCost,
+	load_TeamSummaryVulnerabilities
+} from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
 export async function load(event) {
@@ -7,9 +12,15 @@ export async function load(event) {
 	to.setDate(to.getDate() - 2);
 	const from = new Date(to);
 	from.setDate(from.getDate() - 60);
+	const vulnerabilities = load_TeamSummaryVulnerabilities({
+		event,
+		blocking: false,
+		variables: { team: event.params.team }
+	});
 
 	return {
 		...(await addPageMeta(event, { title: event.params.team })),
+		...(await vulnerabilities),
 		...(await load_TeamHealth({
 			event,
 			variables: {

@@ -10,7 +10,8 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let { TeamHealth, TeamOverview, TeamSummaryCost, teamSlug, purpose } = $derived(data);
+	let { TeamHealth, TeamOverview, TeamSummaryCost, TeamSummaryVulnerabilities, teamSlug, purpose } =
+		$derived(data);
 </script>
 
 {#if purpose}
@@ -40,6 +41,9 @@
 			loading={$TeamOverview.fetching}
 			costData={$TeamSummaryCost.data}
 			costLoading={$TeamSummaryCost.fetching}
+			vulnerabilitySummary={$TeamSummaryVulnerabilities.data?.team.vulnerabilityFindings.summary}
+			vulnerabilitiesLoading={$TeamSummaryVulnerabilities.fetching}
+			vulnerabilitiesFailed={!!$TeamSummaryVulnerabilities.errors?.length}
 		/>
 	</SectionBoundary>
 </div>
