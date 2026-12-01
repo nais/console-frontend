@@ -16,7 +16,13 @@ export async function load(event) {
 		event,
 		blocking: false,
 		variables: { team: event.params.team }
-	});
+	}).then(
+		(result) => ({ ...result, vulnerabilitiesLoadFailed: false }),
+		(error: unknown) => {
+			console.error('Unable to load team vulnerability summary:', error);
+			return { TeamSummaryVulnerabilities: null, vulnerabilitiesLoadFailed: true };
+		}
+	);
 
 	return {
 		...(await addPageMeta(event, { title: event.params.team })),
