@@ -13,11 +13,12 @@
 
 <GraphErrors errors={$store?.errors} />
 {#if $store?.data && !$store.errors?.length}
-	{#key page.url.href}
+	{#key `${data.teamSlug}:${data.identifier}`}
 		<V0sCveDetails
 			advisory={$store.data.vulnerability}
 			findings={$store.data.team.vulnerabilityFindings}
 			identifier={data.identifier}
+			environments={$store.data.team.environments.map(({ environment }) => environment.name)}
 			team={data.teamSlug}
 			viewerIsMember={$store.data.team.viewerIsMember}
 		/>

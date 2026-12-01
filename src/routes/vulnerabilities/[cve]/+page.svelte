@@ -13,11 +13,12 @@
 
 <GraphErrors errors={$store?.errors} />
 {#if $store?.data && !$store.errors?.length}
-	{#key page.url.href}
+	{#key data.identifier}
 		<V0sCveDetails
 			advisory={$store.data.vulnerability}
 			findings={$store.data.vulnerabilityFindings}
 			identifier={data.identifier}
+			environments={$store.data.environments.nodes.map(({ name }) => name)}
 		/>
 	{/key}
 {:else if $store?.errors?.length && v0sCveCursorParams.some( (param) => page.url.searchParams.has(param) )}
