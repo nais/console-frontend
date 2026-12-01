@@ -26,8 +26,8 @@
 	const pageInfo = $derived(connection?.pageInfo);
 
 	function loadPage(direction: 'next' | 'previous') {
-		const cursor = direction === 'next' ? pageInfo?.endCursor : pageInfo?.startCursor;
-		if (!cursor) return;
+		if (!pageInfo) return;
+		const cursor = direction === 'next' ? pageInfo.endCursor : pageInfo.startCursor;
 		return changeParams(v0sCvePageParams(direction, cursor), { noScroll: true });
 	}
 </script>
