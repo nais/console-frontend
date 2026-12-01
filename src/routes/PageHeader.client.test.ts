@@ -66,7 +66,9 @@ it.each([false, true])('shows decorative lights only during the holiday season (
 	renderHeader();
 
 	expect(document.querySelector('.sh-topnav')?.classList.contains('holiday')).toBe(holiday);
-	expect(document.querySelector('svg image') !== null).toBe(holiday);
+	const logo = element<SVGElement>('.brand-link svg');
+	expect(logo.getAttribute('aria-hidden')).toBe('true');
+	expect(logo.querySelector('image[href="/santa-hat.svg"]') !== null).toBe(holiday);
 	const lights = document.querySelector('.holiday-lights');
 	expect(lights !== null).toBe(holiday);
 	if (lights) {

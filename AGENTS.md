@@ -622,6 +622,14 @@ All UI changes and accessibility work must meet this level:
 
 ## Code Quality
 
+### Test Guidelines
+
+- Add a test only if you can name the regression it catches and its consequence. Prefer observable behavior: returned data, errors, accessible interactions, or persisted state. Do not lock down incidental markup, CSS classes, exact token values, or fixture details unless they are part of the regression.
+- Put each assertion at the lowest reliable layer: Vitest for logic, server handlers, SSR output, and simulated DOM interactions; Playwright for real browser behavior such as layout, focus, native controls, and reloads. Test at both layers only when they catch different failures.
+- Prefer a few representative inputs, relevant boundaries, and distinct failure paths over permutations. For example, test a menu's viewport fit at the narrowest supported width and at a breakpoint only if its layout changes there. Keep both themes for contrast or theme-specific behavior, not for theme-independent geometry.
+- Do not repeat checks already enforced by types, lint, or Houdini generation. For GraphQL, test what generation cannot establish, such as a concrete fragment's SSR data, pagination behavior, or a cache update.
+- Before adding tests, look for an existing test to extend or replace. When moving a regression to a more suitable layer, remove overlapping coverage in the same change.
+
 ### Before committing and pushing:
 
 Run these checks in order (mirrors the CI pipeline in `.github/workflows/pr.yaml`):
