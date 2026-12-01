@@ -42,10 +42,10 @@ vi.mock('$app/state', () => ({
 
 import { load } from './+page';
 
-test('loads only the team-scoped v0s detail and uses the same CVE filter for packages', async () => {
+test('loads the previous team-scoped v0s page with the same CVE filter for packages', async () => {
 	await load({
 		params: { team: 'example-team', cve: 'GHSA-test' },
-		url: new URL(`${pageUrl}?v0sAfter=second-page`),
+		url: new URL(`${pageUrl}?v0sBefore=second-page`),
 		parent: async () => ({ v0sVulnerabilities: true })
 	} as Parameters<typeof load>[0]);
 
@@ -58,7 +58,10 @@ test('loads only the team-scoped v0s detail and uses the same CVE filter for pac
 				identifier: 'GHSA-test',
 				filter,
 				rowFilter: filter,
-				after: 'second-page'
+				first: null,
+				after: null,
+				last: 25,
+				before: 'second-page'
 			}
 		})
 	);

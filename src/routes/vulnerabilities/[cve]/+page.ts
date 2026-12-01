@@ -5,8 +5,8 @@ import {
 	load_GlobalV0sCve
 } from '$houdini';
 import {
-	v0sCveCursor,
 	v0sCveFindingFilter,
+	v0sCvePagination,
 	v0sCveTeamScope
 } from '#lib/domain/vulnerability/v0sCve.js';
 import { cveWorkloadOrder } from '#lib/domain/vulnerability/cveWorkloadOrder.js';
@@ -32,7 +32,7 @@ export async function load(event: Parameters<PageLoad>[0]) {
 				identifier,
 				rowFilter,
 				filter: { ...rowFilter, ...v0sCveTeamScope(event.url) },
-				after: event.url.searchParams.get(v0sCveCursor)
+				...v0sCvePagination(event.url, rows)
 			}
 		}))
 	};

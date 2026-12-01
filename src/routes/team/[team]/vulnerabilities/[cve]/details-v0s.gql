@@ -3,7 +3,10 @@ query TeamV0sCve(
 	$identifier: String!
 	$filter: TeamVulnerabilityFindingsFilter!
 	$rowFilter: WorkloadVulnerabilityFindingsFilter!
+	$first: Int
 	$after: Cursor
+	$last: Int
+	$before: Cursor
 ) {
 	vulnerability(identifier: $identifier) {
 		...V0sCveAdvisory @mask_disable
@@ -11,7 +14,9 @@ query TeamV0sCve(
 	team(slug: $team) {
 		viewerIsMember
 		vulnerabilityFindings(filter: $filter) {
-			...V0sCveWorkloads @mask_disable @with(after: $after, rowFilter: $rowFilter)
+			...V0sCveWorkloads
+				@mask_disable
+				@with(first: $first, after: $after, last: $last, before: $before, rowFilter: $rowFilter)
 		}
 	}
 }

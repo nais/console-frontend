@@ -1,6 +1,9 @@
 query V0sCveList(
 	$filter: VulnerabilityFindingsFilter
+	$first: Int
 	$after: Cursor
+	$last: Int
+	$before: Cursor
 	$order: VulnerabilityOverviewOrder!
 ) {
 	vulnerabilityFindings(filter: $filter) {
@@ -10,7 +13,7 @@ query V0sCveList(
 				totalWorkloads
 			}
 		}
-		vulnerabilities(first: 20, after: $after, orderBy: $order) {
+		vulnerabilities(first: $first, after: $after, last: $last, before: $before, orderBy: $order) {
 			nodes {
 				vulnerabilityIdentifier
 				severity
@@ -25,7 +28,11 @@ query V0sCveList(
 			}
 			pageInfo {
 				totalCount
+				pageStart
+				pageEnd
+				startCursor
 				endCursor
+				hasPreviousPage
 				hasNextPage
 			}
 		}

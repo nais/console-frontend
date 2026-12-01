@@ -136,7 +136,9 @@ describe('team vulnerability workload view', () => {
 					labels: [{ key: 'owner', value: 'team' }],
 					orderBy: { field: 'VULNERABILITY_UNIQUE_HIGH', direction: 'ASC' },
 					first: 20,
-					after: 'next'
+					after: 'next',
+					last: null,
+					before: null
 				}
 			})
 		);
@@ -149,6 +151,21 @@ describe('team vulnerability workload view', () => {
 		await load(event());
 		expect(loadSummary).toHaveBeenCalled();
 		expect(loadV0s).not.toHaveBeenCalled();
+	});
+
+	it('loads only the backward page when both v0s cursors are present', async () => {
+		await load(event('?v0sWorkloadsBefore=previous&v0sWorkloadsAfter=next', true));
+
+		expect(loadV0s).toHaveBeenCalledWith(
+			expect.objectContaining({
+				variables: expect.objectContaining({
+					first: null,
+					after: null,
+					last: 20,
+					before: 'previous'
+				})
+			})
+		);
 	});
 
 	it.each([
@@ -217,7 +234,7 @@ describe('team vulnerability workload view', () => {
 		});
 		expect(body).toContain(message);
 		const dom = JSDOM.fragment(body);
-		const next = dom.querySelector('nav[aria-label="Pagination"] a');
+		const pager = dom.querySelector('.pagination');
 		if (showRows) {
 			const rows = dom.querySelectorAll<HTMLTableRowElement>('tbody tr');
 			expect(rows[0]?.querySelector('[role="img"][aria-label="Scanned"]')).not.toBeNull();
@@ -242,11 +259,15 @@ describe('team vulnerability workload view', () => {
 		}
 		if (totalCount > 0 && !showRows) {
 			expect(body).not.toContain('No workloads match the selection.');
-			expect(next?.getAttribute('href')).toBe(
-				'/team/mango-panda/vulnerabilities?v0sWorkloadsAfter=next'
-			);
+			expect(pager?.textContent).toContain(`of ${totalCount}`);
+			expect(
+				pager?.querySelector('button[aria-label="Previous page"]')?.getAttribute('aria-disabled')
+			).toBe('true');
+			expect(
+				pager?.querySelector('button[aria-label="Next page"]')?.getAttribute('aria-disabled')
+			).toBeNull();
 		} else {
-			expect(next).toBeNull();
+			expect(pager).toBeNull();
 		}
 	});
 

@@ -23,7 +23,10 @@ export async function load(event) {
 					...(await load_TenantV0sTeams({
 						event,
 						blocking: true,
-						variables: { first: rows, after: event.url.searchParams.get('v0sTeamsAfter') || null }
+						variables: {
+							first: rows,
+							after: event.url.searchParams.getAll('v0sTeamsAfter').at(-1) || null
+						}
 					})),
 					TenantVulnerabilityTeams: undefined
 				}
