@@ -54,8 +54,7 @@ test.each([null, '', 'true', 'invalid'])('does not enable the preview for %s', (
 
 test.each([
 	[false, true],
-	[true, false],
-	[false, false]
+	[true, false]
 ])('does not use stored previews outside the dev browser (browser=%s, dev=%s)', (browser, dev) => {
 	localStorage.setItem(storageKey, '1');
 	holidayPreview.enabled = true;

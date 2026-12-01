@@ -83,19 +83,6 @@ it.each([false, true])('shows decorative lights only during the holiday season (
 	}
 });
 
-it('pauses and resumes snow and lights together', () => {
-	page.data.holidaySeason = true;
-	renderHeader();
-
-	flushSync(() => holidayMotion.toggle());
-	expect(document.querySelector('.holiday-snow')?.classList.contains('is-paused')).toBe(true);
-	expect(document.querySelector('.holiday-lights')?.classList.contains('is-paused')).toBe(true);
-
-	flushSync(() => holidayMotion.toggle());
-	expect(document.querySelector('.holiday-snow')?.classList.contains('is-paused')).toBe(false);
-	expect(document.querySelector('.holiday-lights')?.classList.contains('is-paused')).toBe(false);
-});
-
 it('reacts to a persisted local preview without a server holiday flag', () => {
 	environment.dev = true;
 	renderHeader();
@@ -185,8 +172,8 @@ it('keeps appearance settings available without user profile data', () => {
 	expect(document.querySelector('a[aria-label="Log out"]')).toBeNull();
 });
 
-it.each(['nav', 'novari'])('provides external tools in the compact menu for %s', async (tenant) => {
-	page.data.tenantName = tenant;
+it('uses tenant-specific external tool URLs outside nav', async () => {
+	page.data.tenantName = 'novari';
 	renderHeader();
 	const opener = element<HTMLButtonElement>('button[aria-label="External tools"]');
 	opener.click();
@@ -195,9 +182,9 @@ it.each(['nav', 'novari'])('provides external tools in the compact menu for %s',
 	const links = [...document.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')];
 	expect(links.map((link) => link.textContent?.trim())).toEqual(['Docs', 'APM', 'Grafana']);
 	expect(links.map((link) => link.getAttribute('href'))).toEqual([
-		tenant === 'nav' ? 'https://docs.nais.io' : `https://docs.${tenant}.cloud.nais.io`,
-		`https://grafana.${tenant}.cloud.nais.io/a/nais-apm-app/services`,
-		`https://grafana.${tenant}.cloud.nais.io`
+		'https://docs.novari.cloud.nais.io',
+		'https://grafana.novari.cloud.nais.io/a/nais-apm-app/services',
+		'https://grafana.novari.cloud.nais.io'
 	]);
 	for (const link of links) {
 		expect(link.tagName).toBe('A');

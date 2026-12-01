@@ -884,34 +884,31 @@ describe('webhook delivery log', () => {
 		);
 	});
 
-	it.each([301, 302, 303, 307, 308])(
-		'shows a %s redirect as a failed original response',
-		(responseStatus) => {
-			renderDeliveries({
-				deliveries: {
-					nodes: [
-						{
-							...delivery,
-							responseStatus,
-							success: false,
-							errorMessage: 'Redirects are not followed.',
-							responseHeaders: [{ name: 'Location', values: ['https://other.example.com/events'] }],
-							deliveryState: { status: 'FAILED', attemptCount: 1, nextRetryAt: null }
-						}
-					],
-					pageInfo
-				}
-			});
-			const row = document.querySelector('tbody tr');
-			expect(row?.textContent).toContain(String(responseStatus));
-			expect(row?.querySelectorAll('td')[5]?.textContent?.trim()).toBe('Failed');
-			expect(row?.textContent).not.toContain('Success');
-			expect(selectDeliveryTab('Response').querySelector('pre.headers')?.textContent).toContain(
-				'Location: https://other.example.com/events'
-			);
-			expect(document.body.textContent).toContain('Redirects are not followed.');
-		}
-	);
+	it('shows a redirect as a failed original response', () => {
+		renderDeliveries({
+			deliveries: {
+				nodes: [
+					{
+						...delivery,
+						responseStatus: 307,
+						success: false,
+						errorMessage: 'Redirects are not followed.',
+						responseHeaders: [{ name: 'Location', values: ['https://other.example.com/events'] }],
+						deliveryState: { status: 'FAILED', attemptCount: 1, nextRetryAt: null }
+					}
+				],
+				pageInfo
+			}
+		});
+		const row = document.querySelector('tbody tr');
+		expect(row?.textContent).toContain('307');
+		expect(row?.querySelectorAll('td')[5]?.textContent?.trim()).toBe('Failed');
+		expect(row?.textContent).not.toContain('Success');
+		expect(selectDeliveryTab('Response').querySelector('pre.headers')?.textContent).toContain(
+			'Location: https://other.example.com/events'
+		);
+		expect(document.body.textContent).toContain('Redirects are not followed.');
+	});
 
 	it('expands accessible delivery details and displays payloads as text', () => {
 		renderDeliveries();

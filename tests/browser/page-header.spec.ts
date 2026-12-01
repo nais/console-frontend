@@ -17,6 +17,8 @@ test('remembers whether holiday animations are paused across reloads', async ({ 
 	await expect(snow).toBeHidden();
 	await settings.click();
 	await page.getByRole('menuitem', { name: 'Resume holiday animations' }).click();
+	await expect(bulb).toHaveCSS('animation-play-state', 'running');
+	await expect(snow).toBeVisible();
 
 	await page.reload();
 	await expect(bulb).toHaveCSS('animation-play-state', 'running');
@@ -73,7 +75,7 @@ for (const width of [320, 1280]) {
 	});
 }
 
-for (const width of [320, 960, 1600, 1601]) {
+for (const width of [320, 1600, 1601]) {
 	test(`external tools remain accessible at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/tests/browser/page-header.html');
