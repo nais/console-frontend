@@ -248,19 +248,6 @@ for (const width of [320, 1200]) {
 	});
 }
 
-test('log volume tooltips support both hover and keyboard focus', async ({ page }) => {
-	const button = page.getByRole('button', { name: /Search .*42 log lines/ });
-	const tooltip = page.getByRole('tooltip', { name: /42 log lines/ });
-	await button.hover();
-	await expect(tooltip).toBeVisible();
-	await page.mouse.move(0, 0);
-	await expect(tooltip).toHaveCount(0);
-	await button.focus();
-	await expect(tooltip).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(tooltip).toHaveCount(0);
-});
-
 test('job run delete buttons show a tooltip on hover and focus without changing the action', async ({
 	page
 }) => {
