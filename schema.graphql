@@ -7009,14 +7009,14 @@ enum PostgresBackupPhase {
   """The standalone backup was copied and verified."""
   COMPLETED
 
+  """The backup or its standalone copy is in progress."""
+  CREATING
+
   """The backup did not complete successfully."""
   FAILED
 
   """The backup request is waiting for execution."""
   PREPARING
-
-  """The backup or its standalone copy is in progress."""
-  RUNNING
 }
 
 """Configured PostgreSQL settings for a database."""
