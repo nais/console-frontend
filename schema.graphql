@@ -234,11 +234,6 @@ enum ActivityLogActivityType {
   """Activity log entry for when a vulnerability is updated."""
   VULNERABILITY_UPDATED
 
-  """
-  A webhook subscription was automatically disabled after repeated delivery failures.
-  """
-  WEBHOOK_AUTO_DISABLED
-
   """A webhook subscription was created."""
   WEBHOOK_CREATED
 
@@ -980,19 +975,11 @@ type Application implements ActivityLogger & Node & Workload {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter this application's findings."""
     filter: WorkloadVulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: identifier and package URL ascending.
@@ -4714,19 +4701,11 @@ type Job implements ActivityLogger & Node & Workload {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter this job's findings."""
     filter: WorkloadVulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: identifier and package URL ascending.
@@ -7869,19 +7848,11 @@ type Query {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter the full finding selection."""
     filter: VulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: environment, team, workload, identifier and package URL ascending.
@@ -7930,19 +7901,11 @@ type Query {
     """Continue after this cursor, using the same filter."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter."""
-    before: Cursor
-
     """Filter the assessment selection."""
     filter: VulnerabilitySuppressionFilter
 
     """Get the first n assessments, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n assessments before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
   ): VulnerabilitySuppressionConnection!
 
   """
@@ -10714,19 +10677,11 @@ type Team implements ActivityLogger & Node {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter the full finding selection."""
     filter: TeamVulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: environment, team, workload, identifier and package URL ascending.
@@ -10773,19 +10728,11 @@ type Team implements ActivityLogger & Node {
     """Continue after this cursor, using the same filter."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter."""
-    before: Cursor
-
     """Filter the assessment selection."""
     filter: TeamVulnerabilitySuppressionsFilter
 
     """Get the first n assessments, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n assessments before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
   ): VulnerabilitySuppressionConnection!
 
   """Webhook subscriptions registered for this team."""
@@ -11183,19 +11130,11 @@ type TeamEnvironment implements Node {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter the full finding selection."""
     filter: TeamEnvironmentVulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: environment, team, workload, identifier and package URL ascending.
@@ -11208,19 +11147,11 @@ type TeamEnvironment implements Node {
     """Continue after this cursor, using the same filter."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter."""
-    before: Cursor
-
     """Filter the assessment selection."""
     filter: TeamEnvironmentVulnerabilitySuppressionsFilter
 
     """Get the first n assessments, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n assessments before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
   ): VulnerabilitySuppressionConnection!
 
   """Workload in the team environment."""
@@ -13980,7 +13911,7 @@ type VulnerabilityFinding implements Node {
   workload: Workload!
 }
 
-"""A bidirectionally paginated selection of vulnerability findings."""
+"""A forward-paginated selection of vulnerability findings."""
 type VulnerabilityFindingConnection {
   """
   Current workloads with matching findings, deduplicated before pagination. Independent of the finding page and ordered by name, environment, team and workload type ascending. Coverage includes all selected workloads, not just affected workloads.
@@ -13989,18 +13920,8 @@ type VulnerabilityFindingConnection {
     """Continue with the same scope, workload selection and finding filter."""
     after: Cursor
 
-    """
-    Continue before this cursor with the same scope, workload selection and finding filter.
-    """
-    before: Cursor
-
     """Get the first n affected workloads, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n affected workloads before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
   ): WorkloadConnection!
 
   """Findings and their continuation cursors."""
@@ -14029,18 +13950,8 @@ type VulnerabilityFindingConnection {
     """
     after: Cursor
 
-    """
-    Continue before this cursor with the same scope, filter and vulnerability ordering.
-    """
-    before: Cursor
-
     """Get the first n vulnerabilities, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n vulnerabilities before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Order the full vulnerability selection. Defaults to severity descending, with UNKNOWN last and identifier ascending for ties.
@@ -14122,7 +14033,7 @@ enum VulnerabilityFindingOrderField {
   IDENTIFIER
 
   """
-  Severity: DESC is CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN; ASC is UNKNOWN, LOW, MEDIUM, HIGH, CRITICAL. Ties use identifier, environment, team, workload and package URL ascending.
+  Severity: DESC is CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN; ASC reverses known severities. UNKNOWN is always last. Ties use identifier, environment, team, workload and package URL ascending.
   """
   SEVERITY
 }
@@ -14235,9 +14146,7 @@ type VulnerabilityOverview {
   vulnerabilityIdentifier: String!
 }
 
-"""
-A bidirectionally paginated selection of unique canonical vulnerabilities.
-"""
+"""A forward-paginated selection of unique canonical vulnerabilities."""
 type VulnerabilityOverviewConnection {
   """Vulnerability groups and their continuation cursors."""
   edges: [VulnerabilityOverviewEdge!]!
@@ -14278,7 +14187,7 @@ enum VulnerabilityOverviewOrderField {
   IDENTIFIER
 
   """
-  Severity of the group. UNKNOWN is first in ASC and last in DESC. Ties use identifier ascending.
+  Severity of the group. UNKNOWN is last in both directions. Ties use identifier ascending.
   """
   SEVERITY
 }
@@ -14532,7 +14441,7 @@ type VulnerabilitySuppressionActivityLogEntryData {
   assessment: VulnerabilitySuppressionSnapshot!
 }
 
-"""A bidirectionally paginated selection of workload assessments."""
+"""A forward-paginated selection of workload assessments."""
 type VulnerabilitySuppressionConnection {
   """Assessments and their continuation cursors."""
   edges: [VulnerabilitySuppressionEdge!]!
@@ -14705,43 +14614,6 @@ Display information captured at the time of a webhook activity. Later renames or
 type WebhookActivityLogEntryData {
   """The display name of the webhook at the time of the activity."""
   name: String!
-}
-
-"""
-An activity log entry for automatically disabling a webhook subscription after repeated delivery failures.
-"""
-type WebhookAutoDisabledActivityLogEntry implements ActivityLogEntry & Node {
-  """The system identity that disabled the webhook."""
-  actor: String!
-
-  """When the entry was created."""
-  createdAt: Time!
-
-  """The webhook name captured when it was automatically disabled."""
-  data: WebhookActivityLogEntryData!
-
-  """The environment associated with the activity, if any."""
-  environmentName: String
-
-  """
-  GitHub Actions identity claims captured when the action was authenticated by a repository.
-  """
-  gitHubActorClaims: GitHubActorClaims
-
-  """The ID of the entry."""
-  id: ID!
-
-  """A summary of the activity."""
-  message: String!
-
-  """The unique identifier of the webhook subscription."""
-  resourceName: String!
-
-  """The type of resource affected."""
-  resourceType: ActivityLogEntryResourceType!
-
-  """The owning team. Null for a global webhook."""
-  teamSlug: Slug
 }
 
 """An activity log entry for creating a webhook subscription."""
@@ -14994,7 +14866,7 @@ type WebhookSubscription implements ActivityLogger & Node {
   allEvents: Boolean!
 
   """
-  Number of consecutive delivery failures. Resets to 0 on a successful delivery or when the webhook is re-enabled.
+  Number of consecutive delivery failures. Resets to 0 on a successful delivery.
   """
   consecutiveFailures: Int!
 
@@ -15017,7 +14889,7 @@ type WebhookSubscription implements ActivityLogger & Node {
   ): WebhookDeliveryConnection!
 
   """
-  When the webhook was automatically disabled due to repeated failures. Null if enabled or manually disabled.
+  When the webhook was automatically disabled due to repeated failures. Null if not auto-disabled.
   """
   disabledAt: Time
 
@@ -15406,19 +15278,11 @@ interface Workload implements ActivityLogger & Node {
     """Continue after this cursor, using the same filter and ordering."""
     after: Cursor
 
-    """Continue before this cursor, using the same filter and ordering."""
-    before: Cursor
-
     """Filter this workload's findings."""
     filter: WorkloadVulnerabilityFindingsFilter
 
     """Get the first n findings, between 1 and 200. Defaults to 20."""
     first: Int
-
-    """
-    Get the last n findings before the cursor, between 1 and 200. Requires before.
-    """
-    last: Int
 
     """
     Sort the full selection before pagination. Omitted: identifier and package URL ascending.
