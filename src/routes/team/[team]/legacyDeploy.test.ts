@@ -101,6 +101,32 @@ test.each([false, true])('passes the flag through every overview query (%s)', as
 	}
 });
 
+test('preserves the team dashboard when the vulnerability summary request rejects', async () => {
+	const error = new Error('vulnerability transport unavailable');
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const TeamHealth = {};
+	const TeamOverview = {};
+	const TeamSummaryCost = {};
+	queries.load_TeamSummaryVulnerabilities.mockRejectedValueOnce(error);
+	queries.load_TeamHealth.mockResolvedValueOnce({ TeamHealth });
+	queries.load_TeamOverview.mockResolvedValueOnce({ TeamOverview });
+	queries.load_TeamSummaryCost.mockResolvedValueOnce({ TeamSummaryCost });
+
+	try {
+		const result = await team(event(false) as Parameters<typeof team>[0]);
+		expect(result).toMatchObject({
+			TeamSummaryVulnerabilities: null,
+			vulnerabilitiesLoadFailed: true
+		});
+		expect(result.TeamHealth).toBe(TeamHealth);
+		expect(result.TeamOverview).toBe(TeamOverview);
+		expect(result.TeamSummaryCost).toBe(TeamSummaryCost);
+		expect(log).toHaveBeenCalledWith('Unable to load team vulnerability summary:', error);
+	} finally {
+		log.mockRestore();
+	}
+});
+
 test.each([
 	[false, false],
 	[false, true],

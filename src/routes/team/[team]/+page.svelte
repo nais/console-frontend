@@ -41,9 +41,10 @@
 			loading={$TeamOverview.fetching}
 			costData={$TeamSummaryCost.data}
 			costLoading={$TeamSummaryCost.fetching}
-			vulnerabilitySummary={$TeamSummaryVulnerabilities.data?.team.vulnerabilityFindings.summary}
-			vulnerabilitiesLoading={$TeamSummaryVulnerabilities.fetching}
-			vulnerabilitiesFailed={!!$TeamSummaryVulnerabilities.errors?.length}
+			vulnerabilitySummary={$TeamSummaryVulnerabilities?.data?.team.vulnerabilityFindings.summary}
+			vulnerabilitiesLoading={$TeamSummaryVulnerabilities?.fetching}
+			vulnerabilitiesFailed={data.vulnerabilitiesLoadFailed ||
+				!!$TeamSummaryVulnerabilities?.errors?.length}
 		/>
 	</SectionBoundary>
 </div>
