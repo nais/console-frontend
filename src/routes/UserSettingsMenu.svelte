@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { LeaveIcon, MoonIcon, PackageIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
+	import { LeaveIcon, MoonIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
+	import { holidayTheme } from '#lib/stores/holidayTheme.svelte.js';
 	import {
 		ActionMenu,
+		ActionMenuCheckboxItem,
 		ActionMenuDivider,
 		ActionMenuItem,
 		ActionMenuRadioGroup,
@@ -15,11 +17,11 @@
 	let {
 		trigger,
 		holidaySeason = false,
-		adventHref
+		holidayThemeEnabled = true
 	}: {
 		trigger: Snippet<[Record<string, unknown>]>;
 		holidaySeason?: boolean;
-		adventHref?: string;
+		holidayThemeEnabled?: boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -56,15 +58,22 @@
 	{/if}
 	{#if holidaySeason}
 		<ActionMenuDivider />
-		<ActionMenuItem
-			icon={holidayMotion.paused ? PlayIcon : Pause}
-			onselect={() => holidayMotion.toggle()}
+		<ActionMenuCheckboxItem
+			bind:checked={() => holidayThemeEnabled, (enabled) => holidayTheme.setEnabled(enabled)}
 		>
-			{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
-		</ActionMenuItem>
-	{/if}
-	{#if adventHref}
-		<ActionMenuItem href={adventHref} icon={PackageIcon}>Advent calendar</ActionMenuItem>
+			Christmas theme
+		</ActionMenuCheckboxItem>
+		{#if holidayTheme.error}
+			<Alert variant="error" size="small">{holidayTheme.error}</Alert>
+		{/if}
+		{#if holidayThemeEnabled}
+			<ActionMenuItem
+				icon={holidayMotion.paused ? PlayIcon : Pause}
+				onselect={() => holidayMotion.toggle()}
+			>
+				{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
+			</ActionMenuItem>
+		{/if}
 	{/if}
 	<ActionMenuDivider />
 	<ActionMenuItem href="/oauth2/logout" icon={LeaveIcon} data-sveltekit-reload>

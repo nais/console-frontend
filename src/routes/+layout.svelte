@@ -5,15 +5,14 @@
 	import { graphql, TeamSwitcherSearchStore } from '$houdini';
 	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
 	import { localizeLayerChart } from '#lib/chart/util.js';
-	import AdventCalendar from '#lib/domain/advent/AdventCalendar.svelte';
 	import '#lib/font.css';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
+	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
 	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ProgressBar from '#lib/ui/ProgressBar.svelte';
-	import SectionBoundary from '#lib/ui/SectionBoundary.svelte';
 	import { Alert, BodyShort, Button, Heading, Page, Theme } from '#lib/shadcn/ui/index.js';
 	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
 	import { onMount } from 'svelte';
@@ -37,6 +36,8 @@
 	);
 
 	localizeLayerChart();
+
+	onMount(() => holidayMotion.restore());
 
 	$effect(() => {
 		themeSwitch.theme = data.theme;
@@ -226,9 +227,6 @@
 
 					<Naisdevice />
 				</PageHeader>
-				<SectionBoundary message="The advent calendar is unavailable.">
-					<AdventCalendar date={data.adventDate} />
-				</SectionBoundary>
 			{/if}
 		</div>
 	</Page>

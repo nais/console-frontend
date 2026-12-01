@@ -29,6 +29,7 @@ function mockStore<S extends Readable<object>>(store: S, overrides: Partial<Stor
 
 interface HomePageOptions {
 	holidaySeason?: boolean;
+	holidayThemeDisabled?: boolean;
 	totalTeams?: number;
 	attentionError?: boolean;
 	activityError?: boolean;
@@ -43,6 +44,7 @@ interface HomePageOptions {
 
 function pageData({
 	holidaySeason = false,
+	holidayThemeDisabled = false,
 	totalTeams = 1,
 	attentionError = false,
 	activityError = false,
@@ -64,7 +66,7 @@ function pageData({
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason,
-		adventDate: '2026-11-12',
+		holidayThemeDisabled,
 		userAgent: '',
 		meta: {},
 		UserInfo: new UserInfoStore(),
@@ -203,6 +205,13 @@ test('does not show the holiday greeting outside the season', async () => {
 	expect(html).not.toContain('Happy holidays');
 	expect(html).not.toContain('holiday-header');
 	expect(html).not.toContain('holiday-greeting');
+});
+
+test('hides the holiday greeting when the Christmas theme is disabled', async () => {
+	const html = await body({ holidaySeason: true, holidayThemeDisabled: true });
+
+	expect(html).not.toContain('Happy holidays');
+	expect(html).toContain('Your overview');
 });
 
 test.each([0, 3])(

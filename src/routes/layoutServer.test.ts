@@ -116,10 +116,18 @@ test('preserves the existing layout settings', async () => {
 	});
 });
 
-test.each([
-	['2026-12-01T00:30:00+01:00', '2026-11-30'],
-	['2026-12-24T23:30:00-05:00', '2026-12-25']
-])('uses the server UTC date for advent day selection (%s)', async (date, expected) => {
-	vi.setSystemTime(new Date(date));
-	expect((await load(event as Parameters<typeof load>[0])).adventDate).toBe(expected);
+test('reads the Christmas opt-out cookie without changing the season', async () => {
+	vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+	const request = {
+		...event,
+		cookies: {
+			...event.cookies,
+			get: (name: string) => (name === 'holiday-theme-disabled' ? '1' : event.cookies.get(name))
+		}
+	};
+
+	expect(await load(request as Parameters<typeof load>[0])).toMatchObject({
+		holidaySeason: true,
+		holidayThemeDisabled: true
+	});
 });

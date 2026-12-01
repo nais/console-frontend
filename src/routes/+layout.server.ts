@@ -1,5 +1,6 @@
 import { dev } from '$app/env';
 import { LEGACY_DEPLOY_DISABLED, V0S_VULNERABILITIES_ENABLED } from '$app/env/private';
+import { holidayThemeDisabledCookie } from '#lib/stores/holidayTheme.svelte.js';
 
 export async function load(event) {
 	if (!['', 'false', 'true'].includes(LEGACY_DEPLOY_DISABLED)) {
@@ -24,7 +25,7 @@ export async function load(event) {
 		githubOrganization: event.locals.githubOrganization,
 		theme: theme as 'dark' | 'light',
 		holidaySeason: holidayPreview || month === 11 || (month === 0 && today.getUTCDate() <= 6),
-		adventDate: today.toISOString().slice(0, 10),
+		holidayThemeDisabled: event.cookies.get(holidayThemeDisabledCookie) === '1',
 		userAgent: event.request.headers.get('user-agent') || 'unknown'
 	};
 }

@@ -10,7 +10,7 @@
 	}));
 </script>
 
-<div class={['holiday-snow', { 'is-paused': holidayMotion.paused }]} aria-hidden="true">
+<div class={['holiday-snow', { 'is-paused': holidayMotion.animationsPaused }]} aria-hidden="true">
 	{#each flakes as flake (flake.id)}
 		<span
 			class="flake"

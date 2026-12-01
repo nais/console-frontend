@@ -47,6 +47,7 @@ afterEach(async () => {
 	vi.clearAllMocks();
 	page.data.tenantName = 'nav';
 	localStorage.removeItem('console-holiday-preview');
+	localStorage.removeItem('console-holiday-motion-paused');
 });
 
 function renderHeader() {

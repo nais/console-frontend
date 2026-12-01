@@ -4,6 +4,7 @@
 	import { MagnifyingGlassIcon, PlusIcon, TreePine } from '#lib/icons/index.js';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
+	import { holidayTheme } from '#lib/stores/holidayTheme.svelte.js';
 	import Collection from '#lib/ui/Collection.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
@@ -18,7 +19,9 @@
 	import Onboarding from './Onboarding.svelte';
 
 	let { data }: PageProps = $props();
-	const holidaySeason = $derived(holidayPreview.isActive(data.holidaySeason));
+	const showHolidayTheme = $derived(
+		holidayPreview.isActive(data.holidaySeason) && holidayTheme.isEnabled(data.holidayThemeDisabled)
+	);
 	let { UserTeams, HomeAttention, HomeActivity, HomeTeamSummaries } = $derived(data);
 	const uid = $props.id();
 	let teamFilter = $state('');
@@ -100,9 +103,9 @@
 			</aside>
 		</div>
 	{:else}
-		<header class={['home-header', { 'holiday-header': holidaySeason }]}>
+		<header class={['home-header', { 'holiday-header': showHolidayTheme }]}>
 			<Heading as="h1" size="xlarge">Your overview</Heading>
-			{#if holidaySeason}
+			{#if showHolidayTheme}
 				<div class="holiday-greeting">
 					<TreePine aria-hidden="true" />
 					<p>Happy holidays &mdash; and may your deployments be uneventful.</p>

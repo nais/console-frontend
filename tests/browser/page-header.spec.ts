@@ -1,5 +1,78 @@
 import { expect, test } from '@playwright/test';
 
+test('remembers whether holiday animations are paused across reloads', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/tests/browser/page-header.html?holiday');
+	const settings = page.getByRole('button', { name: 'User settings' });
+	const bulb = page.locator('.holiday-lights .bulb').first();
+	const snow = page.locator('.holiday-snow');
+
+	await settings.click();
+	await page.getByRole('menuitem', { name: 'Pause holiday animations' }).click();
+	await expect(bulb).toHaveCSS('animation-play-state', 'paused');
+	await expect(snow).toBeHidden();
+
+	await page.reload();
+	await expect(bulb).toHaveCSS('animation-play-state', 'paused');
+	await expect(snow).toBeHidden();
+	await settings.click();
+	await page.getByRole('menuitem', { name: 'Resume holiday animations' }).click();
+
+	await page.reload();
+	await expect(bulb).toHaveCSS('animation-play-state', 'running');
+	await expect(snow).toBeVisible();
+});
+
+test('remembers the Christmas theme setting across reloads', async ({ page }) => {
+	await page.goto('/tests/browser/page-header.html?holiday');
+	const settings = page.getByRole('button', { name: 'User settings' });
+	const christmasTheme = page.getByRole('menuitemcheckbox', { name: 'Christmas theme' });
+	const decorations = page.locator('.holiday-snow, .holiday-lights, .brand-link svg image');
+
+	await expect(decorations).toHaveCount(3);
+	await settings.click();
+	await expect(christmasTheme).toBeChecked();
+	await christmasTheme.click();
+	await expect(christmasTheme).not.toBeChecked();
+	await expect(decorations).toHaveCount(0);
+
+	await page.reload();
+	await expect(settings).toBeVisible();
+	await expect(decorations).toHaveCount(0);
+	await settings.click();
+	await expect(christmasTheme).not.toBeChecked();
+	await christmasTheme.click();
+	await expect(decorations).toHaveCount(3);
+
+	await page.reload();
+	await expect(decorations).toHaveCount(3);
+});
+
+for (const width of [320, 1280]) {
+	test(`keeps the Christmas lights clear of the content at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/tests/browser/page-header.html?holiday');
+		const strip = page.locator('.seasonal-lights');
+		await expect(strip).toBeVisible();
+		await expect(strip).toHaveCSS('overflow', 'clip');
+		const bounds = await strip.boundingBox();
+		const main = await page.getByRole('main').boundingBox();
+		if (!bounds || !main) throw new Error('Missing Christmas lights or main content bounds');
+		expect(bounds.y + bounds.height).toBeLessThanOrEqual(main.y);
+
+		if (width === 1280) {
+			const header = await page.getByRole('banner').boundingBox();
+			const sidebar = await page
+				.getByRole('complementary', { name: 'Team navigation' })
+				.boundingBox();
+			if (!header || !sidebar) throw new Error('Missing header or sidebar bounds');
+			expect(sidebar.y).toBeCloseTo(header.y + header.height);
+			expect(bounds.x).toBeCloseTo(sidebar.x + sidebar.width);
+			expect(bounds.y).toBeCloseTo(sidebar.y);
+		}
+	});
+}
+
 for (const width of [320, 960, 1600, 1601]) {
 	test(`external tools remain accessible at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });

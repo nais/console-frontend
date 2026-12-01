@@ -30,15 +30,12 @@ mobile selection, form submission and typed value bindings. Browser tests cover 
 contracts, nested dialogs, guarded dismissal and drawer breakpoints.
 The application shell provides a keyboard-visible **Skip to content** link to its single main landmark.
 
-The advent calendar runs December 1–24 (UTC). An unopened daily gift appears in the
-bottom-right corner; after reading it, use **User settings → Advent calendar** to revisit
-earlier days at `/advent`. Opened days are remembered in this browser, separately for
-each year. Add `?day=1` through `?day=24` to preview a day outside December, including
-on `/advent`. Invalid day values are ignored. Reduced motion and **Pause holiday
-animations** skip the gift animations.
-
 The profile button with the user avatar and a chevron opens the user settings menu.
 It offers **Color theme** choices (Light and Dark), followed by **Log out**.
+During the holiday season, use **Christmas theme** in the menu to turn off all seasonal
+decorations, or **Pause holiday animations** to keep them still. The login page also has
+a theme toggle. This browser remembers the Christmas theme and animation preferences.
+Animations stay paused after a reload until you select **Resume holiday animations**.
 Theme preferences use the existing `theme` cookie. Text size is controlled by browser zoom
 (Cmd+/Cmd- on macOS, Ctrl+/Ctrl- on other platforms), not a separate profile preference.
 Typography, controls, and spacing use rem-based tokens.

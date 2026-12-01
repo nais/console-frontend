@@ -4,7 +4,7 @@ import Login from './Login.svelte';
 
 const { page } = vi.hoisted(() => ({
 	page: {
-		data: { holidaySeason: false },
+		data: { holidaySeason: false, holidayThemeDisabled: false },
 		url: new URL('http://localhost/')
 	}
 }));
@@ -23,4 +23,18 @@ test.each([false, true])('decorates login only during the holiday season (%s)', 
 	expect(body.includes('href="/santa-hat.svg"')).toBe(holiday);
 	expect(body).toContain('Log in to Nais Console');
 	expect(body).toContain('href="/oauth2/login?redirect_uri=%2F"');
+});
+
+test('lets users enable the Christmas theme again from the undecorated login page', async () => {
+	page.data.holidaySeason = true;
+	page.data.holidayThemeDisabled = true;
+	try {
+		const { body } = await render(Login, { props: { userAgent: 'test-browser' } });
+
+		expect(body).toContain('Enable Christmas theme');
+		expect(body).not.toContain('holiday-lights');
+		expect(body).not.toContain('href="/santa-hat.svg"');
+	} finally {
+		page.data.holidayThemeDisabled = false;
+	}
 });

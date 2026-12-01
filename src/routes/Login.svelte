@@ -6,6 +6,7 @@
 	import HolidaySnow from '#lib/ui/HolidaySnow.svelte';
 	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
 	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
+	import { holidayTheme } from '#lib/stores/holidayTheme.svelte.js';
 	import Logo from '../Logo.svelte';
 	import { isNaisdevice } from './Naisdevice.svelte';
 
@@ -15,6 +16,8 @@
 
 	let { userAgent }: { userAgent: string } = $props();
 	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
+	const holidayThemeEnabled = $derived(holidayTheme.isEnabled(page.data.holidayThemeDisabled));
+	const showHolidayTheme = $derived(holidaySeason && holidayThemeEnabled);
 
 	let chromiumBasedOnMac: boolean = $derived(
 		userAgent.indexOf('Chrome/') > 0 && userAgent.indexOf('Mac') > -1
@@ -31,7 +34,7 @@
 	</style>
 </svelte:head>
 
-{#if holidaySeason}
+{#if showHolidayTheme}
 	<HolidaySnow />
 	<HolidayLights />
 {/if}
@@ -46,7 +49,7 @@
 		{/if}
 
 		<Heading as="h1" size="large" spacing>
-			<Logo height=".8em" holiday={holidaySeason} />
+			<Logo height=".8em" holiday={showHolidayTheme} />
 			Nais Console
 		</Heading>
 		{#if page.url.searchParams?.get('error')}
@@ -70,10 +73,22 @@
 
 		{#if holidaySeason}
 			<div class="holiday-motion-control">
-				<Button variant="tertiary" size="xsmall" onclick={() => holidayMotion.toggle()}>
-					{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
+				<Button
+					variant="tertiary"
+					size="xsmall"
+					onclick={() => holidayTheme.setEnabled(!holidayThemeEnabled)}
+				>
+					{holidayThemeEnabled ? 'Disable Christmas theme' : 'Enable Christmas theme'}
 				</Button>
+				{#if holidayThemeEnabled}
+					<Button variant="tertiary" size="xsmall" onclick={() => holidayMotion.toggle()}>
+						{holidayMotion.paused ? 'Resume holiday animations' : 'Pause holiday animations'}
+					</Button>
+				{/if}
 			</div>
+			{#if holidayTheme.error}
+				<Alert variant="error" size="small">{holidayTheme.error}</Alert>
+			{/if}
 		{/if}
 
 		{#if isNaisdevice() && chromiumBasedOnMac}
@@ -116,6 +131,10 @@
 	}
 
 	.holiday-motion-control {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--nais-space-8);
 		margin-top: var(--nais-space-16);
 	}
 

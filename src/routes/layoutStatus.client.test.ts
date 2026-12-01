@@ -53,9 +53,6 @@ vi.mock('#lib/stores/appVersion.js', async () => {
 vi.mock('./PageHeader.svelte', async () => ({
 	default: (await import('#lib/shadcn/ui/Page.svelte')).default
 }));
-vi.mock('#lib/domain/advent/AdventCalendar.svelte', async () => ({
-	default: (await import('@nais/ui')).Heading
-}));
 vi.mock('./Naisdevice.svelte', async () => ({
 	default: (await import('@nais/ui')).Heading,
 	isNaisdevice: () => false
@@ -103,7 +100,7 @@ function data(
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason: false,
-		adventDate: '2026-11-12',
+		holidayThemeDisabled: false,
 		userAgent: '',
 		meta: {}
 	};

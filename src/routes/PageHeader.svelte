@@ -3,7 +3,6 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { apmServicesURL, docURL, tenantURL } from '#lib/doc.js';
-	import { getAdventCalendar } from '#lib/domain/advent/calendar.js';
 	import SearchModal from '#lib/domain/search/SearchModal.svelte';
 	import Feedback from '#lib/feedback/Feedback.svelte';
 	import GrafanaIcon from '#lib/icons/GrafanaIcon.svelte';
@@ -16,6 +15,7 @@
 	import HolidaySnow from '#lib/ui/HolidaySnow.svelte';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
+	import { holidayTheme } from '#lib/stores/holidayTheme.svelte.js';
 	import UserSettingsMenu from './UserSettingsMenu.svelte';
 
 	import {
@@ -99,9 +99,8 @@
 	let teamSearchRequest = 0;
 	let loadingMoreTeams: ReturnType<NonNullable<Props['loadMoreTeams']>> | undefined;
 	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
-	const advent = $derived(
-		getAdventCalendar(page.data.adventDate, page.url.searchParams.get('day'))
-	);
+	const holidayThemeEnabled = $derived(holidayTheme.isEnabled(page.data.holidayThemeDisabled));
+	const showHolidayTheme = $derived(holidaySeason && holidayThemeEnabled);
 
 	const isMac = browser && navigator.platform === 'MacIntel';
 
@@ -257,10 +256,10 @@
 
 <div class="sh-shell">
 	<a href={`#${uid}-main`} class="skip-link">Skip to content</a>
-	{#if holidaySeason}
+	{#if showHolidayTheme}
 		<HolidaySnow />
 	{/if}
-	<header class={['sh-topnav', { holiday: holidaySeason }]}>
+	<header class={['sh-topnav', { holiday: showHolidayTheme }]}>
 		<div class="topnav-left">
 			<button
 				type="button"
@@ -274,7 +273,7 @@
 			</button>
 
 			<a href="/" class="brand-link" title="Nais Console">
-				<Logo height="22px" holiday={holidaySeason} />
+				<Logo height="22px" holiday={showHolidayTheme} />
 				<span class="brand-title">Nais Console</span>
 			</a>
 
@@ -510,10 +509,7 @@
 			</button>
 
 			<div class="user-pill" title={user?.name}>
-				<UserSettingsMenu
-					{holidaySeason}
-					adventHref={advent.unlockedDays ? advent.href : undefined}
-				>
+				<UserSettingsMenu {holidaySeason} {holidayThemeEnabled}>
 					{#snippet trigger(props)}
 						<Button
 							{...props}
@@ -535,11 +531,6 @@
 				</UserSettingsMenu>
 			</div>
 		</div>
-		{#if holidaySeason}
-			<div class="seasonal-lights">
-				<HolidayLights />
-			</div>
-		{/if}
 	</header>
 
 	<div class="sh-body">
@@ -551,6 +542,11 @@
 		/>
 
 		<div class="sh-workspace">
+			{#if showHolidayTheme}
+				<div class="seasonal-lights">
+					<HolidayLights />
+				</div>
+			{/if}
 			<main id={`${uid}-main`} class="sh-content-area" tabindex="-1">
 				{@render children?.()}
 			</main>
@@ -622,10 +618,9 @@
 	}
 
 	.seasonal-lights {
-		position: absolute;
-		inset-inline: 0;
-		top: 100%;
-		pointer-events: none;
+		overflow: clip;
+		padding-block-end: var(--nais-space-8);
+		mask-image: linear-gradient(currentColor calc(100% - var(--nais-space-6)), transparent);
 	}
 
 	.topnav-left {
