@@ -2,17 +2,20 @@ import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PageHeader from './PageHeader.svelte';
 import { fromStore, writable } from 'svelte/store';
+import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
+import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
 
-const { page } = vi.hoisted(() => ({
+const { page, environment } = vi.hoisted(() => ({
+	environment: { browser: true, building: false, dev: false },
 	page: {
 		url: new URL('http://localhost/team/nais/applications'),
 		params: {},
-		data: { tenantName: 'nav' },
+		data: { tenantName: 'nav', holidaySeason: false },
 		route: { id: '/team/[team]/applications' }
 	}
 }));
 
-vi.mock('$app/env', () => ({ browser: true, building: false, dev: false }));
+vi.mock('$app/env', () => environment);
 vi.mock('$app/environment', () => ({ browser: true, building: false, dev: false }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({ page }));
@@ -20,6 +23,10 @@ vi.mock('$app/state', () => ({ page }));
 const components: ReturnType<typeof PageHeader>[] = [];
 
 beforeEach(() => {
+	page.data.holidaySeason = false;
+	environment.dev = false;
+	holidayPreview.enabled = false;
+	holidayMotion.paused = false;
 	vi.stubGlobal(
 		'matchMedia',
 		vi.fn(() => ({
@@ -39,6 +46,8 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 	vi.clearAllMocks();
 	page.data.tenantName = 'nav';
+	localStorage.removeItem('console-holiday-preview');
+	localStorage.removeItem('console-holiday-motion-paused');
 });
 
 function renderHeader() {
@@ -51,6 +60,56 @@ function element<T extends Element>(selector: string): T {
 	if (!match) throw new Error(`Missing ${selector}`);
 	return match;
 }
+
+it.each([false, true])('shows decorative lights only during the holiday season (%s)', (holiday) => {
+	page.data.holidaySeason = holiday;
+	renderHeader();
+
+	expect(document.querySelector('.sh-topnav')?.classList.contains('holiday')).toBe(holiday);
+	expect(document.querySelector('svg image') !== null).toBe(holiday);
+	const lights = document.querySelector('.holiday-lights');
+	expect(lights !== null).toBe(holiday);
+	if (lights) {
+		expect(lights.getAttribute('aria-hidden')).toBe('true');
+		expect(lights.querySelectorAll('.bulb')).toHaveLength(24);
+		expect(lights.querySelector('a, button, input, [tabindex]')).toBeNull();
+	}
+	const snow = document.querySelector('.holiday-snow');
+	expect(snow !== null).toBe(holiday);
+	if (snow) {
+		expect(snow.getAttribute('aria-hidden')).toBe('true');
+		expect(snow.querySelectorAll('.flake')).toHaveLength(18);
+		expect(snow.querySelector('a, button, input, [tabindex]')).toBeNull();
+	}
+});
+
+it('pauses and resumes snow and lights together', () => {
+	page.data.holidaySeason = true;
+	renderHeader();
+
+	flushSync(() => holidayMotion.toggle());
+	expect(document.querySelector('.holiday-snow')?.classList.contains('is-paused')).toBe(true);
+	expect(document.querySelector('.holiday-lights')?.classList.contains('is-paused')).toBe(true);
+
+	flushSync(() => holidayMotion.toggle());
+	expect(document.querySelector('.holiday-snow')?.classList.contains('is-paused')).toBe(false);
+	expect(document.querySelector('.holiday-lights')?.classList.contains('is-paused')).toBe(false);
+});
+
+it('reacts to a persisted local preview without a server holiday flag', () => {
+	environment.dev = true;
+	renderHeader();
+	expect(document.querySelector('.holiday-lights')).toBeNull();
+
+	flushSync(() => holidayPreview.sync('1'));
+	expect(document.querySelector('.holiday-lights')).not.toBeNull();
+	flushSync(() => holidayPreview.sync(null));
+	expect(document.querySelector('.holiday-lights')).not.toBeNull();
+
+	flushSync(() => holidayPreview.sync('0'));
+	expect(document.querySelector('.holiday-lights')).toBeNull();
+	expect(document.querySelector('.brand-link svg image')).toBeNull();
+});
 
 it.each(['/', '/team/nais/applications'])(
 	'provides a skip link to one focusable main landmark on %s',

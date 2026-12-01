@@ -10,9 +10,11 @@
 		<script type="module">
 			import { mount, tick } from 'svelte';
 			import PageHeader from '../../src/routes/PageHeader.svelte';
+			import { holidayMotion } from '../../src/lib/stores/holidayMotion.svelte.ts';
 			import '../../src/lib/font.css';
 			import '../../src/styles/app.css';
 
+			holidayMotion.restore();
 			mount(PageHeader, { target: document.getElementById('app'), props: { user: undefined } });
 			await tick();
 			document.documentElement.dataset.ready = 'true';

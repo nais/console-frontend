@@ -99,6 +99,8 @@ function data(
 		tenantName: 'test',
 		githubOrganization: 'test',
 		theme: 'light',
+		holidaySeason: false,
+		holidayThemeDisabled: false,
 		userAgent: '',
 		meta: {}
 	};

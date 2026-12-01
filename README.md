@@ -32,6 +32,10 @@ The application shell provides a keyboard-visible **Skip to content** link to it
 
 The profile button with the user avatar and a chevron opens the user settings menu.
 It offers **Color theme** choices (Light and Dark), followed by **Log out**.
+During the holiday season, use **Christmas theme** in the menu to turn off all seasonal
+decorations, or **Pause holiday animations** to keep them still. The login page also has
+a theme toggle. This browser remembers the Christmas theme and animation preferences.
+Animations stay paused after a reload until you select **Resume holiday animations**.
 Theme preferences use the existing `theme` cookie. Text size is controlled by browser zoom
 (Cmd+/Cmd- on macOS, Ctrl+/Ctrl- on other platforms), not a separate profile preference.
 Typography, controls, and spacing use rem-based tokens.

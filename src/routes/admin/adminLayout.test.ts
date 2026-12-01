@@ -27,6 +27,8 @@ function data(totalCount: number): LayoutProps['data'] {
 		tenantName: 'test',
 		githubOrganization: 'test',
 		theme: 'light',
+		holidaySeason: false,
+		holidayThemeDisabled: false,
 		userAgent: '',
 		isAdmin: true,
 		UserInfo: new UserInfoStore(),

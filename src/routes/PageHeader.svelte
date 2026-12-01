@@ -11,7 +11,11 @@
 	import { ActionMenu, ActionMenuItem, Button, Theme } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ErrorIndicator from '#lib/ui/ErrorIndicator.svelte';
+	import HolidayLights from '#lib/ui/HolidayLights.svelte';
+	import HolidaySnow from '#lib/ui/HolidaySnow.svelte';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
+	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
+	import { holidayTheme } from '#lib/stores/holidayTheme.svelte.js';
 	import UserSettingsMenu from './UserSettingsMenu.svelte';
 
 	import {
@@ -94,6 +98,9 @@
 	let teamSearchTimeout: ReturnType<typeof setTimeout> | undefined;
 	let teamSearchRequest = 0;
 	let loadingMoreTeams: ReturnType<NonNullable<Props['loadMoreTeams']>> | undefined;
+	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
+	const holidayThemeEnabled = $derived(holidayTheme.isEnabled(page.data.holidayThemeDisabled));
+	const showHolidayTheme = $derived(holidaySeason && holidayThemeEnabled);
 
 	const isMac = browser && navigator.platform === 'MacIntel';
 
@@ -249,7 +256,10 @@
 
 <div class="sh-shell">
 	<a href={`#${uid}-main`} class="skip-link">Skip to content</a>
-	<header class="sh-topnav">
+	{#if showHolidayTheme}
+		<HolidaySnow />
+	{/if}
+	<header class={['sh-topnav', { holiday: showHolidayTheme }]}>
 		<div class="topnav-left">
 			<button
 				type="button"
@@ -263,7 +273,7 @@
 			</button>
 
 			<a href="/" class="brand-link" title="Nais Console">
-				<Logo height="22px" />
+				<Logo height="22px" holiday={showHolidayTheme} />
 				<span class="brand-title">Nais Console</span>
 			</a>
 
@@ -499,7 +509,7 @@
 			</button>
 
 			<div class="user-pill" title={user?.name}>
-				<UserSettingsMenu>
+				<UserSettingsMenu {holidaySeason} {holidayThemeEnabled}>
 					{#snippet trigger(props)}
 						<Button
 							{...props}
@@ -532,6 +542,11 @@
 		/>
 
 		<div class="sh-workspace">
+			{#if showHolidayTheme}
+				<div class="seasonal-lights">
+					<HolidayLights />
+				</div>
+			{/if}
 			<main id={`${uid}-main`} class="sh-content-area" tabindex="-1">
 				{@render children?.()}
 			</main>
@@ -591,6 +606,21 @@
 		gap: var(--nais-space-16);
 		background-color: var(--card);
 		border-bottom: 1px solid var(--border);
+	}
+
+	.sh-topnav.holiday {
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--success-muted) 40%, var(--card)),
+			var(--card) 45%,
+			color-mix(in srgb, var(--warning-muted) 35%, var(--card))
+		);
+	}
+
+	.seasonal-lights {
+		overflow: clip;
+		padding-block-end: var(--nais-space-8);
+		mask-image: linear-gradient(currentColor calc(100% - var(--nais-space-6)), transparent);
 	}
 
 	.topnav-left {

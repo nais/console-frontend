@@ -8,6 +8,8 @@
 	import '#lib/font.css';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
+	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
+	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ProgressBar from '#lib/ui/ProgressBar.svelte';
@@ -34,6 +36,8 @@
 	);
 
 	localizeLayerChart();
+
+	onMount(() => holidayMotion.restore());
 
 	$effect(() => {
 		themeSwitch.theme = data.theme;
@@ -124,6 +128,7 @@
 	});
 
 	afterNavigate(({ to }) => {
+		holidayPreview.sync(page.url.searchParams.get('holiday'));
 		loading = false;
 		void checkForUpdate().then((hasUpdate) => {
 			if (hasUpdate && page.status >= 400 && to?.url.href === page.url.href) {
