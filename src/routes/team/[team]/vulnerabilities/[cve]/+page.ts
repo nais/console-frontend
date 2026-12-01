@@ -4,7 +4,7 @@ import {
 	load_TeamCVEWorkloads,
 	load_TeamV0sCve
 } from '$houdini';
-import { v0sCveCursor, v0sCveFindingFilter } from '#lib/domain/vulnerability/v0sCve.js';
+import { v0sCveFindingFilter, v0sCvePagination } from '#lib/domain/vulnerability/v0sCve.js';
 import { cveWorkloadOrder } from '#lib/domain/vulnerability/cveWorkloadOrder.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import type { PageLoad } from './$types';
@@ -33,7 +33,7 @@ export async function load(event: Parameters<PageLoad>[0]) {
 				identifier,
 				rowFilter,
 				filter: rowFilter,
-				after: event.url.searchParams.get(v0sCveCursor)
+				...v0sCvePagination(event.url, ROWS)
 			}
 		}))
 	};

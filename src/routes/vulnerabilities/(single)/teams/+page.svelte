@@ -1,13 +1,35 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import TeamVulnerabilityList from '#lib/domain/vulnerability/TeamVulnerabilityList.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import { changeParams } from '#lib/utils/searchparams.js';
+	import { changeParams, forwardPageUrl } from '#lib/utils/searchparams.js';
 	import { BodyLong, Heading, Loader } from '#lib/shadcn/ui/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const store = $derived(data.TenantV0sTeams ?? data.TenantVulnerabilityTeams);
 	const teams = $derived($store?.data?.teams);
+
+	function loadPage(direction: 'next' | 'previous') {
+		if (!teams) return;
+		const { endCursor, startCursor } = teams.pageInfo;
+		if (!data.TenantV0sTeams) {
+			return changeParams(
+				{
+					after: direction === 'next' ? (endCursor ?? '') : '',
+					before: direction === 'previous' ? (startCursor ?? '') : ''
+				},
+				{ noScroll: true }
+			);
+		}
+
+		if (direction === 'next' && !endCursor) return;
+		return goto(
+			forwardPageUrl(page.url, 'v0sTeamsAfter', direction === 'next' ? endCursor : null),
+			{ noScroll: true }
+		);
+	}
 </script>
 
 <div class="wrapper">
@@ -39,16 +61,7 @@
 			{teams}
 			fetching={$store?.fetching}
 			v0s={!!data.TenantV0sTeams}
-			loadPage={(direction) => {
-				const page = teams?.pageInfo;
-				return changeParams(
-					{
-						after: direction === 'next' ? (page?.endCursor ?? '') : '',
-						before: direction === 'previous' ? (page?.startCursor ?? '') : ''
-					},
-					{ noScroll: true }
-				);
-			}}
+			{loadPage}
 		/>
 	{:else if !$store?.errors?.length}
 		<BodyLong>No teams found.</BodyLong>

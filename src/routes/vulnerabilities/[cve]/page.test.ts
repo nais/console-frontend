@@ -59,7 +59,10 @@ test('preserves My teams for v0s affected workloads without narrowing package lo
 				identifier: 'CVE-2026-1234',
 				rowFilter,
 				filter: { ...rowFilter, teamScope: { memberOfViewer: true } },
-				after: 'next'
+				first: 25,
+				after: 'next',
+				last: null,
+				before: null
 			}
 		})
 	);

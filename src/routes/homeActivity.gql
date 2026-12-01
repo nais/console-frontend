@@ -722,6 +722,16 @@ query HomeActivity($from: Time!) {
 				resourceType
 				optionalTeamSlug: teamSlug
 			}
+			... on WebhookAutoDisabledActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
 			... on WebhookCreatedActivityLogEntry {
 				id
 				createdAt

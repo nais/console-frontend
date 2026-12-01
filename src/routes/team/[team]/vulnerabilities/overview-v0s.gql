@@ -4,6 +4,8 @@ query TeamV0sOverview(
 	$labels: [LabelFilter!]
 	$first: Int
 	$after: Cursor
+	$last: Int
+	$before: Cursor
 	$orderBy: WorkloadOrder!
 ) {
 	team(slug: $team) {
@@ -39,6 +41,8 @@ query TeamV0sOverview(
 		workloads(
 			first: $first
 			after: $after
+			last: $last
+			before: $before
 			filter: { environments: $environments, labels: $labels }
 			orderBy: $orderBy
 		) {
