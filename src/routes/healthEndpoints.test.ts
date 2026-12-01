@@ -114,6 +114,7 @@ describe('liveness', () => {
 		const response = liveness();
 
 		expect(response.status).toBe(200);
+		expect(response.headers.get('content-type')).toContain('application/json');
 		expect(await response.json()).toEqual({ status: 'ok' });
 		expect(response.headers.get('Cache-Control')).toBe('no-store');
 		expect(fetchMock).not.toHaveBeenCalled();

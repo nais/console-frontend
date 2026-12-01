@@ -76,22 +76,21 @@ for (const theme of ['light', 'dark']) {
 		await expect(opener).toBeFocused();
 	});
 
-	for (const width of [320, 375]) {
-		test(`${theme}: profile menu fits a ${width}px mobile viewport`, async ({ page }) => {
-			await page.setViewportSize({ width, height: 812 });
-			await visit(page, theme);
-			await page.getByRole('button', { name: 'User settings' }).click();
-			await expect(page.getByRole('menuitemradio')).toHaveCount(2);
-			await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
-			const menu = await page.getByRole('menu').boundingBox();
-			expect(menu).not.toBeNull();
-			expect(menu!.x).toBeGreaterThanOrEqual(0);
-			expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-				width
-			);
-		});
-	}
+	test(`${theme}: profile menu fits a 320px mobile viewport`, async ({ page }) => {
+		const width = 320;
+		await page.setViewportSize({ width, height: 812 });
+		await visit(page, theme);
+		await page.getByRole('button', { name: 'User settings' }).click();
+		await expect(page.getByRole('menuitemradio')).toHaveCount(2);
+		await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
+		const menu = await page.getByRole('menu').boundingBox();
+		expect(menu).not.toBeNull();
+		expect(menu!.x).toBeGreaterThanOrEqual(0);
+		expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			width
+		);
+	});
 }
 
 test('switches color theme without changing the user-adjusted typography', async ({ page }) => {

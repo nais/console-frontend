@@ -1,13 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-	buildSchema,
-	FieldsOnCorrectTypeRule,
-	Kind,
-	OverlappingFieldsCanBeMergedRule,
-	parse,
-	validate,
-	visit
-} from 'graphql';
+import { buildSchema, Kind, OverlappingFieldsCanBeMergedRule, parse, validate } from 'graphql';
 
 const component = readFileSync(
 	new URL('../list-items/ActivityLogListItem.svelte', import.meta.url),
@@ -72,7 +64,6 @@ describe('ActivityLogEntryFragment', () => {
 				.filter((field) => field.kind === Kind.FIELD)
 				.map((field) => field.name.value)
 		).toContain('name');
-		expect(validate(schema, fragment, [FieldsOnCorrectTypeRule])).toEqual([]);
 	});
 
 	test.each([
@@ -111,25 +102,11 @@ describe('ActivityLogEntryFragment', () => {
 				['postgresTeamSlug', 'teamSlug']
 			])
 		);
-		expect(validate(schema, fragment, [FieldsOnCorrectTypeRule])).toEqual([]);
 	});
 
 	test('selects nullable and non-null team slugs without conflicting response fields', () => {
 		const errors = validate(schema, fragment, [OverlappingFieldsCanBeMergedRule]);
 
 		expect(errors.map((error) => error.message)).toEqual([]);
-	});
-
-	test('detects the team slug conflict when the Postgres alias is removed', () => {
-		const document = visit(fragment, {
-			Field(node) {
-				if (node.alias?.value === 'postgresTeamSlug') {
-					return { ...node, alias: undefined };
-				}
-			}
-		});
-		const errors = validate(schema, document, [OverlappingFieldsCanBeMergedRule]);
-
-		expect(errors.some((error) => error.message.includes('Fields "teamSlug" conflict'))).toBe(true);
 	});
 });

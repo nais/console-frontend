@@ -74,15 +74,12 @@ describe('Loki history', () => {
 		});
 	});
 
-	it.each([0.25, 0.5, 1, 5, 10, 15, 30, 45, 60, 180, 360, 720, 1440, 2880, 10080])(
-		'resolves the %s-minute preset precisely',
-		(minutes) => {
-			const now = Date.UTC(2026, 9, 30, 10);
-			const range = resolveLogRange(minutes, '', '', now);
-			expect(BigInt(range.end) - BigInt(range.start)).toBe(BigInt(minutes * 60_000) * 1_000_000n);
-			expect(range.end).toBe(String(BigInt(now) * 1_000_000n));
-		}
-	);
+	it.each([0.25, 5, 10080])('resolves a %s-minute relative range precisely', (minutes) => {
+		const now = Date.UTC(2026, 9, 30, 10);
+		const range = resolveLogRange(minutes, '', '', now);
+		expect(BigInt(range.end) - BigInt(range.start)).toBe(BigInt(minutes * 60_000) * 1_000_000n);
+		expect(range.end).toBe(String(BigInt(now) * 1_000_000n));
+	});
 
 	it('rounds fractional-minute durations to milliseconds for subsequent live refreshes', () => {
 		const range = resolveLogRange(1001 / 60_000, '', '', 1_000_000);

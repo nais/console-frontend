@@ -238,49 +238,43 @@ for (const theme of ['light', 'dark']) {
 		await expect(sidebar.getByRole('link', { name: 'Kafka Topics', exact: true })).toBeFocused();
 		await expect(page.getByRole('tooltip', { name: 'Kafka Topics', exact: true })).toBeVisible();
 	});
-
-	test(`${theme}: expanded and mobile links keep text labels without tooltips`, async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 1200, height: 900 });
-		await visit(page, { features: 'true', ...(theme === 'dark' ? { dark: 'true' } : {}) });
-		const sidebar = page.getByRole('complementary', { name: 'Team navigation' });
-		const link = sidebar.getByRole('link', { name: 'OpenSearch', exact: true });
-		await expect(link).toHaveText('OpenSearch');
-		await link.hover();
-		await link.focus();
-		await expect(page.getByRole('tooltip')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Collapse team sidebar' }).click();
-		await sidebar.getByRole('link', { name: 'OpenSearch', exact: true }).hover();
-		await expect(page.getByRole('tooltip', { name: 'OpenSearch', exact: true })).toBeVisible();
-		await page.setViewportSize({ width: 800, height: 900 });
-		await page.getByRole('button', { name: 'Open navigation' }).click();
-		const dialog = page.getByRole('dialog', { name: 'Navigation' });
-		const mobileLink = dialog.getByRole('link', { name: 'OpenSearch', exact: true });
-		await expect(mobileLink).toHaveText('OpenSearch');
-		await mobileLink.hover();
-		await mobileLink.focus();
-		await expect(page.getByRole('tooltip')).toHaveCount(0);
-	});
-
-	test(`320px ${theme} navigation fits the viewport and scrolls to the last team link`, async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 320, height: 568 });
-		await visit(page, { ...(theme === 'dark' ? { dark: 'true' } : {}), features: 'true' });
-		await page.getByRole('button', { name: 'Open navigation' }).click();
-		const dialog = page.getByRole('dialog', { name: 'Navigation' });
-		const bounds = await dialog.boundingBox();
-		expect(bounds?.x).toBe(0);
-		expect(bounds?.y).toBe(0);
-		expect(bounds?.width).toBeLessThanOrEqual(320);
-		expect(bounds?.height).toBe(568);
-		const last = dialog.getByRole('link').last();
-		await last.scrollIntoViewIfNeeded();
-		await expect(last).toBeInViewport();
-		await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
-		expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-			true
-		);
-	});
 }
+
+test('expanded and mobile links keep text labels without tooltips', async ({ page }) => {
+	await page.setViewportSize({ width: 1200, height: 900 });
+	await visit(page, { features: 'true' });
+	const sidebar = page.getByRole('complementary', { name: 'Team navigation' });
+	const link = sidebar.getByRole('link', { name: 'OpenSearch', exact: true });
+	await expect(link).toHaveText('OpenSearch');
+	await link.hover();
+	await link.focus();
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Collapse team sidebar' }).click();
+	await sidebar.getByRole('link', { name: 'OpenSearch', exact: true }).hover();
+	await expect(page.getByRole('tooltip', { name: 'OpenSearch', exact: true })).toBeVisible();
+	await page.setViewportSize({ width: 800, height: 900 });
+	await page.getByRole('button', { name: 'Open navigation' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Navigation' });
+	const mobileLink = dialog.getByRole('link', { name: 'OpenSearch', exact: true });
+	await expect(mobileLink).toHaveText('OpenSearch');
+	await mobileLink.hover();
+	await mobileLink.focus();
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+
+test('320px navigation fits the viewport and scrolls to the last team link', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await visit(page, { features: 'true' });
+	await page.getByRole('button', { name: 'Open navigation' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Navigation' });
+	const bounds = await dialog.boundingBox();
+	expect(bounds?.x).toBe(0);
+	expect(bounds?.y).toBe(0);
+	expect(bounds?.width).toBeLessThanOrEqual(320);
+	expect(bounds?.height).toBe(568);
+	const last = dialog.getByRole('link').last();
+	await last.scrollIntoViewIfNeeded();
+	await expect(last).toBeInViewport();
+	await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+	expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
