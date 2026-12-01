@@ -13,6 +13,11 @@ query TeamV0sCve(
 	}
 	team(slug: $team) {
 		viewerIsMember
+		environments {
+			environment {
+				name
+			}
+		}
 		vulnerabilityFindings(filter: $filter) {
 			...V0sCveWorkloads
 				@mask_disable
