@@ -231,7 +231,7 @@ test('polls through a stale creation response and stops once the new backup comp
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(fetch).toHaveBeenCalledTimes(3);
 
-	store.set(databaseSnapshot([{ ...requestedBackup, phase: 'RUNNING' }]));
+	store.set(databaseSnapshot([{ ...requestedBackup, phase: 'CREATING' }]));
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(fetch).toHaveBeenCalledTimes(4);
 

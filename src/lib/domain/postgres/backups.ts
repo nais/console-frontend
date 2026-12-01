@@ -58,15 +58,16 @@ export function backupPhaseLabel(phase: string): string {
 			return 'Completed';
 		case 'FAILED':
 			return 'Failed';
+		case 'CREATING':
 		case 'RUNNING':
-			return 'Running';
+			return 'Creating';
 		default:
 			return 'Preparing';
 	}
 }
 
 export function backupPending(phase: string | null | undefined): boolean {
-	return phase === 'PREPARING' || phase === 'RUNNING';
+	return phase === 'PREPARING' || phase === 'CREATING' || phase === 'RUNNING';
 }
 
 export function backupExpired(expiresAt: Date | null | undefined, now = new Date()): boolean {

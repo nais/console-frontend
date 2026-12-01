@@ -39,12 +39,14 @@ describe('standalone Postgres backup helpers', () => {
 	test('maps backup phases to labels, tones and pending flag', () => {
 		expect(backupPhaseTone('COMPLETED')).toBe('success');
 		expect(backupPhaseTone('FAILED')).toBe('danger');
-		expect(backupPhaseTone('RUNNING')).toBe('warning');
+		expect(backupPhaseTone('CREATING')).toBe('warning');
 		expect(backupPhaseLabel('PREPARING')).toBe('Preparing');
-		expect(backupPhaseLabel('RUNNING')).toBe('Running');
+		expect(backupPhaseLabel('CREATING')).toBe('Creating');
+		expect(backupPhaseLabel('RUNNING')).toBe('Creating');
 		expect(backupPhaseLabel('COMPLETED')).toBe('Completed');
 		expect(backupPhaseLabel('FAILED')).toBe('Failed');
 		expect(backupPending('PREPARING')).toBe(true);
+		expect(backupPending('CREATING')).toBe(true);
 		expect(backupPending('RUNNING')).toBe(true);
 		expect(backupPending('COMPLETED')).toBe(false);
 		expect(backupPending('FAILED')).toBe(false);
@@ -64,7 +66,7 @@ describe('standalone Postgres backup helpers', () => {
 		).toBe(true);
 		expect(backupRestoreError(null, now)).toBe('Select a backup to restore.');
 		expect(
-			backupRestoreError({ phase: 'RUNNING', majorVersion: '18', expiresAt: null }, now)
+			backupRestoreError({ phase: 'CREATING', majorVersion: '18', expiresAt: null }, now)
 		).toMatch(/Only completed/);
 		expect(
 			backupRestoreError({ phase: 'COMPLETED', majorVersion: null, expiresAt: null }, now)

@@ -460,7 +460,7 @@ describe('Postgres management actions', () => {
 		test('rejects incomplete, expired or smaller-disk backup restores', async () => {
 			recoveryBackup.fetch.mockResolvedValueOnce({
 				data: {
-					team: { environment: { postgresBackup: { ...backup, phase: 'RUNNING' } } }
+					team: { environment: { postgresBackup: { ...backup, phase: 'CREATING' } } }
 				}
 			});
 			const incomplete = await createActions.default(
