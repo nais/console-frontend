@@ -1,7 +1,7 @@
 <script lang="ts">
 	import IssuePills from '#lib/domain/issues/IssuePills.svelte';
 	import { measuredCount, scanStatusLabel } from '#lib/domain/vulnerability/v0sOverview.js';
-	import { ShSpinner, Tooltip } from '#lib/shadcn/ui/index.js';
+	import { ShSpinner } from '#lib/shadcn/ui/index.js';
 
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import { graphql, type AppHealthV0sStore, type JobHealthV0sStore } from '$houdini';
@@ -20,7 +20,7 @@
 		environment: string;
 		workload: string;
 		workloadType: 'app' | 'job';
-		v0sHealth?: AppHealthV0sStore | JobHealthV0sStore;
+		v0sHealth: AppHealthV0sStore | JobHealthV0sStore;
 		criticalIssues?: number;
 		warningIssues?: number;
 		todoIssues?: number;
@@ -48,48 +48,6 @@
 	}: Props = $props();
 
 	let totalIssues = $derived(criticalIssues + warningIssues + todoIssues);
-
-	const vulnQuery = graphql(`
-		query WorkloadHealthVulnerabilities($team: Slug!, $env: String!, $app: String!) {
-			team(slug: $team) {
-				environment(name: $env) {
-					application(name: $app) {
-						image {
-							sbom {
-								status
-							}
-							vulnerabilitySummary {
-								countsByPriority {
-									knownExploited
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	`);
-
-	const jobVulnQuery = graphql(`
-		query WorkloadHealthJobVulnerabilities($team: Slug!, $env: String!, $job: String!) {
-			team(slug: $team) {
-				environment(name: $env) {
-					job(name: $job) {
-						image {
-							sbom {
-								status
-							}
-							vulnerabilitySummary {
-								countsByPriority {
-									knownExploited
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	`);
 
 	const costQuery = graphql(`
 		query WorkloadHealthCost($team: Slug!, $env: String!, $app: String!, $from: Date!, $to: Date!) {
@@ -139,60 +97,25 @@
 		const to = subDays(new Date(), 2);
 		const from = subDays(to, 60);
 		if (workloadType === 'app') {
-			if (!v0sHealth)
-				vulnQuery.fetch({ variables: { team: teamSlug, env: environment, app: workload } });
 			costQuery.fetch({
 				variables: { team: teamSlug, env: environment, app: workload, from, to }
 			});
 		} else {
-			if (!v0sHealth)
-				jobVulnQuery.fetch({ variables: { team: teamSlug, env: environment, job: workload } });
 			jobCostQuery.fetch({
 				variables: { team: teamSlug, env: environment, job: workload, from, to }
 			});
 		}
 	});
 
-	let imageData = $derived(
-		workloadType === 'app'
-			? $vulnQuery?.data?.team?.environment?.application?.image
-			: $jobVulnQuery?.data?.team?.environment?.job?.image
-	);
-
-	let knownExploitedCount = $derived(
-		imageData?.vulnerabilitySummary?.countsByPriority?.knownExploited
-	);
 	const v0sOverview = $derived($v0sHealth?.data?.team.environment.workload.vulnerabilityOverview);
 	const v0sScan = $derived(v0sOverview?.coverage);
 	const v0sError = $derived(!!$v0sHealth?.errors?.length);
-	let vulnerabilityValue = $derived(
-		v0sHealth
-			? measuredCount(
-					v0sError ? undefined : v0sScan?.status,
-					v0sOverview?.knownExploitedVulnerabilityCount
-				)
-			: (knownExploitedCount ?? undefined)
+	const vulnerabilityValue = $derived(
+		measuredCount(
+			v0sError ? undefined : v0sScan?.status,
+			v0sOverview?.knownExploitedVulnerabilityCount
+		)
 	);
-	let sbomProcessing = $derived(!v0sHealth && imageData?.sbom?.status === 'PROCESSING');
-
-	$effect(() => {
-		if (!sbomProcessing) return;
-		const interval = setInterval(() => {
-			if (document.hidden) return;
-			if (workloadType === 'app') {
-				vulnQuery.fetch({
-					variables: { team: teamSlug, env: environment, app: workload },
-					policy: 'NetworkOnly'
-				});
-			} else {
-				jobVulnQuery.fetch({
-					variables: { team: teamSlug, env: environment, job: workload },
-					policy: 'NetworkOnly'
-				});
-			}
-		}, 10_000);
-		return () => clearInterval(interval);
-	});
 
 	let costTrend = $derived.by(() => {
 		const series =
@@ -211,13 +134,10 @@
 		return { current, previous, change };
 	});
 
-	const vulnerabilityResult = $derived(
-		v0sHealth ? $v0sHealth : workloadType === 'app' ? $vulnQuery : $jobVulnQuery
-	);
 	const costResult = $derived(workloadType === 'app' ? $costQuery : $jobCostQuery);
-	const hasData = $derived(!!vulnerabilityResult?.data && !!costResult?.data);
+	const hasData = $derived(!!$v0sHealth?.data && !!costResult?.data);
 	const dataLoading = $derived(
-		loading || (!hasData && (vulnerabilityResult?.fetching || costResult?.fetching))
+		loading || (!hasData && ($v0sHealth?.fetching || costResult?.fetching))
 	);
 
 	let instancesHealthy = $derived(
@@ -283,7 +203,7 @@
 					<span class="metric-label">
 						{#if v0sError}
 							Vulnerability data unavailable
-						{:else if v0sHealth && $v0sHealth?.fetching && !v0sScan}
+						{:else if $v0sHealth?.fetching && !v0sScan}
 							Loading scan coverage…
 						{:else if v0sScan && v0sScan.status !== 'SCANNED'}
 							{scanStatusLabel(v0sScan.status)}
@@ -292,13 +212,6 @@
 						{/if}
 					</span>
 				</div>
-				{#if sbomProcessing}
-					<div class="metric-processing">
-						<Tooltip content="Scanning for vulnerabilities…">
-							<ShSpinner size="sm" />
-						</Tooltip>
-					</div>
-				{/if}
 			</a>
 
 			{#if workloadType === 'app'}
@@ -492,11 +405,5 @@
 		.metrics {
 			grid-template-columns: 1fr;
 		}
-	}
-
-	.metric-processing {
-		position: absolute;
-		top: var(--nais-space-12);
-		right: var(--nais-space-12);
 	}
 </style>

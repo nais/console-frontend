@@ -4,26 +4,22 @@
 	import { v0sCveCursorParams, v0sCveHref } from '#lib/domain/vulnerability/v0sCve.js';
 	import { Button } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import LegacyCvePage from './LegacyCvePage.svelte';
+
 	import type { PageProps } from './$types';
 
 	const { data }: PageProps = $props();
-	const store = $derived(data.v0s ? data.GlobalV0sCve : undefined);
+	const store = $derived(data.GlobalV0sCve);
 </script>
 
-{#if data.v0s}
-	<GraphErrors errors={$store?.errors} />
-	{#if $store?.data && !$store.errors?.length}
-		{#key page.url.href}
-			<V0sCveDetails
-				advisory={$store.data.vulnerability}
-				findings={$store.data.vulnerabilityFindings}
-				identifier={data.identifier}
-			/>
-		{/key}
-	{:else if $store?.errors?.length && v0sCveCursorParams.some( (param) => page.url.searchParams.has(param) )}
-		<Button variant="secondary" size="small" href={v0sCveHref(page.url, null)}>First page</Button>
-	{/if}
-{:else}
-	<LegacyCvePage {data} />
+<GraphErrors errors={$store?.errors} />
+{#if $store?.data && !$store.errors?.length}
+	{#key page.url.href}
+		<V0sCveDetails
+			advisory={$store.data.vulnerability}
+			findings={$store.data.vulnerabilityFindings}
+			identifier={data.identifier}
+		/>
+	{/key}
+{:else if $store?.errors?.length && v0sCveCursorParams.some( (param) => page.url.searchParams.has(param) )}
+	<Button variant="secondary" size="small" href={v0sCveHref(page.url, null)}>First page</Button>
 {/if}

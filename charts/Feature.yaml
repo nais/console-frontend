@@ -9,11 +9,6 @@ values:
   legacyDeployDisabled:
     computed:
       template: '{{ .Env.legacyDeployDisabled | default "false" }}'
-  v0sVulnerabilitiesEnabled:
-    displayName: Vulnerabilities and assessments from v0s
-    description: Defaults to false. Switches vulnerability views and assessment actions to v0s. Enable only together with nais-api v0s.suppressionsEnabled.
-    config:
-      type: bool
   host:
     displayName: hostname override
     computed:

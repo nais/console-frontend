@@ -67,7 +67,7 @@ test('app and job with the same name load their own vulnerability health', async
 	type AppEvent = Parameters<typeof loadApp>[0];
 	type JobEvent = Parameters<typeof loadJob>[0];
 	const url = new URL('https://console.example.com');
-	const parent = { v0sVulnerabilities: true, legacyDeployDisabled: false };
+	const parent = { legacyDeployDisabled: false };
 	const params = { team: 'example', env: 'dev' };
 	const [appPage, jobPage] = await Promise.all([
 		loadApp({

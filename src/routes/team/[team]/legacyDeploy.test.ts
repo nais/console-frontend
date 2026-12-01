@@ -15,14 +15,17 @@ const queries = vi.hoisted(() => ({
 	load_TeamSettings: vi.fn().mockResolvedValue({}),
 	load_App: vi.fn().mockResolvedValue({}),
 	load_AppDeployment: vi.fn().mockResolvedValue({}),
+	load_AppHealthV0s: vi.fn().mockResolvedValue({}),
 	load_AppInstanceGroups: vi.fn().mockResolvedValue({}),
 	load_AppWorkloadEvents: vi.fn().mockResolvedValue({}),
 	load_Job: vi.fn().mockResolvedValue({}),
 	load_JobDeployment: vi.fn().mockResolvedValue({}),
+	load_JobHealthV0s: vi.fn().mockResolvedValue({}),
 	load_JobRunsList: vi.fn().mockResolvedValue({}),
 	load_JobWorkloadEvents: vi.fn().mockResolvedValue({}),
 	load_TeamOverview: vi.fn().mockResolvedValue({}),
 	load_TeamHealth: vi.fn().mockResolvedValue({}),
+	load_TeamSummaryVulnerabilities: vi.fn().mockResolvedValue({}),
 	load_TeamSummaryCost: vi.fn().mockResolvedValue({})
 }));
 

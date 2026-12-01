@@ -461,6 +461,25 @@
 							}
 						}
 					}
+					... on VulnerabilitySuppressionActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						message
+						resourceType
+						assessmentTeamSlug: teamSlug
+						vulnerabilitySuppression: data {
+							assessment {
+								vulnerabilityIdentifier
+								workloadName
+								environmentName
+								state
+								packageKey
+								reason
+							}
+						}
+					}
 					... on VulnerabilityUpdatedActivityLogEntry {
 						__typename
 						vulnerabilityUpdated: data {
@@ -554,6 +573,9 @@
 			payload && typeof payload === 'object' ? { ...$data, ...(payload as object) } : $data;
 		if ('postgresTeamSlug' in resolved) {
 			return { ...resolved, teamSlug: resolved.postgresTeamSlug };
+		}
+		if ('assessmentTeamSlug' in resolved) {
+			return { ...resolved, teamSlug: resolved.assessmentTeamSlug };
 		}
 		return resolved;
 	}) as unknown as typeof $data;

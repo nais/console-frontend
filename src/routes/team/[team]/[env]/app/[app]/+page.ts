@@ -9,7 +9,7 @@ import { recentWorkloadEventCount } from '#lib/domain/workload/workloadEventPagi
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
 export async function load(event) {
-	const { legacyDeployDisabled, v0sVulnerabilities } = await event.parent();
+	const { legacyDeployDisabled } = await event.parent();
 	const { team, env, app } = event.params;
 	const variables = { team, env, app };
 	const [overview, instanceGroups, deployment, events, health] = await Promise.all([
@@ -17,7 +17,7 @@ export async function load(event) {
 		load_AppInstanceGroups({ event, variables }),
 		load_AppDeployment({ event, variables: { ...variables, legacyDeployDisabled } }),
 		load_AppWorkloadEvents({ event, variables: { ...variables, first: recentWorkloadEventCount } }),
-		v0sVulnerabilities ? load_AppHealthV0s({ event, variables }) : { AppHealthV0s: undefined }
+		load_AppHealthV0s({ event, variables })
 	]);
 
 	return {

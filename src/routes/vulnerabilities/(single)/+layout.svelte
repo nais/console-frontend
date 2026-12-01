@@ -3,11 +3,9 @@
 	import { page } from '$app/state';
 	import CveSearch from '#lib/domain/vulnerability/CveSearch.svelte';
 	import { ShTabs } from '#lib/shadcn/ui/index.js';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { data, children }: LayoutProps = $props();
-	let { TenantVulnerabilites } = $derived(data);
+	let { children }: LayoutProps = $props();
 
 	const vulnTabs = $derived([
 		{
@@ -27,8 +25,6 @@
 		}
 	]);
 </script>
-
-<GraphErrors errors={$TenantVulnerabilites?.errors} />
 
 <div class="vuln-layout">
 	<header class="vuln-header">

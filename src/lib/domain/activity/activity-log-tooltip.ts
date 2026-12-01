@@ -72,6 +72,8 @@ export function activityTooltip(typename: string): string {
 			return 'Valkey';
 		case 'VulnerabilityUpdatedActivityLogEntry':
 			return 'Vulnerability';
+		case 'VulnerabilitySuppressionActivityLogEntry':
+			return 'Vulnerability assessment';
 		case 'ClusterAuditActivityLogEntry':
 			return 'Kubernetes audit';
 		case 'KafkaCredentialsCreatedActivityLogEntry':
