@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { docURL } from '#lib/doc.js';
+	import DeploymentHistoryNotice from '#lib/domain/activity/DeploymentHistoryNotice.svelte';
 	import DeploymentListItem from '#lib/domain/list-items/DeploymentListItem.svelte';
 	import DocsLink from '#lib/ui/DocsLink.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
@@ -13,7 +15,7 @@
 	import { tick } from 'svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
 	let { JobDeploys } = $derived(data);
 
@@ -57,6 +59,11 @@
 		tryScroll();
 	});
 </script>
+
+<DeploymentHistoryNotice
+	activityLogHref={resolve('/team/[team]/[env]/job/[job]/activity-log', params)}
+	scope="this job"
+/>
 
 <GraphErrors errors={$JobDeploys.errors} />
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import DeploymentHistoryNotice from '#lib/domain/activity/DeploymentHistoryNotice.svelte';
 	import DeploymentListItem from '#lib/domain/list-items/DeploymentListItem.svelte';
-	import { Alert } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
@@ -28,15 +28,11 @@
 	};
 </script>
 
-<GraphErrors errors={$Deployments.errors} />
+<DeploymentHistoryNotice
+	activityLogHref={resolve('/team/[team]/activity-log', { team: data.teamSlug })}
+/>
 
-<Alert variant="info" style="margin-bottom: var(--nais-space-16);">
-	Deployments made with <code>nais/deploy@v3</code> or <code>nais apply</code> are shown in the
-	<a
-		href={`${resolve('/team/[team]/activity-log', { team: data.teamSlug })}?activityTypes=APPLICATION_UPDATED%2CJOB_UPDATED`}
-		>Activity Log</a
-	>.
-</Alert>
+<GraphErrors errors={$Deployments.errors} />
 
 {#if $Deployments.data}
 	<Collection title="Deployments" count={$Deployments.data.team.deployments.pageInfo.totalCount}>
