@@ -67,17 +67,22 @@ test('keeps active sort after failure and allows retry without duplicate pending
 	const component = renderPage();
 	try {
 		flushSync();
+		const wrapper = document.querySelector('.wrapper')!;
+		const contentCount = wrapper.children.length;
+		const table = document.querySelector('table');
 		clickSort();
 		flushSync();
 		clickSort();
 		expect(goto).toHaveBeenCalledTimes(1);
-		expect(document.querySelector('[aria-label="Updating team list"]')).not.toBeNull();
+		expect(wrapper.getAttribute('aria-busy')).toBe('true');
+		expect(wrapper.children.length).toBe(contentCount);
+		expect(document.querySelector('table')).toBe(table);
 		expect(document.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('Team');
 		reject(new Error('Navigation failed'));
 		await vi.waitFor(() =>
 			expect(document.body.textContent).toContain('Could not update the team list')
 		);
-		expect(document.querySelector('[aria-label="Updating team list"]')).toBeNull();
+		expect(wrapper.getAttribute('aria-busy')).toBe('false');
 		expect(page.url.searchParams.getAll('v0sTeamsAfter')).toEqual(['old', 'current']);
 		vi.mocked(goto).mockResolvedValueOnce();
 		clickSort();

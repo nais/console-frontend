@@ -42,6 +42,7 @@ test.each([false, true])(
 		).toContain('CVEs');
 		expect(dom.querySelectorAll('input[type="search"]')).toHaveLength(1);
 		expect(dom.querySelector('input[name="myTeams"]')?.getAttribute('value')).toBe('true');
-		expect(dom.querySelector('[aria-label="Loading vulnerabilities"]') !== null).toBe(pending);
+		expect(dom.querySelector('.container')?.getAttribute('aria-busy')).toBe(String(pending));
+		expect(dom.querySelector('[role="status"]')).toBeNull();
 	}
 );

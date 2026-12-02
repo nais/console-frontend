@@ -65,10 +65,6 @@
 			scan data is not counted as zero vulnerabilities.</BodyLong
 		>
 	</div>
-	{#if pending}
-		<div role="status" aria-label="Updating team list"><Loader size="medium" /></div>
-	{/if}
-
 	{#if $store?.fetching && !$store.data}
 		<div class="loading-centered" role="status" aria-label="Loading">
 			<Loader size="3xlarge" />

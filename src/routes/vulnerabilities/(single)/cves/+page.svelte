@@ -4,13 +4,14 @@
 	import {
 		v0sCveCursorParams,
 		v0sCveHref,
-		v0sCveOrderFields,
+		v0sCveOrder,
 		v0sCvePageParams,
+		v0sCveSortParams,
 		v0sCveTeamScope
 	} from '#lib/domain/vulnerability/v0sCve.js';
 	import { Alert, Button, Heading, Table, Tbody, Td, Th, Thead, Tr } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import OrderByMenu from '#lib/ui/OrderByMenu.svelte';
+	import { OrderDirection, VulnerabilityOverviewOrderField } from '$houdini/graphql/enums';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import { numberFormatter } from '#lib/utils/formatters.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
@@ -24,28 +25,43 @@
 	const connection = $derived($store?.data?.vulnerabilityFindings.vulnerabilities);
 	const coverage = $derived($store?.data?.vulnerabilityFindings.summary.coverage);
 	const pageInfo = $derived(connection?.pageInfo);
+	const orderBy = $derived(v0sCveOrder(page.url));
+	let pending = $state(false);
+	let failed = $state(false);
+
+	async function navigate(params: Record<string, string>) {
+		if (pending) return;
+		pending = true;
+		failed = false;
+		try {
+			await changeParams(params, { noScroll: true, keepFocus: true });
+		} catch {
+			failed = true;
+		} finally {
+			pending = false;
+		}
+	}
+
+	function sort(key: string) {
+		return navigate(v0sCveSortParams(page.url, key));
+	}
 
 	function loadPage(direction: 'next' | 'previous') {
 		if (!pageInfo) return;
 		const cursor = direction === 'next' ? pageInfo.endCursor : pageInfo.startCursor;
-		return changeParams(v0sCvePageParams(direction, cursor), { noScroll: true });
+		return navigate(v0sCvePageParams(direction, cursor));
 	}
 </script>
 
-<section aria-labelledby={headingId} class="v0s-list">
+<section aria-labelledby={headingId} aria-busy={pending || $store?.fetching} class="v0s-list">
 	<Heading as="h2" id={headingId}>
 		CVE Database {connection ? `(${numberFormatter(connection.pageInfo.totalCount)})` : ''}
 	</Heading>
 	<div class="controls">
 		<V0sCveTeamScope />
-		<OrderByMenu
-			orderField={v0sCveOrderFields}
-			defaultOrderField="SEVERITY"
-			defaultOrderDirection="DESC"
-			resetParams={v0sCveCursorParams}
-		/>
 	</div>
 	<GraphErrors errors={$store?.errors} />
+	{#if failed}<Alert variant="error">Could not update the CVE list. Try again.</Alert>{/if}
 	{#if connection && !$store?.errors?.length}
 		{#if coverage && coverage.scanned < coverage.totalWorkloads}
 			<Alert variant="warning">
@@ -54,13 +70,32 @@
 		{/if}
 		{#if connection.nodes.length}
 			<div class="table-scroll">
-				<Table size="small">
+				<Table
+					size="small"
+					style="table-layout: fixed; width: 100%;"
+					sort={{
+						orderBy: orderBy.field,
+						direction: orderBy.direction === OrderDirection.ASC ? 'ascending' : 'descending'
+					}}
+					onsortchange={sort}
+				>
+					<colgroup>
+						<col class="identifier-column" />
+						<col class="title-column" />
+						<col class="severity-column" />
+						<col class="signals-column" />
+						<col class="workloads-column" />
+					</colgroup>
 					<Thead>
-						<Tr
-							><Th>Identifier</Th><Th>Title</Th><Th>Severity</Th><Th>Threat signals</Th><Th
+						<Tr>
+							<Th sortable sortKey={VulnerabilityOverviewOrderField.IDENTIFIER}>Identifier</Th>
+							<Th>Title</Th>
+							<Th sortable sortKey={VulnerabilityOverviewOrderField.SEVERITY}>Severity</Th>
+							<Th>Threat signals</Th>
+							<Th sortable sortKey={VulnerabilityOverviewOrderField.AFFECTED_WORKLOAD_COUNT}
 								>Affected workloads</Th
-							></Tr
-						>
+							>
+						</Tr>
 					</Thead>
 					<Tbody>
 						{#each connection.nodes as entry (entry.vulnerabilityIdentifier)}
@@ -73,7 +108,7 @@
 										>{entry.vulnerabilityIdentifier}</a
 									></Td
 								>
-								<Td>{entry.vulnerability?.title || '—'}</Td>
+								<Td><span class="cve-title">{entry.vulnerability?.title || '—'}</span></Td>
 								<Td><span class="severity-badge {entry.severity}">{entry.severity}</span></Td>
 								<Td
 									><PrioritySignals
@@ -99,7 +134,7 @@
 		{/if}
 		<Pagination
 			page={pageInfo}
-			fetching={$store?.fetching}
+			fetching={pending || $store?.fetching}
 			loaders={{
 				loadNextPage: () => loadPage('next'),
 				loadPreviousPage: () => loadPage('previous')
@@ -122,5 +157,29 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--nais-space-8);
+	}
+
+	.identifier-column {
+		width: 24ch;
+	}
+
+	.title-column {
+		width: 60ch;
+	}
+
+	.severity-column {
+		width: 18ch;
+	}
+
+	.signals-column {
+		width: 26ch;
+	}
+
+	.workloads-column {
+		width: 26ch;
+	}
+
+	.cve-title {
+		overflow-wrap: anywhere;
 	}
 </style>

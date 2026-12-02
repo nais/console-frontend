@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
 	import CveSearch from '#lib/domain/vulnerability/CveSearch.svelte';
-	import { Heading, Loader, NavTabs } from '#lib/shadcn/ui/index.js';
+	import { Heading, NavTabs } from '#lib/shadcn/ui/index.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -52,9 +52,6 @@
 					<span aria-hidden="true">/</span>
 					<span aria-current="page">{page.params.cve}</span>
 				</nav>
-			{/if}
-			{#if pending}
-				<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
 			{/if}
 			{@render children()}
 		</NavTabs>
