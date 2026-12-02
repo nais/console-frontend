@@ -12,11 +12,11 @@
 	import { FunnelIcon } from '#lib/icons/index.js';
 	import {
 		v0sCveCursorParams,
+		v0sCveDetailHref,
 		v0sCveHref,
 		v0sCveOrder,
 		v0sCvePageParams,
-		v0sCveSortParams,
-		v0sCveTeamScope
+		v0sCveSortParams
 	} from '#lib/domain/vulnerability/v0sCve.js';
 	import { Alert, Button, Heading, Table, Tbody, Td, Th, Thead, Tr } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -133,10 +133,7 @@
 							{#each connection.nodes as entry (entry.vulnerabilityIdentifier)}
 								<Tr>
 									<Td
-										><a
-											href="/vulnerabilities/{encodeURIComponent(
-												entry.vulnerabilityIdentifier
-											)}{v0sCveTeamScope(page.url) ? '?myTeams=true' : ''}"
+										><a href={v0sCveDetailHref(entry.vulnerabilityIdentifier, page.url)}
 											>{entry.vulnerabilityIdentifier}</a
 										></Td
 									>

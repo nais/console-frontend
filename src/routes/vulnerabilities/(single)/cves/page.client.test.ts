@@ -167,6 +167,29 @@ test.each(['Critical', 'Only known exploited (KEV)', 'Only with fix'])(
 	}
 );
 
+test.each([
+	{
+		query:
+			'?myTeams=true&severity=HIGH,CRITICAL&onlyWithFix=true&sort=IDENTIFIER-ASC&v0sAfter=old&v0sBefore=previous',
+		expected: '?myTeams=true&severity=CRITICAL%2CHIGH&onlyWithFix=true'
+	},
+	{ query: '?severity=LOW&onlyWithFix=true', expected: '?severity=LOW&onlyWithFix=true' },
+	{ query: '?myTeams=true', expected: '?myTeams=true' },
+	{ query: '', expected: '' }
+])('preserves supported criteria in CVE detail links from $query', async ({ query, expected }) => {
+	page.url = new URL(`https://console.example.com/vulnerabilities/cves${query}`);
+	const component = renderPage();
+	try {
+		flushSync();
+		expect(document.querySelector('tbody a')?.getAttribute('href')).toBe(
+			`/vulnerabilities/CVE-2026-1234${expected}`
+		);
+	} finally {
+		await unmount(component);
+		document.body.replaceChildren();
+	}
+});
+
 test('restores a filter after failed navigation and permits retry', async () => {
 	vi.mocked(goto).mockRejectedValueOnce(new Error('Navigation failed'));
 	const component = renderPage();
