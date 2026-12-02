@@ -149,6 +149,10 @@ describe('team vulnerability workload view', () => {
 		});
 		expect(body).toContain(message);
 		const dom = JSDOM.fragment(body);
+		expect(dom.querySelector('.layout-two-column .layout-sidebar')).not.toBeNull();
+		expect(dom.querySelector('.layout-sidebar legend')?.textContent).toBe('Environment');
+		expect(dom.querySelector('input[type="radio"][value=""]')?.hasAttribute('checked')).toBe(true);
+		expect(dom.querySelector('[aria-haspopup="menu"]')).toBeNull();
 		const pager = dom.querySelector('.pagination');
 		if (showRows) {
 			const rows = dom.querySelectorAll<HTMLTableRowElement>('tbody tr');
