@@ -7,11 +7,6 @@ query GlobalV0sCve(
 	$last: Int
 	$before: Cursor
 ) {
-	environments {
-		nodes {
-			name
-		}
-	}
 	vulnerability(identifier: $identifier) {
 		...V0sCveAdvisory @mask_disable
 	}

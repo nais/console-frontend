@@ -18,7 +18,6 @@
 			advisory={$store.data.vulnerability}
 			findings={$store.data.team.vulnerabilityFindings}
 			identifier={data.identifier}
-			environments={$store.data.team.environments.map(({ environment }) => environment.name)}
 			team={data.teamSlug}
 			viewerIsMember={$store.data.team.viewerIsMember}
 		/>
