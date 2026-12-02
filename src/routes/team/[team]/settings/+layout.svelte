@@ -15,6 +15,9 @@
 		if (routeId.startsWith('/team/[team]/settings/webhooks')) {
 			return '/team/[team]/settings/webhooks';
 		}
+		if (routeId.startsWith('/team/[team]/settings/access_roles')) {
+			return '/team/[team]/settings/access_roles';
+		}
 		return '/team/[team]/settings';
 	});
 	const tabs = $derived([
@@ -22,6 +25,11 @@
 			value: '/team/[team]/settings',
 			label: 'Overview',
 			href: resolve('/team/[team]/settings', page.params as never)
+		},
+		{
+			value: '/team/[team]/settings/access_roles',
+			label: 'Access Roles',
+			href: resolve('/team/[team]/settings/access_roles', { team: data.teamSlug })
 		},
 		{
 			value: '/team/[team]/settings/service_accounts',

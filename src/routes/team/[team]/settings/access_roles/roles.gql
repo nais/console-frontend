@@ -1,0 +1,28 @@
+query TeamAccessRoles($team: Slug!, $first: Int = 25, $after: Cursor) @cache(policy: NetworkOnly) {
+	accessRoles(
+		filter: { teamSlug: $team, grantScope: TEAM, manualOnly: true }
+		first: $first
+		after: $after
+	) @paginate(mode: Infinite) {
+		nodes {
+			id
+			name
+			description
+			permissions
+			category
+			grantScopes
+			manualGrantAllowed
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+	team(slug: $team) {
+		environments {
+			environment {
+				name
+			}
+		}
+	}
+}

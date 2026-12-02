@@ -9,7 +9,305 @@ directive @defer(
   label: String
 ) on FRAGMENT_SPREAD | INLINE_FRAGMENT
 
+"""
+Whether a caller could create a resource in any eligible environment for the team.
+"""
+enum AccessAvailability {
+  """
+  At least one eligible environment permits creation without needing more inputs to assess availability.
+  """
+  AVAILABLE
+
+  """Creation may be permissible, but more inputs are needed to decide."""
+  NEEDS_INPUT
+
+  """No eligible environment permits creation."""
+  UNAVAILABLE
+}
+
+"""
+An assignment of an access role to a user, service account, or repository.
+"""
+type AccessGrant implements Node {
+  """The condition that restricts the grant, if set."""
+  condition: String
+
+  """The instant at which the grant was created."""
+  createdAt: Time!
+
+  """The instant at which the grant ceases to authorize actions, if set."""
+  expiresAt: Time
+
+  """The global identifier of the grant."""
+  id: ID!
+
+  """
+  Whether this grant is controlled by its source and cannot be changed through access management.
+  """
+  managed: Boolean!
+
+  """
+  The identifier of the user or service account receiving the grant, if applicable.
+  """
+  recipientID: ID
+
+  """The repository name if the grant was issued to a repository."""
+  repositoryName: String
+
+  """The reason given when the grant was revoked."""
+  revokeReason: String
+
+  """The instant at which the grant was revoked, if it was revoked."""
+  revokedAt: Time
+
+  """The identifier of the granted role."""
+  roleID: ID!
+
+  """The scope at which the grant was issued."""
+  scope: AccessGrantScope!
+
+  """The team the grant applies to. Only set for single-team grants."""
+  teamSlug: Slug
+}
+
+"""An activity log entry for a change to an access grant."""
+type AccessGrantActivityLogEntry implements ActivityLogEntry & Node {
+  """The identity of the actor who changed the grant."""
+  actor: String!
+
+  """When the change was recorded."""
+  createdAt: Time!
+
+  """The recipient of the grant."""
+  data: AccessGrantActivityLogEntryData!
+
+  """The environment associated with the activity, if any."""
+  environmentName: String
+
+  """GitHub Actions OIDC claims when the actor was a GitHub repository."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """The global identifier of the entry."""
+  id: ID!
+
+  """A short description of the change."""
+  message: String!
+
+  """The name of the granted role."""
+  resourceName: String!
+
+  """The type of resource that changed."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """The team where the grant was issued, if any."""
+  teamSlug: Slug
+}
+
+"""The recipient of an access grant change."""
+type AccessGrantActivityLogEntryData {
+  """The identity of the user or service account receiving the grant."""
+  recipientIdentity: String!
+}
+
+"""A page of access grants."""
+type AccessGrantConnection {
+  """The grants and their cursors on this page."""
+  edges: [AccessGrantEdge!]!
+
+  """The grants on this page."""
+  nodes: [AccessGrant!]!
+
+  """Pagination information."""
+  pageInfo: PageInfo!
+
+  """
+  The revision to send when saving grants for this recipient and scope. Null on lists for multiple recipients.
+  """
+  revision: String
+}
+
+"""An access grant and its cursor."""
+type AccessGrantEdge {
+  """The cursor for this grant."""
+  cursor: Cursor!
+
+  """The grant."""
+  node: AccessGrant!
+}
+
+"""Selects which access grants to list."""
+input AccessGrantFilter {
+  """Include revoked and expired grants. Defaults to false."""
+  includeHistorical: Boolean
+
+  """
+  The scope to list. Defaults to TEAM with a team slug, or TENANT otherwise.
+  """
+  scope: AccessGrantScope
+
+  """List grants issued to this team. Only accepted at TEAM scope."""
+  teamSlug: Slug
+}
+
+"""A user or service account that receives access grants."""
+union AccessGrantRecipient = ServiceAccount | User
+
+"""The scope at which an access grant is issued."""
+enum AccessGrantScope {
+  """A grant for a single team."""
+  TEAM
+
+  """
+  A grant at tenant level. Team permissions in the grant apply to every team.
+  """
+  TENANT
+}
+
+"""One grant in a recipient's desired selection."""
+input AccessGrantSelectionInput {
+  """An optional condition, for example `resource.environment == "dev"`."""
+  condition: String
+
+  """The instant at which the grant ceases to authorize actions, if set."""
+  expiresAt: Time
+
+  """
+  The ID of a current editable grant to keep or change. Omit to create a grant.
+  """
+  grantID: ID
+
+  """
+  The access role to grant. To change the role of an existing grant, omit that grant and add a new one.
+  """
+  roleID: ID!
+}
+
+"""A permission that can be used in a role or an access check."""
+type AccessPermission implements Node {
+  """Whether this permission can be included in a custom role."""
+  customRoleAllowed: Boolean!
+
+  """What the permission allows."""
+  description: String!
+
+  """The global identifier of this permission."""
+  id: ID!
+
+  """
+  The stable permission name to send in an access check or role definition.
+  """
+  name: String!
+
+  """The kind of resource the permission applies to."""
+  targetKind: String!
+
+  """
+  Whether this permission applies to team-level targets, including through a tenant-level grant.
+  """
+  teamScope: Boolean!
+
+  """Whether this permission applies to tenant-level targets."""
+  tenantScope: Boolean!
+}
+
+"""A page of available permissions."""
+type AccessPermissionConnection {
+  """The permissions and their cursors on this page."""
+  edges: [AccessPermissionEdge!]!
+
+  """The available permissions on this page."""
+  nodes: [AccessPermission!]!
+
+  """Pagination information."""
+  pageInfo: PageInfo!
+}
+
+"""An available permission and its cursor."""
+type AccessPermissionEdge {
+  """The cursor for this permission."""
+  cursor: Cursor!
+
+  """The permission."""
+  node: AccessPermission!
+}
+
+"""
+A named set of permissions that can be assigned through an access grant.
+"""
+type AccessRole implements Node {
+  """The group the role is shown under."""
+  category: String!
+
+  """A description of the role."""
+  description: String!
+
+  """The scopes at which new grants of this role can be issued."""
+  grantScopes: [AccessGrantScope!]!
+
+  """The global identifier of the role."""
+  id: ID!
+
+  """Whether this role can be granted manually."""
+  manualGrantAllowed: Boolean!
+
+  """The display name of the role."""
+  name: String!
+
+  """The team that owns the role, if team-owned."""
+  ownerTeamSlug: Slug
+
+  """The permissions currently in the role."""
+  permissions: [String!]!
+
+  """Whether this role is defined by the platform and cannot be edited."""
+  predefined: Boolean!
+}
+
+"""A page of access roles."""
+type AccessRoleConnection {
+  """The roles and their cursors on this page."""
+  edges: [AccessRoleEdge!]!
+
+  """The roles on this page."""
+  nodes: [AccessRole!]!
+
+  """Pagination information."""
+  pageInfo: PageInfo!
+}
+
+"""An access role and its cursor."""
+type AccessRoleEdge {
+  """The cursor for this role."""
+  cursor: Cursor!
+
+  """The role."""
+  node: AccessRole!
+}
+
+"""Selects which access roles to list."""
+input AccessRoleFilter {
+  """Only list roles that can be granted at this scope."""
+  grantScope: AccessGrantScope
+
+  """Only list roles that can be granted manually."""
+  manualOnly: Boolean
+
+  """
+  Include this team's custom roles. Omit to list only built-in and tenant-defined roles.
+  """
+  teamSlug: Slug
+}
+
 enum ActivityLogActivityType {
+  """An access role was granted."""
+  ACCESS_GRANT_ADDED
+
+  """An access grant was revoked."""
+  ACCESS_GRANT_REVOKED
+
+  """An access grant was updated."""
+  ACCESS_GRANT_UPDATED
+
   """An application was deleted."""
   APPLICATION_DELETED
 
@@ -321,6 +619,9 @@ type ActivityLogEntryEdge {
 
 """The type of the resource that was affected by the activity."""
 enum ActivityLogEntryResourceType {
+  """A role grant issued to a recipient."""
+  ACCESS_GRANT
+
   """
   All activity log entries related to applications will use this resource type.
   """
@@ -2188,6 +2489,27 @@ type CostMonthlySummary {
   series: [ServiceCostSeries!]!
 }
 
+"""Values for a new custom access role."""
+input CreateAccessRoleInput {
+  """A description of the role."""
+  description: String!
+
+  """The display name of the role."""
+  name: String!
+
+  """The permissions to include in the role."""
+  permissions: [String!]!
+
+  """The team that owns the role. Omit to create a tenant role."""
+  teamSlug: Slug
+}
+
+"""The created role."""
+type CreateAccessRolePayload {
+  """The new access role."""
+  role: AccessRole!
+}
+
 input CreateConfigInput {
   """The environment the config exists in."""
   environmentName: String!
@@ -2680,6 +3002,18 @@ scalar Cursor
 
 """Date type in YYYY-MM-DD format."""
 scalar Date
+
+"""Identifies the custom access role to delete."""
+input DeleteAccessRoleInput {
+  """The role to delete."""
+  roleID: ID!
+}
+
+"""The result of deleting a custom access role."""
+type DeleteAccessRolePayload {
+  """The identifier of the deleted role."""
+  deletedID: ID!
+}
 
 input DeleteApplicationInput {
   """Name of the environment where the application runs."""
@@ -5213,6 +5547,9 @@ type Mutation {
   """
   confirmTeamDeletion(input: ConfirmTeamDeletionInput!): ConfirmTeamDeletionPayload!
 
+  """Create a custom access role without granting it to anyone."""
+  createAccessRole(input: CreateAccessRoleInput!): CreateAccessRolePayload!
+
   """Create a new config."""
   createConfig(input: CreateConfigInput!): CreateConfigPayload!
 
@@ -5299,6 +5636,9 @@ type Mutation {
   Creation does not send an HTTP request; use testWebhook to check the endpoint.
   """
   createWebhook(input: CreateWebhookInput!): CreateWebhookPayload!
+
+  """Delete a custom access role that does not have active grants."""
+  deleteAccessRole(input: DeleteAccessRoleInput!): DeleteAccessRolePayload!
 
   """Delete an application."""
   deleteApplication(
@@ -5424,6 +5764,11 @@ type Mutation {
   revokeTeamAccessToUnleash(input: RevokeTeamAccessToUnleashInput!): RevokeTeamAccessToUnleashPayload!
 
   """
+  Replace the active editable grants issued to one recipient at a single scope.
+  """
+  setAccessGrants(input: SetAccessGrantsInput!): SetAccessGrantsPayload!
+
+  """
   Assign a role to a team member
   
   The user must already be a member of the team for this mutation to succeed.
@@ -5453,6 +5798,11 @@ type Mutation {
 
   """Trigger a job"""
   triggerJob(input: TriggerJobInput!): TriggerJobPayload!
+
+  """
+  Update a custom access role. Changes to permissions take effect on all active grants of that role.
+  """
+  updateAccessRole(input: UpdateAccessRoleInput!): UpdateAccessRolePayload!
 
   """
   Update specific fields on an application. Only provided fields are applied.
@@ -6969,6 +7319,19 @@ type PrometheusAlert implements Alert & Node {
 
 """The query root for the Nais GraphQL API."""
 type Query {
+  """
+  List grants issued at the selected scope, not grants inherited from a wider scope.
+  """
+  accessGrants(after: Cursor, before: Cursor, filter: AccessGrantFilter, first: Int, last: Int): AccessGrantConnection!
+
+  """
+  List the permissions available for access roles. These are definitions, not the caller's effective access.
+  """
+  accessPermissions(after: Cursor, before: Cursor, first: Int, last: Int): AccessPermissionConnection!
+
+  """List predefined roles and custom roles visible in the selected scope."""
+  accessRoles(after: Cursor, before: Cursor, filter: AccessRoleFilter, first: Int, last: Int): AccessRoleConnection!
+
   """Activity log across all teams in the tenant."""
   activityLog(
     """Get items after this cursor."""
@@ -7263,6 +7626,17 @@ type Query {
     """Ordering options for items returned from the connection."""
     orderBy: UserOrder
   ): UserConnection!
+
+  """
+  Evaluate a bounded batch of advisory access checks for the currently authenticated caller.
+  
+  Existing targets identified by `targetID` are resolved server-side without revealing hidden resources.
+  Preflight results are advisory only; every write operation re-verifies authorization at execution time.
+  """
+  viewerAccess(
+    """Up to 100 permission checks to evaluate for the current caller."""
+    checks: [ViewerAccessCheckInput!]!
+  ): [ViewerAccessStatus!]!
 
   """
   Advisory details for a vulnerability identifier or alias. Unknown identifiers return null.
@@ -8600,6 +8974,26 @@ These types of users can be used to automate certain parts of the API, for insta
 Service accounts are created using the `createServiceAccount` mutation, and authenticate using tokens generated by the `createServiceAccountToken` mutation.
 """
 type ServiceAccount implements ActivityLogger & Node {
+  """
+  Active grants issued directly to this service account at the selected scope.
+  """
+  accessGrants(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return grants before this cursor."""
+    before: Cursor
+
+    """Select the scope to list."""
+    filter: ServiceAccountAccessGrantsFilter
+
+    """Return the first grants in the list."""
+    first: Int
+
+    """Return the last grants in the list."""
+    last: Int
+  ): AccessGrantConnection!
+
   """Activity log associated with the service account."""
   activityLog(
     """Get items after this cursor."""
@@ -8699,6 +9093,14 @@ type ServiceAccount implements ActivityLogger & Node {
     """
     last: Int
   ): ServiceAccountWorkloadBindingConnection!
+}
+
+"""Selects a service account's grant scope."""
+input ServiceAccountAccessGrantsFilter {
+  """
+  The team whose grants to list. Omit to list grants issued at tenant level.
+  """
+  teamSlug: Slug
 }
 
 type ServiceAccountConnection {
@@ -9224,6 +9626,55 @@ interface ServiceMaintenanceUpdate {
 
   """Title of the maintenance."""
   title: String!
+}
+
+"""The desired active editable grants for one recipient at one scope."""
+input SetAccessGrantsInput {
+  """
+  The revision from the recipient's grants at this scope. Read all pages before replacing the grants.
+  """
+  expectedRevision: String!
+
+  """
+  The grants to keep, update, or add. Omitted active editable grants are revoked. Managed and inherited grants are unchanged.
+  """
+  grants: [AccessGrantSelectionInput!]!
+
+  """The user or service account receiving the grants."""
+  recipientID: ID!
+
+  """The audit reason, required if any active editable grant is omitted."""
+  revokeReason: String
+
+  """
+  The team whose grants to replace. Omit to replace grants issued at tenant level.
+  """
+  teamSlug: Slug
+}
+
+"""
+The recipient and active grants after replacing the editable grants at the selected scope.
+"""
+type SetAccessGrantsPayload {
+  """
+  The recipient's active grants issued at the selected scope, including managed grants.
+  """
+  grants(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return grants before this cursor."""
+    before: Cursor
+
+    """Return the first grants in the list."""
+    first: Int
+
+    """Return the last grants in the list."""
+    last: Int
+  ): AccessGrantConnection!
+
+  """The recipient of the grants."""
+  recipient: AccessGrantRecipient!
 }
 
 input SetTeamMemberRoleInput {
@@ -10062,7 +10513,7 @@ type Team implements ActivityLogger & Node {
   viewerIsMember: Boolean!
 
   """Whether or not the viewer is an owner of the team."""
-  viewerIsOwner: Boolean!
+  viewerIsOwner: Boolean! @deprecated(reason: "Use `viewerAccess` to check specific team permissions for the current caller instead of relying on role names.")
 
   """Current vulnerability findings for this team's workloads."""
   vulnerabilityFindings(
@@ -11618,6 +12069,27 @@ type UnleashReleaseChannelIssue implements Issue & Node {
   unleash: UnleashInstance!
 }
 
+"""Changes to an existing custom access role."""
+input UpdateAccessRoleInput {
+  """A replacement description, if changing it."""
+  description: String
+
+  """A replacement display name, if changing it."""
+  name: String
+
+  """The new set of permissions. Omit to keep the current set."""
+  permissions: [String!]
+
+  """The role to update."""
+  roleID: ID!
+}
+
+"""The updated role."""
+type UpdateAccessRolePayload {
+  """The updated access role."""
+  role: AccessRole!
+}
+
 """Input for updating an application."""
 input UpdateApplicationInput {
   """Name of the environment where the application runs."""
@@ -12088,6 +12560,24 @@ input UpdateWorkloadEnvironmentVariableInput {
 The user type represents a user of the Nais platform and the Nais GraphQL API.
 """
 type User implements Node {
+  """Active grants issued directly to this user at the selected scope."""
+  accessGrants(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return grants before this cursor."""
+    before: Cursor
+
+    """Select the scope to list."""
+    filter: UserAccessGrantsFilter
+
+    """Return the first grants in the list."""
+    first: Int
+
+    """Return the last grants in the list."""
+    last: Int
+  ): AccessGrantConnection!
+
   """The email address of the user."""
   email: String!
 
@@ -12098,7 +12588,7 @@ type User implements Node {
   id: ID!
 
   """True if the user is global admin."""
-  isAdmin: Boolean!
+  isAdmin: Boolean! @deprecated(reason: "Use `viewerAccess` to check specific permissions for the current caller instead of relying on global admin status.")
 
   """The full name of the user."""
   name: String!
@@ -12129,6 +12619,14 @@ type User implements Node {
     """Ordering options for items returned from the connection."""
     orderBy: UserTeamOrder
   ): TeamMemberConnection!
+}
+
+"""Selects a user's grant scope."""
+input UserAccessGrantsFilter {
+  """
+  The team whose grants to list. Omit to list grants issued at tenant level.
+  """
+  teamSlug: Slug
 }
 
 """User connection."""
@@ -12881,6 +13379,98 @@ input ViewSecretValuesInput {
 type ViewSecretValuesPayload {
   """The secret values."""
   values: [SecretValue!]!
+}
+
+"""
+Describes a single permission check for the currently authenticated caller.
+"""
+input ViewerAccessCheckInput {
+  """
+  Check whether to offer a creation form, not whether creation is authorized.
+  Requires a team slug and a supported permission, currently `valkeys.create`.
+  Omit the target ID, environment, name, and proposed labels.
+  """
+  checkAvailability: Boolean! = false
+
+  """
+  Target environment name for environment-scoped actions or prospective resource creation when `targetID` is omitted.
+  """
+  environmentName: String
+
+  """
+  Permission identifier from the platform permission catalog, such as `applications.update`.
+  """
+  permission: String!
+
+  """
+  Proposed user-defined labels for prospective resource creation or label updates. Omit when proposed labels are not yet known.
+  """
+  proposedLabels: [ResourceLabelInput!]
+
+  """
+  Require a grant issued directly to the target team. Grants for all teams do not count.
+  """
+  requireDirectTeamGrant: Boolean! = false
+
+  """
+  Target resource name when `targetID` is omitted. Required for environment-scoped checks.
+  """
+  resourceName: String
+
+  """
+  Optional global identifier of an existing target resource. When set, existing target attributes are resolved server-side.
+  """
+  targetID: ID
+
+  """
+  Target team slug for team-scoped actions or prospective resource creation when `targetID` is omitted.
+  """
+  teamSlug: Slug
+}
+
+"""Outcome classification of an advisory caller access check."""
+enum ViewerAccessDecision {
+  """
+  The caller currently holds an active grant permitting the action on the target.
+  """
+  ALLOWED
+
+  """The caller is not authorized to perform the action on the target."""
+  DENIED
+
+  """
+  Required target attributes such as environment or proposed labels were omitted and are needed to evaluate conditional grants.
+  """
+  UNRESOLVED_ATTRIBUTES
+}
+
+"""
+Advisory outcome of a single permission check for the currently authenticated caller.
+"""
+type ViewerAccessStatus {
+  """
+  True only when the caller is currently authorized for the evaluated target attributes.
+  This checks a single permission, not other permissions or prerequisites required by the operation.
+  """
+  allowed: Boolean!
+
+  """
+  Whether to offer the creation form. Null for exact checks. When present, `allowed` is false and `decision` is `UNRESOLVED_ATTRIBUTES`.
+  """
+  availability: AccessAvailability
+
+  """
+  Detailed decision classification distinguishing denials from missing target attributes.
+  """
+  decision: ViewerAccessDecision!
+
+  """Permission identifier that was evaluated."""
+  permission: String!
+
+  """
+  Whether legacy authorization is still active. When true, this result previews the new policy and does not reflect legacy access.
+  """
+  preview: Boolean!
 }
 
 """Advisory information shared by findings for the same vulnerability."""

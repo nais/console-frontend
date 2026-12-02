@@ -1,0 +1,30 @@
+query TeamAccessGrants($team: Slug!, $first: Int, $last: Int, $after: Cursor, $before: Cursor)
+@cache(policy: NetworkOnly) {
+	accessGrants(
+		filter: { teamSlug: $team }
+		first: $first
+		last: $last
+		after: $after
+		before: $before
+	) @paginate(mode: SinglePage) {
+		nodes {
+			id
+			roleID
+			recipientID
+			repositoryName
+			condition
+			expiresAt
+			createdAt
+			managed
+		}
+		pageInfo {
+			totalCount
+			hasNextPage
+			hasPreviousPage
+			startCursor
+			endCursor
+			pageStart
+			pageEnd
+		}
+	}
+}

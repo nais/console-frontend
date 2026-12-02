@@ -3,6 +3,8 @@
  */
 export function activityTooltip(typename: string): string {
 	switch (typename) {
+		case 'AccessGrantActivityLogEntry':
+			return 'Access grant';
 		case 'ConfigCreatedActivityLogEntry':
 		case 'ConfigDeletedActivityLogEntry':
 		case 'ConfigUpdatedActivityLogEntry':

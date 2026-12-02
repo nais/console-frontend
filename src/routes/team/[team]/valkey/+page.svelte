@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { OrderDirection, ValkeyOrderField } from '$houdini';
+	import { AccessAvailability, OrderDirection, ValkeyOrderField } from '$houdini';
 	import { docURL } from '#lib/doc.js';
 	import IssueSeverityTags from '#lib/domain/issues/IssueSeverityTags.svelte';
 	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
@@ -38,7 +38,22 @@
 
 	let { data }: PageProps = $props();
 	let filtersOpen = $state(false);
-	let { Valkeys, viewerIsMember } = $derived(data);
+	let { Valkeys, CreateValkeyAvailability, UserInfo, viewerIsMember } = $derived(data);
+
+	const caller = $derived($UserInfo.data?.me);
+	const accessCaller = $derived($CreateValkeyAvailability.data?.me);
+	const createAvailability = $derived(
+		caller &&
+			'id' in caller &&
+			accessCaller &&
+			'id' in accessCaller &&
+			caller.id === accessCaller.id &&
+			$CreateValkeyAvailability.variables?.team === data.teamSlug &&
+			!$CreateValkeyAvailability.fetching &&
+			!$CreateValkeyAvailability.errors?.length
+			? $CreateValkeyAvailability.data?.viewerAccess[0]
+			: undefined
+	);
 
 	const currentSortField: ValkeyOrderFieldOptions = $derived(
 		(Object.values(ValkeyOrderField).find((f) =>
@@ -74,10 +89,14 @@
 
 	let create = $derived({
 		buttonText: 'Create Valkey',
-		url: `/team/${$Valkeys.data?.team.slug}/valkey/create`,
+		url: `/team/${data.teamSlug}/valkey/create`,
 		page: CreatePage,
 		header: 'Create Valkey',
-		viewerIsMember: viewerIsMember
+		visible: createAvailability?.preview !== true || viewerIsMember,
+		disabled:
+			createAvailability?.preview !== true &&
+			createAvailability?.availability !== AccessAvailability.AVAILABLE &&
+			createAvailability?.availability !== AccessAvailability.NEEDS_INPUT
 	});
 
 	const selectedEnvironments: string[] = $derived(
@@ -118,6 +137,7 @@
 </script>
 
 <GraphErrors errors={$Valkeys.errors} />
+<GraphErrors errors={$CreateValkeyAvailability.errors} />
 
 {#if $Valkeys.data}
 	<div class="layout-two-column">
@@ -129,14 +149,15 @@
 				count={$Valkeys.data.team.valkeys.pageInfo.totalCount}
 			>
 				{#snippet actions()}
-					{#if create && create.viewerIsMember}
+					{#if create.visible}
 						<Button
 							variant="secondary"
 							size="small"
 							as="a"
 							href={create.url}
+							disabled={create.disabled}
 							icon={PlusIcon}
-							onclick={pageModalClick}
+							onclick={create.disabled ? undefined : pageModalClick}
 						>
 							{create.buttonText}
 						</Button>

@@ -23,6 +23,7 @@ query UserInfo {
 		}
 		... on ServiceAccount {
 			__typename
+			id
 		}
 	}
 	features {

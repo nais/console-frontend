@@ -21,6 +21,37 @@ const schema = buildSchema(
 );
 
 describe('ActivityLogEntryFragment', () => {
+	test('selects access grant summaries and metadata on the concrete type for SSR', () => {
+		const definition = fragment.definitions.find(
+			(definition) => definition.kind === Kind.FRAGMENT_DEFINITION
+		);
+		const selection = definition?.selectionSet.selections.find(
+			(selection) =>
+				selection.kind === Kind.INLINE_FRAGMENT &&
+				selection.typeCondition?.name.value === 'AccessGrantActivityLogEntry'
+		);
+		if (selection?.kind !== Kind.INLINE_FRAGMENT) {
+			throw new Error('Missing concrete access grant fragment');
+		}
+		expect(
+			selection.selectionSet.selections
+				.filter((field) => field.kind === Kind.FIELD)
+				.map((field) => field.name.value)
+		).toEqual(
+			expect.arrayContaining([
+				'__typename',
+				'id',
+				'actor',
+				'createdAt',
+				'environmentName',
+				'message',
+				'resourceType',
+				'teamSlug'
+			])
+		);
+		expect(validate(schema, fragment, [FieldsOnCorrectTypeRule])).toEqual([]);
+	});
+
 	test.each([
 		'WebhookCreatedActivityLogEntry',
 		'WebhookDeletedActivityLogEntry',

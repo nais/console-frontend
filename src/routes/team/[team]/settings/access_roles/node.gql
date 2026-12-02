@@ -1,0 +1,24 @@
+query TeamAccessNode($id: ID!) {
+	node(id: $id) {
+		__typename
+		... on User {
+			id
+			name
+			email
+		}
+		... on ServiceAccount {
+			id
+			name
+			team {
+				slug
+			}
+		}
+		... on AccessRole {
+			id
+			name
+			permissions
+			grantScopes
+			manualGrantAllowed
+		}
+	}
+}

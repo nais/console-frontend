@@ -51,7 +51,7 @@ const config = {
 			},
 			// turn the value into something the API can use
 			marshal(date) {
-				return date.toISOString();
+				return date === null ? null : date.toISOString();
 			}
 		},
 		TimeOfDay: { type: 'string' }

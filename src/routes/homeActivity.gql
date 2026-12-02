@@ -2,6 +2,16 @@ query HomeActivity($from: Time!) {
 	activityLog(first: 8, filter: { teamScope: { memberOfViewer: true }, from: $from }) {
 		nodes {
 			__typename
+			... on AccessGrantActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
 			... on ApplicationCreatedActivityLogEntry {
 				id
 				createdAt

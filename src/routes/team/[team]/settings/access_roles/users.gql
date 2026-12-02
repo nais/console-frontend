@@ -1,0 +1,14 @@
+query TeamAccessUsers($first: Int = 50, $after: Cursor) @cache(policy: NetworkOnly) {
+	users(first: $first, after: $after, orderBy: { field: NAME, direction: ASC })
+		@paginate(mode: Infinite) {
+		nodes {
+			id
+			name
+			email
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+}

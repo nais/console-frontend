@@ -105,6 +105,7 @@ export const icons: { [typename: string]: Component } = {
 	KafkaTopicUpdatedActivityLogEntry: KafkaIcon,
 
 	/* Security / Audit */
+	AccessGrantActivityLogEntry: PadlockLockedIcon,
 	VulnerabilityUpdatedActivityLogEntry: VirusIcon,
 	VulnerabilitySuppressionActivityLogEntry: VirusIcon,
 	ClusterAuditActivityLogEntry: TerminalIcon,

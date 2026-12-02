@@ -1,0 +1,45 @@
+query RecipientAccessGrants(
+	$recipientID: ID!
+	$userFilter: UserAccessGrantsFilter
+	$serviceAccountFilter: ServiceAccountAccessGrantsFilter
+	$after: Cursor
+) @cache(policy: NetworkOnly) {
+	node(id: $recipientID) {
+		... on User {
+			__typename
+			id
+			accessGrants(filter: $userFilter, first: 50, after: $after) {
+				revision
+				nodes {
+					id
+					roleID
+					condition
+					expiresAt
+					managed
+				}
+				pageInfo {
+					hasNextPage
+					endCursor
+				}
+			}
+		}
+		... on ServiceAccount {
+			__typename
+			id
+			accessGrants(filter: $serviceAccountFilter, first: 50, after: $after) {
+				revision
+				nodes {
+					id
+					roleID
+					condition
+					expiresAt
+					managed
+				}
+				pageInfo {
+					hasNextPage
+					endCursor
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,23 @@
+query TeamAccessPermissions($team: Slug!) @cache(policy: NetworkOnly) {
+	me {
+		__typename
+		... on User {
+			id
+		}
+		... on ServiceAccount {
+			id
+		}
+	}
+	viewerAccess(
+		checks: [
+			{ permission: "iam.bindings.read", teamSlug: $team }
+			{ permission: "iam.bindings.manage", teamSlug: $team }
+			{ permission: "iam.bindings.manage_admins", teamSlug: $team }
+		]
+	) {
+		permission
+		allowed
+		decision
+		preview
+	}
+}

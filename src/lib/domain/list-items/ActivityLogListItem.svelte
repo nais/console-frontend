@@ -32,6 +32,16 @@
 					resourceName
 					resourceType
 					teamSlug
+					... on AccessGrantActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						environmentName
+						message
+						resourceType
+						teamSlug
+					}
 					... on ApplicationDeletedActivityLogEntry {
 						__typename
 					}

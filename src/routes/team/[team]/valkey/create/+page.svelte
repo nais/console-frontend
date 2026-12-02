@@ -2,6 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import {
+		CreateValkeyAccessStore,
+		type CreateValkeyAccess$result,
+		ViewerAccessDecision,
 		ValkeyMajorVersion,
 		type ValkeyMajorVersion$options,
 		ValkeyMaxMemoryPolicy,
@@ -29,13 +32,122 @@
 
 	let { data }: PageProps = $props();
 
-	const { CreateValkeyEnvironments } = $derived(data);
+	const { CreateValkeyEnvironments, CreateValkeyAvailability, UserInfo } = $derived(data);
 
 	const environments = $derived(
 		($CreateValkeyEnvironments.data?.team.environments ?? []).filter((env) => !!env.gcpProjectID)
 	);
 
 	const form: PageProps['form'] = $derived(page.form);
+
+	let name = $derived(form?.name ?? '');
+	let environment = $derived(form?.environment ?? environments.at(0)?.environment.name ?? '');
+	const caller = $derived($UserInfo.data?.me);
+	const context = $derived({
+		callerID: caller && 'id' in caller ? caller.id : undefined,
+		team: data.teamSlug
+	});
+	const target = $derived({ context, name, environment });
+	const initialCaller = $derived($CreateValkeyAvailability.data?.me);
+	const initialAccess = $derived(
+		context.callerID &&
+			initialCaller &&
+			'id' in initialCaller &&
+			initialCaller.id === context.callerID &&
+			$CreateValkeyAvailability.variables?.team === context.team &&
+			!$CreateValkeyAvailability.fetching &&
+			!$CreateValkeyAvailability.errors?.length
+			? $CreateValkeyAvailability.data?.viewerAccess[0]
+			: undefined
+	);
+
+	type AccessStatus = CreateValkeyAccess$result['viewerAccess'][number];
+	type AccessCheck = {
+		target: typeof target;
+		status: AccessStatus | null;
+		loading: boolean;
+		error: string | null;
+	};
+
+	let access = $state.raw<AccessCheck | null>(null);
+	const currentAccess = $derived(access?.target === target ? access : null);
+	const preview = $derived(currentAccess?.status?.preview ?? initialAccess?.preview);
+	const canCreate = $derived(
+		preview === true
+			? data.viewerIsMember
+			: preview === false &&
+					currentAccess?.status?.allowed === true &&
+					currentAccess.status.decision === ViewerAccessDecision.ALLOWED &&
+					!currentAccess.loading &&
+					!currentAccess.error
+	);
+
+	async function checkAccess() {
+		const checkedTarget = target;
+		if (!checkedTarget.context.callerID || !checkedTarget.name || !checkedTarget.environment) {
+			access = null;
+			return;
+		}
+
+		const pending: AccessCheck = {
+			target: checkedTarget,
+			status: null,
+			loading: true,
+			error: null
+		};
+		access = pending;
+
+		try {
+			const query = new CreateValkeyAccessStore();
+			const result = await query.fetch({
+				policy: 'NetworkOnly',
+				variables: {
+					team: checkedTarget.context.team,
+					environment: checkedTarget.environment,
+					name: checkedTarget.name
+				}
+			});
+			if (access !== pending || target !== checkedTarget) return;
+
+			const responseCaller = result.data?.me;
+			const status = result.data?.viewerAccess[0];
+			if (result.errors?.length) {
+				access = {
+					...pending,
+					loading: false,
+					error: result.errors.map((error) => error.message).join(' ')
+				};
+			} else if (
+				!responseCaller ||
+				!('id' in responseCaller) ||
+				responseCaller.id !== checkedTarget.context.callerID
+			) {
+				access = {
+					...pending,
+					loading: false,
+					error: 'Your session has changed. Refresh the page to check access.'
+				};
+			} else if (!status) {
+				access = {
+					...pending,
+					loading: false,
+					error: 'Unable to check access to create Valkey. Try again.'
+				};
+			} else {
+				access = { ...pending, status, loading: false };
+			}
+		} catch (error) {
+			if (access !== pending || target !== checkedTarget) return;
+			access = {
+				...pending,
+				loading: false,
+				error:
+					error instanceof Error
+						? error.message
+						: 'Unable to check access to create Valkey. Try again.'
+			};
+		}
+	}
 
 	let version = $derived((form?.version as ValkeyMajorVersion$options) ?? ValkeyMajorVersion.V9_1);
 	let tier = $derived((form?.tier as ValkeyTier$options) ?? ValkeyTier.HIGH_AVAILABILITY);
@@ -109,21 +221,40 @@
 	}
 </script>
 
-<form method="POST" use:enhance>
+<form
+	method="POST"
+	use:enhance={({ cancel }) => {
+		if (!canCreate) cancel();
+	}}
+>
 	<BodyLong style="margin-bottom: var(--nais-space-16);">
 		This will create a new Valkey instance for <span style="font-weight: bold;">
 			{data.teamSlug}
 		</span>.
 	</BodyLong>
 
-	<TextField size="small" label="Instance name" name="name" required value={form?.name ?? ''} />
+	<TextField
+		size="small"
+		label="Instance name"
+		name="name"
+		required
+		value={name}
+		oninput={(event) => {
+			name = event.currentTarget.value;
+			checkAccess();
+		}}
+	/>
 
 	<Select
 		size="small"
 		label="Environment"
 		name="environment"
 		required
-		value={form?.environment ?? environments.at(0)?.environment.name}
+		value={environment}
+		onchange={(event) => {
+			environment = event.currentTarget.value;
+			checkAccess();
+		}}
 	>
 		{#each environments ?? [] as env (env.environment.name)}
 			<option value={env.environment.name}>{env.environment.name}</option>
@@ -226,7 +357,26 @@
 		</Alert>
 	{/if}
 
-	<Button type="submit">Create Valkey instance</Button>
+	{#if currentAccess?.error}
+		<ErrorMessage>{currentAccess.error}</ErrorMessage>
+	{/if}
+
+	{#if preview !== true}
+		{#if currentAccess?.loading}
+			<BodyShort role="status">Checking access...</BodyShort>
+		{:else if currentAccess?.status?.decision === ViewerAccessDecision.DENIED}
+			<ErrorMessage>You do not have permission to create this Valkey instance.</ErrorMessage>
+		{:else if currentAccess?.status?.decision === ViewerAccessDecision.UNRESOLVED_ATTRIBUTES}
+			<BodyShort>Access could not be resolved. Check the instance name and environment.</BodyShort>
+		{:else if !name || !environment}
+			<BodyShort>Enter an instance name and select an environment to check access.</BodyShort>
+		{/if}
+		{#if !canCreate && !currentAccess?.loading && name && environment}
+			<Button type="button" variant="secondary" onclick={checkAccess}>Check access</Button>
+		{/if}
+	{/if}
+
+	<Button type="submit" disabled={!canCreate}>Create Valkey instance</Button>
 </form>
 
 <style>
