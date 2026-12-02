@@ -2,6 +2,7 @@ query TeamV0sOverview(
 	$team: Slug!
 	$environments: [String!]
 	$labels: [LabelFilter!]
+	$scanStatuses: [VulnerabilityCoverageStatus!]
 	$first: Int
 	$after: Cursor
 	$last: Int
@@ -43,7 +44,11 @@ query TeamV0sOverview(
 			after: $after
 			last: $last
 			before: $before
-			filter: { environments: $environments, labels: $labels }
+			filter: {
+				environments: $environments
+				labels: $labels
+				vulnerabilityCoverageStatuses: $scanStatuses
+			}
 			orderBy: $orderBy
 		) {
 			pageInfo {

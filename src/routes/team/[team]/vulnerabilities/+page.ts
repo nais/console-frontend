@@ -1,13 +1,14 @@
 import { load_TeamV0sOverview } from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
-import { teamV0sPage } from '#lib/domain/vulnerability/v0sOverview.js';
+import { teamV0sPage, workloadScanStatuses } from '#lib/domain/vulnerability/v0sOverview.js';
 
 export async function load(event) {
 	const team = event.params.team;
 	const environmentName = event.url.searchParams.get('environment') || null;
 	const labels = parseLabelsParam(event.url.searchParams.get('labels')) ?? [];
-	const selection = { environmentName, labels };
+	const scanStatuses = workloadScanStatuses(event.url.searchParams);
+	const selection = { environmentName, labels, scanStatuses };
 	const { orderBy, pagination } = teamV0sPage(event.url.searchParams);
 	return {
 		...(await addPageMeta(event, {
@@ -21,6 +22,7 @@ export async function load(event) {
 				team,
 				environments: environmentName ? [environmentName] : null,
 				labels,
+				scanStatuses: scanStatuses.length ? scanStatuses : null,
 				orderBy,
 				...pagination
 			}

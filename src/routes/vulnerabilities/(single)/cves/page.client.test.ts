@@ -16,11 +16,18 @@ vi.mock('$app/env', () => ({ browser: true, building: false, dev: false }));
 vi.mock('$app/environment', () => ({ browser: true, building: false, dev: false }));
 
 beforeEach(() => {
+	vi.stubGlobal('matchMedia', () => ({
+		matches: false,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn()
+	}));
 	vi.mocked(goto).mockReset();
 	page.url = new URL(
 		'https://console.example.com/vulnerabilities/cves?myTeams=true&v0sAfter=old&v0sAfter=current&v0sBefore=previous'
 	);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 function renderPage() {
 	const data: V0sCveList$result = {
@@ -122,6 +129,62 @@ test('keeps content stable while sorting and supports retry after navigation fai
 		expect(document.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Severity');
 		vi.mocked(goto).mockResolvedValueOnce();
 		button.click();
+		await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(2));
+	} finally {
+		await unmount(component);
+		document.body.replaceChildren();
+	}
+});
+
+test.each(['Critical', 'Only known exploited (KEV)', 'Only with fix'])(
+	'filters by %s, preserving existing criteria and resetting both cursors',
+	async (label) => {
+		page.url.searchParams.set('severity', 'HIGH');
+		page.url.searchParams.set('sort', 'IDENTIFIER-ASC');
+		vi.mocked(goto).mockResolvedValue();
+		const component = renderPage();
+		try {
+			flushSync();
+			const input = document.getElementById(
+				[...document.querySelectorAll('label')].find(
+					(element) => element.textContent?.trim() === label
+				)!.htmlFor
+			) as HTMLInputElement;
+			input.click();
+			await vi.waitFor(() => expect(goto).toHaveBeenCalledOnce());
+			const params = new URL(String(vi.mocked(goto).mock.calls[0]![0]), page.url).searchParams;
+			expect(params.get('myTeams')).toBe('true');
+			expect(params.get('sort')).toBe('IDENTIFIER-ASC');
+			expect(params.has('v0sAfter')).toBe(false);
+			expect(params.has('v0sBefore')).toBe(false);
+			expect(params.get('severity')).toBe(label === 'Critical' ? 'HIGH,CRITICAL' : 'HIGH');
+			if (label.includes('KEV')) expect(params.get('onlyKnownExploited')).toBe('true');
+			if (label === 'Only with fix') expect(params.get('onlyWithFix')).toBe('true');
+		} finally {
+			await unmount(component);
+			document.body.replaceChildren();
+		}
+	}
+);
+
+test('restores a filter after failed navigation and permits retry', async () => {
+	vi.mocked(goto).mockRejectedValueOnce(new Error('Navigation failed'));
+	const component = renderPage();
+	try {
+		flushSync();
+		const checkbox = () =>
+			document.getElementById(
+				[...document.querySelectorAll('label')].find(
+					(label) => label.textContent?.trim() === 'Only with fix'
+				)!.htmlFor
+			) as HTMLInputElement;
+		checkbox().click();
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain('Could not update the CVE list')
+		);
+		expect(checkbox().checked).toBe(false);
+		vi.mocked(goto).mockResolvedValueOnce();
+		checkbox().click();
 		await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(2));
 	} finally {
 		await unmount(component);
