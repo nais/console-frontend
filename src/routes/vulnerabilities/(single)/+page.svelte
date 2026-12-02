@@ -2,13 +2,16 @@
 	import VulnerabilitySummary from '#lib/domain/vulnerability/VulnerabilitySummary.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Loader, Skeleton } from '#lib/shadcn/ui/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let { TenantV0sOverview } = $derived(data);
 
-	const knownExploitedHref = resolve('/vulnerabilities/(single)/teams');
+	const knownExploitedHref = $derived(
+		`${resolve('/vulnerabilities/(single)/teams')}${page.url.searchParams.get('myTeams') === 'true' ? '?myTeams=true' : ''}`
+	);
 </script>
 
 <div class="wrapper" aria-busy={$TenantV0sOverview?.fetching ?? false}>

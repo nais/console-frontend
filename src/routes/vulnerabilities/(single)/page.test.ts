@@ -6,13 +6,33 @@ import Overview from './+page.svelte';
 import { load } from './+page';
 import { actions } from './+page.server';
 
-const { overview, metadata } = vi.hoisted(() => ({
+const { overview, metadata, page } = vi.hoisted(() => ({
 	overview: vi.fn(async () => ({})),
-	metadata: vi.fn(async () => ({ meta: { title: 'Vulnerabilities' } }))
+	metadata: vi.fn(async () => ({ meta: { title: 'Vulnerabilities' } })),
+	page: { url: new URL('https://console.example.com/vulnerabilities') }
 }));
 vi.mock('$houdini', () => ({ load_TenantV0sOverview: overview }));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: metadata }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace('/(single)', '') }));
+vi.mock('$app/state', () => ({ page }));
+
+test.each([null, '', ' \t ', new File(['not a CVE'], 'cve.txt')])(
+	'rejects empty or non-text vulnerability lookup input: %s',
+	async (cve) => {
+		const form = new FormData();
+		if (cve !== null) form.set('cve', cve);
+		const request = new Request('https://console.example.com/vulnerabilities?/search', {
+			method: 'POST',
+			body: form
+		});
+		await expect(
+			actions.search!({ request } as Parameters<NonNullable<typeof actions.search>>[0])
+		).resolves.toMatchObject({
+			status: 400,
+			data: { success: false, error: 'Please enter a CVE ID' }
+		});
+	}
+);
 
 test.each([false, true])(
 	'preserves My teams in vulnerability lookup when enabled=%s',
@@ -69,37 +89,44 @@ test.each([
 	}
 );
 
-test('keeps the previous overview visible during refresh', async () => {
-	const { body } = await render(Overview, {
-		props: {
-			data: {
-				TenantV0sOverview: writable({
-					data: {
-						vulnerabilityFindings: {
-							summary: {
-								countsBySeverity: { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
-								knownExploitedVulnerabilityCount: 0,
-								knownExploitedWorkloadCount: 0,
-								coverage: {
-									totalWorkloads: 0,
-									scanned: 0,
-									pending: 0,
-									noSbom: 0,
-									failed: 0,
-									unresolvedImage: 0
+test.each([false, true])(
+	'keeps the previous overview and KEV link scope during refresh: %s',
+	async (myTeams) => {
+		const query = myTeams ? '?myTeams=true' : '';
+		page.url = new URL(`https://console.example.com/vulnerabilities${query}`);
+		const { body } = await render(Overview, {
+			props: {
+				data: {
+					TenantV0sOverview: writable({
+						data: {
+							vulnerabilityFindings: {
+								summary: {
+									countsBySeverity: { critical: 0, high: 2, medium: 0, low: 0, unknown: 0 },
+									knownExploitedVulnerabilityCount: 2,
+									knownExploitedWorkloadCount: 1,
+									coverage: {
+										totalWorkloads: 1,
+										scanned: 1,
+										pending: 0,
+										noSbom: 0,
+										failed: 0,
+										unresolvedImage: 0
+									}
 								}
 							}
-						}
-					},
-					fetching: true,
-					errors: null
-				})
-			} as unknown as ComponentProps<typeof Overview>['data'],
-			params: {},
-			form: null
-		}
-	});
-	expect(body).toContain('Loading vulnerability overview');
-	expect(body).toContain('Known exploitation');
-	expect(body).toContain('No scan results');
-});
+						},
+						fetching: true,
+						errors: null
+					})
+				} as unknown as ComponentProps<typeof Overview>['data'],
+				params: {},
+				form: null
+			}
+		});
+		expect(body).toContain('Loading vulnerability overview');
+		expect(body).toContain('Known exploitation');
+		expect(JSDOM.fragment(body).querySelector('a.known-exploited')?.getAttribute('href')).toBe(
+			`/vulnerabilities/teams${query}`
+		);
+	}
+);
