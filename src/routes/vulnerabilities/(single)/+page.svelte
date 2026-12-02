@@ -2,6 +2,7 @@
 	import VulnerabilitySummary from '#lib/domain/vulnerability/VulnerabilitySummary.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import { resolve } from '$app/paths';
+	import { Loader, Skeleton } from '#lib/shadcn/ui/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -10,8 +11,20 @@
 	const knownExploitedHref = resolve('/vulnerabilities/(single)/teams');
 </script>
 
-<div class="wrapper">
+<div class="wrapper" aria-busy={$TenantV0sOverview?.fetching ?? false}>
 	<GraphErrors errors={$TenantV0sOverview?.errors} />
+	{#if $TenantV0sOverview?.fetching && !$TenantV0sOverview.errors?.length}
+		<div role="status" aria-label="Loading vulnerability overview">
+			{#if $TenantV0sOverview.data}
+				<Loader size="medium" />
+			{:else}
+				<div class="layout-two-column">
+					<Skeleton height="var(--nais-space-64)" />
+					<Skeleton height="var(--nais-space-64)" />
+				</div>
+			{/if}
+		</div>
+	{/if}
 	{#if $TenantV0sOverview?.data && !$TenantV0sOverview.errors?.length}
 		<VulnerabilitySummary
 			v0sSummary={$TenantV0sOverview.data.vulnerabilityFindings.summary}

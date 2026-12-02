@@ -7,12 +7,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LayoutProps } from './$types';
 import Layout from './+layout.svelte';
 
-const { pageState } = vi.hoisted(() => ({
+const { pageState, navigationState } = vi.hoisted(() => ({
 	pageState: {
 		data: { meta: {} },
 		status: 200,
 		url: new URL('https://console.example.com/team/nais')
-	}
+	},
+	navigationState: { to: null as { url: URL } | null }
 }));
 
 vi.mock('$app/env', () => ({ browser: true, dev: false }));
@@ -23,7 +24,7 @@ vi.mock('$app/navigation', () => ({
 }));
 vi.mock('$app/state', () => ({
 	page: pageState,
-	navigating: { to: null },
+	navigating: navigationState,
 	updated: { current: false }
 }));
 vi.mock('$houdini', () => ({
@@ -65,6 +66,8 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	appVersionUpdated.set(false);
 	pageState.status = 200;
+	pageState.url = new URL('https://console.example.com/team/nais');
+	navigationState.to = null;
 	vi.mocked(checkForUpdate).mockReset().mockResolvedValue(false);
 	vi.mocked(reloadForUpdate).mockClear();
 	vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -121,6 +124,21 @@ function renderLayout(initialData: LayoutProps['data']) {
 	flushSync();
 	return current;
 }
+
+it.each([
+	{ from: '/team/nais', to: '/vulnerabilities', loading: true },
+	{ from: '/team/nais', to: '/cost', loading: false },
+	{ from: '/vulnerabilities', to: '/vulnerabilities/teams', loading: false }
+])(
+	'shows entry feedback from $from to $to without duplicating workspace status',
+	({ from, to, loading }) => {
+		pageState.url = new URL(from, 'https://console.example.com');
+		navigationState.to = { url: new URL(to, pageState.url) };
+		renderLayout(data(new AdminReconcilerStatusStore()));
+		expect(document.querySelector('[aria-label="Loading vulnerabilities"]') !== null).toBe(loading);
+		expect(document.body.textContent).toContain('Page content');
+	}
+);
 
 it('shows the update notification when the tenant has a different version', () => {
 	renderLayout(data(new AdminReconcilerStatusStore()));

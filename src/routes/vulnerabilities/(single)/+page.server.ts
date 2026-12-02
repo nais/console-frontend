@@ -8,7 +8,8 @@ export const actions: Actions = {
 
 		if (cve) {
 			const normalizedCve = cve.trim();
-			redirect(303, `/vulnerabilities/${encodeURIComponent(normalizedCve)}`);
+			const query = data.get('myTeams') === 'true' ? '?myTeams=true' : '';
+			redirect(303, `/vulnerabilities/${encodeURIComponent(normalizedCve)}${query}`);
 		}
 
 		return { success: false, error: 'Please enter a CVE ID' };

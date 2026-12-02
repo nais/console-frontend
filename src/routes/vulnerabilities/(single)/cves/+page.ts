@@ -4,8 +4,12 @@ import { v0sCveListVariables } from '#lib/domain/vulnerability/v0sCve.js';
 import type { PageLoad } from './$types';
 
 export async function load(event: Parameters<PageLoad>[0]) {
+	const [meta, list] = await Promise.all([
+		addPageMeta(event, { title: 'CVE Database' }),
+		load_V0sCveList({ event, blocking: true, variables: v0sCveListVariables(event.url) })
+	]);
 	return {
-		...(await addPageMeta(event, { title: 'CVE Database' })),
-		...(await load_V0sCveList({ event, blocking: true, variables: v0sCveListVariables(event.url) }))
+		...meta,
+		...list
 	};
 }

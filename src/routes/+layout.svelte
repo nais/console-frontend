@@ -13,7 +13,7 @@
 	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ProgressBar from '#lib/ui/ProgressBar.svelte';
-	import { Alert, BodyShort, Button, Heading, Page, Theme } from '#lib/shadcn/ui/index.js';
+	import { Alert, BodyShort, Button, Heading, Loader, Page, Theme } from '#lib/shadcn/ui/index.js';
 	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
 	import { onMount } from 'svelte';
 	import '../styles/app.css';
@@ -211,6 +211,9 @@
 					{/if}
 
 					<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>
+						{#if navigating.to?.url.pathname.startsWith('/vulnerabilities') && !page.url.pathname.startsWith('/vulnerabilities')}
+							<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
+						{/if}
 						{@render children?.()}
 
 						{#snippet failed(error, reset)}
