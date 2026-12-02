@@ -160,9 +160,9 @@
 {#if resourceUtilization}
 	<div class="content">
 		<section aria-labelledby="overprovisioned-heading">
-			<Heading as="h2" size="medium" id="overprovisioned-heading"
-				>Overprovisioned Applications</Heading
-			>
+			<Heading as="h2" size="medium" id="overprovisioned-heading">
+				Overprovisioned Applications
+			</Heading>
 			<div class="resource-grid">
 				<SurfaceCard title="Estimated annual CPU waste" level="h3" bordered>
 					<div class="cost-wrapper">
@@ -196,9 +196,9 @@
 		</section>
 
 		<section aria-labelledby="underutilization-heading">
-			<Heading as="h2" size="medium" id="underutilization-heading"
-				>Underutilization per Application</Heading
-			>
+			<Heading as="h2" size="medium" id="underutilization-heading">
+				Underutilization per Application
+			</Heading>
 			<div class="table-scroll">
 				<Table
 					size="small"
@@ -232,12 +232,12 @@
 									/>
 								</Td>
 								<Td>{overage.env}</Td>
-								<Td
-									>{overage.unusedCpu.toLocaleString('en-GB', {
+								<Td>
+									{overage.unusedCpu.toLocaleString('en-GB', {
 										minimumFractionDigits: 2,
 										maximumFractionDigits: 2
-									})}</Td
-								>
+									})}
+								</Td>
 								<Td>{prettyBytes(overage.unusedMem)}</Td>
 								<Td>
 									{euroValueFormatter(overage.estimatedAnnualOverageCost)}

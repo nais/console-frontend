@@ -70,15 +70,16 @@
 
 	{#snippet footer()}
 		{#if status === 'idle'}
-			<Button {variant} size="small" type="submit" disabled={confirmDisabled} onclick={confirm}
-				>{confirmText}</Button
-			>
+			<Button {variant} size="small" type="submit" disabled={confirmDisabled} onclick={confirm}>
+				{confirmText}
+			</Button>
 			<Button variant="tertiary" size="small" type="reset" onclick={close}>Cancel</Button>
 		{:else if status === 'executing'}
 			<Button {variant} size="small" disabled>{confirmText}</Button>
 		{:else}
-			<Button variant="tertiary" size="small" onclick={close} bind:ref={closeButtonEl}>Close</Button
-			>
+			<Button variant="tertiary" size="small" onclick={close} bind:ref={closeButtonEl}>
+				Close
+			</Button>
 		{/if}
 	{/snippet}
 </Modal>

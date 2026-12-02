@@ -425,11 +425,9 @@
 									<Td>
 										{#if secretsRevealed && revealedValues.has(keyName)}
 											{#if isBinaryKey(keyName)}
-												<span class="binary-label"
-													>Binary data ({formatBinarySize(
-														revealedValues.get(keyName)?.value ?? ''
-													)})</span
-												>
+												<span class="binary-label">
+													Binary data ({formatBinarySize(revealedValues.get(keyName)?.value ?? '')})
+												</span>
 											{:else}
 												<code class="value">
 													{revealedValues.get(keyName)?.value}
@@ -532,9 +530,9 @@
 		{/snippet}
 		{#if ($Secret.data?.team.environment.secret.workloads.nodes ?? []).length > 0}
 			<Alert variant="info" size="small">
-				<BodyShort
-					>Editing this secret will cause a restart of the applications listed below.</BodyShort
-				>
+				<BodyShort>
+					Editing this secret will cause a restart of the applications listed below.
+				</BodyShort>
 				<ul>
 					{#each $Secret.data?.team.environment.secret.workloads.nodes ?? [] as workload (workload.id)}
 						<li><WorkloadLink {workload} /></li>

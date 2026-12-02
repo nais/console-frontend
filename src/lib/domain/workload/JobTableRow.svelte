@@ -64,9 +64,9 @@
 	</Td>
 	<Td><a class="resource-name" href={jobHref}>{job.name}</a></Td>
 	<Td>
-		<Tag size="xsmall" variant={envTagVariant(job.teamEnvironment.environment.name)}
-			>{job.teamEnvironment.environment.name}</Tag
-		>
+		<Tag size="xsmall" variant={envTagVariant(job.teamEnvironment.environment.name)}>
+			{job.teamEnvironment.environment.name}
+		</Tag>
 	</Td>
 	<Td>
 		{#if job.issues?.pageInfo.totalCount > 0}

@@ -47,9 +47,9 @@
 												<span class="activity-scope">
 													<strong>{homeActivityTeam(entry)}</strong>
 													{#if entry.environmentName}
-														<Tag size="xsmall" variant={envTagVariant(entry.environmentName)}
-															>{entry.environmentName}</Tag
-														>
+														<Tag size="xsmall" variant={envTagVariant(entry.environmentName)}>
+															{entry.environmentName}
+														</Tag>
 													{/if}
 												</span>
 												{#if entry.resourceName !== homeActivityTeam(entry) && !entry.message.includes(entry.resourceName)}

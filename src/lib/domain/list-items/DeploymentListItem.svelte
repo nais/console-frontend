@@ -47,7 +47,8 @@
 				Commit
 				<ExternalLink
 					href="https://github.com/{deployment.repository}/commit/{deployment.commitSha}"
-					><code>{deployment?.commitSha.slice(0, 7)}</code>
+				>
+					<code>{deployment?.commitSha.slice(0, 7)}</code>
 				</ExternalLink>
 				by {deployment.deployerUsername} triggered a
 				{#if deployment.triggerUrl}

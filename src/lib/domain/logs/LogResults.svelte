@@ -46,8 +46,8 @@
 							minute: '2-digit',
 							second: '2-digit',
 							fractionalSecondDigits: 3
-						})}</time
-					>
+						})}
+					</time>
 					<span class="level">{level}</span>
 					<span class="message">{parseLogMessage(entry.message)}</span>
 				</summary>

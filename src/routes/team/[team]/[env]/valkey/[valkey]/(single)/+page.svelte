@@ -286,9 +286,9 @@
 						<Heading as="h2" id="maintenance-heading" size="medium">Pending maintenance</Heading>
 
 						{#if maintenanceError === ''}
-							<Button icon={CogRotationIcon} variant="secondary" size="small" disabled
-								>Maintenance running</Button
-							>
+							<Button icon={CogRotationIcon} variant="secondary" size="small" disabled>
+								Maintenance running
+							</Button>
 						{:else if viewerIsMember}
 							<Button
 								icon={CogRotationIcon}

@@ -147,11 +147,9 @@
 							Some services are missing cost data. Figures are based on data from Google Cloud and
 							Aiven. The current month includes data up to
 							{#if $CostMonthly.data?.costMonthlySummary?.series && $CostMonthly.data.costMonthlySummary.series.length > 0 && $CostMonthly.data.costMonthlySummary.series.at(-1)?.date}
-								<strong
-									><Time
-										time={$CostMonthly.data.costMonthlySummary.series.at(-1)?.date as Date}
-									/></strong
-								>
+								<strong>
+									<Time time={$CostMonthly.data.costMonthlySummary.series.at(-1)?.date as Date} />
+								</strong>
 							{/if}.
 						</BodyLong>
 					</div>

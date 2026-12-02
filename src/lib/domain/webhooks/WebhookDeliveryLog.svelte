@@ -102,16 +102,16 @@
 								/>
 							</Td>
 							<Td><Time time={delivery.createdAt} distance /></Td>
-							<Td
-								><span title={delivery.eventType}
-									>{delivery.isTest
+							<Td>
+								<span title={delivery.eventType}>
+									{delivery.isTest
 										? 'Test event'
-										: formatWebhookEventName(delivery.eventType, eventTypes)}</span
-								>
+										: formatWebhookEventName(delivery.eventType, eventTypes)}
+								</span>
 								{#if delivery.isTest}
 									<Tag size="small" variant="neutral">Test</Tag>
-								{/if}</Td
-							>
+								{/if}
+							</Td>
 							<Td>
 								<Tag size="small" variant={delivery.success ? 'success' : 'error'}>
 									{delivery.responseStatus ?? 'No response'}

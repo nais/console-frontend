@@ -77,9 +77,9 @@
 						<BodyLong>
 							<strong>No deployments found.</strong> Deployments are listed here once a workload has
 							been deployed.
-							<ExternalLink href={docURL('/build/')}
-								>Learn more about builds and deployments in Nais.</ExternalLink
-							>
+							<ExternalLink href={docURL('/build/')}>
+								Learn more about builds and deployments in Nais.
+							</ExternalLink>
 						</BodyLong>
 					</div>
 				</Collection>

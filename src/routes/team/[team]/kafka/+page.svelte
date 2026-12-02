@@ -121,15 +121,18 @@
 									<a
 										class="resource-name"
 										href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-											.name}/kafka/{instance.name}">{instance.name}</a
+											.name}/kafka/{instance.name}"
 									>
+										{instance.name}
+									</a>
 								</Td>
 								<Td>
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(instance.teamEnvironment.environment.name)}
-										>{instance.teamEnvironment.environment.name}</Tag
 									>
+										{instance.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 							</Tr>
 						{/each}
@@ -139,9 +142,9 @@
 						title="No Kafka topics found."
 						description="Kafka topics are categories where messages are published and consumed, acting as distributed logs for event streaming."
 					>
-						<ExternalLink href={docURL('/persistence/kafka')}
-							>Learn more about Kafka and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/kafka')}>
+							Learn more about Kafka and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

@@ -47,9 +47,9 @@
 					</dd>
 					<dt>Self link</dt>
 					<dd class="self-link">
-						<span class="self-link-value" title="https://storage.googleapis.com/{bucket.name}"
-							>https://storage.googleapis.com/{bucket.name}</span
-						>
+						<span class="self-link-value" title="https://storage.googleapis.com/{bucket.name}">
+							https://storage.googleapis.com/{bucket.name}
+						</span>
 						<CopyButton
 							size="xsmall"
 							variant="action"
@@ -61,9 +61,9 @@
 				<div class="links-section">
 					<Heading as="h3" size="small">Console</Heading>
 					<BodyShort>
-						<ExternalLink href="https://console.cloud.google.com/storage/browser/{bucket.name}"
-							>Google Cloud Console</ExternalLink
-						>
+						<ExternalLink href="https://console.cloud.google.com/storage/browser/{bucket.name}">
+							Google Cloud Console
+						</ExternalLink>
 					</BodyShort>
 				</div>
 			</section>

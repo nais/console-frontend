@@ -164,8 +164,10 @@
 			<ActionMenuItem
 				href="/team/{teamSlug}/{environment}/app/{application}/delete"
 				icon={TrashIcon}
-				variant="danger">Delete</ActionMenuItem
+				variant="danger"
 			>
+				Delete
+			</ActionMenuItem>
 		{/if}
 	</ActionMenu>
 </HeaderActions>

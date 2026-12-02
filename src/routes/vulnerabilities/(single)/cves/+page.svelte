@@ -124,28 +124,28 @@
 								<Th>Title</Th>
 								<Th sortable sortKey={VulnerabilityOverviewOrderField.SEVERITY}>Severity</Th>
 								<Th>Threat signals</Th>
-								<Th sortable sortKey={VulnerabilityOverviewOrderField.AFFECTED_WORKLOAD_COUNT}
-									>Affected workloads</Th
-								>
+								<Th sortable sortKey={VulnerabilityOverviewOrderField.AFFECTED_WORKLOAD_COUNT}>
+									Affected workloads
+								</Th>
 							</Tr>
 						</Thead>
 						<Tbody>
 							{#each connection.nodes as entry (entry.vulnerabilityIdentifier)}
 								<Tr>
-									<Td
-										><a href={v0sCveDetailHref(entry.vulnerabilityIdentifier, page.url)}
-											>{entry.vulnerabilityIdentifier}</a
-										></Td
-									>
+									<Td>
+										<a href={v0sCveDetailHref(entry.vulnerabilityIdentifier, page.url)}>
+											{entry.vulnerabilityIdentifier}
+										</a>
+									</Td>
 									<Td><span class="cve-title">{entry.vulnerability?.title || '—'}</span></Td>
 									<Td><span class="severity-badge {entry.severity}">{entry.severity}</span></Td>
-									<Td
-										><PrioritySignals
+									<Td>
+										<PrioritySignals
 											hasKevEntry={entry.vulnerability?.knownExploited ?? false}
 											epssScore={entry.vulnerability?.epss?.score ?? null}
 											showHelpText={false}
-										/></Td
-									>
+										/>
+									</Td>
 									<Td>{numberFormatter(entry.affectedWorkloadCount)}</Td>
 								</Tr>
 							{/each}
@@ -171,9 +171,9 @@
 			/>
 		{:else if $store?.errors?.length && v0sCveCursorParams.some( (param) => page.url.searchParams.has(param) )}
 			<div>
-				<Button variant="secondary" size="small" href={v0sCveHref(page.url, null)}
-					>First page</Button
-				>
+				<Button variant="secondary" size="small" href={v0sCveHref(page.url, null)}>
+					First page
+				</Button>
 			</div>
 		{/if}
 	</section>

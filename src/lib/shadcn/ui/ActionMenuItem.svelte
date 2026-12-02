@@ -34,10 +34,10 @@
 {#snippet renderIcon()}
 	{#if IconOrSnippet}
 		{#if IconOrSnippet.length > 0}
-			{const IconComp = IconOrSnippet as Component}
+			{const IconComp = $derived(IconOrSnippet as Component)}
 			<IconComp aria-hidden="true" />
 		{:else}
-			{const iconSnippet = IconOrSnippet as Snippet}
+			{const iconSnippet = $derived(IconOrSnippet as Snippet)}
 			{@render iconSnippet()}
 		{/if}
 	{/if}

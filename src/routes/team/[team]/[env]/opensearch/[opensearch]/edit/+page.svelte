@@ -257,12 +257,12 @@ storageGB = "${storage}"
 	/>
 
 	<BodyShort>
-		Estimated cost: <strong
-			>{openSearchPlanCosts[tier][memory].toLocaleString('no-NO', {
+		Estimated cost: <strong>
+			{openSearchPlanCosts[tier][memory].toLocaleString('no-NO', {
 				style: 'currency',
 				currency: 'EUR'
-			})}</strong
-		> per month
+			})}
+		</strong> per month
 	</BodyShort>
 
 	{#if form?.error}

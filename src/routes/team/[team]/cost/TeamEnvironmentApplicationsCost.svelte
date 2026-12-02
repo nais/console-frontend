@@ -98,8 +98,9 @@
 
 <section aria-labelledby="top-apps-heading">
 	<div class="section-header">
-		<Heading as="h2" id="top-apps-heading" size="medium">Top 10 Applications by Environment</Heading
-		>
+		<Heading as="h2" id="top-apps-heading" size="medium">
+			Top 10 Applications by Environment
+		</Heading>
 		<ToggleGroup
 			size="small"
 			value={interval}

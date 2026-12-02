@@ -17,7 +17,7 @@
 {#if logsURL}
 	<ExternalLink href={logsURL}>Open Team Logs</ExternalLink>
 {:else}
-	<BodyShort size="small"
-		>A direct link is unavailable because this environment has no GCP project ID.</BodyShort
-	>
+	<BodyShort size="small">
+		A direct link is unavailable because this environment has no GCP project ID.
+	</BodyShort>
 {/if}

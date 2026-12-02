@@ -123,13 +123,15 @@
 							<a
 								class="resource-name"
 								href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-									.name}/cloudsql/{instance.name}">{instance.name}</a
+									.name}/cloudsql/{instance.name}"
 							>
+								{instance.name}
+							</a>
 						</Td>
 						<Td>
-							<Tag size="xsmall" variant={envTagVariant(instance.teamEnvironment.environment.name)}
-								>{instance.teamEnvironment.environment.name}</Tag
-							>
+							<Tag size="xsmall" variant={envTagVariant(instance.teamEnvironment.environment.name)}>
+								{instance.teamEnvironment.environment.name}
+							</Tag>
 						</Td>
 						<Td>
 							{#if (instance.issues?.pageInfo.totalCount ?? 0) > 0}
@@ -162,9 +164,9 @@
 				title="No Cloud SQL instances found."
 				description="Cloud SQL instances provide managed relational databases in the cloud."
 			>
-				<ExternalLink href={docURL('/persistence/cloudsql')}
-					>Learn more about Cloud SQL in Nais and how to get started.</ExternalLink
-				>
+				<ExternalLink href={docURL('/persistence/cloudsql')}>
+					Learn more about Cloud SQL in Nais and how to get started.
+				</ExternalLink>
 			</EmptyState>
 		{/if}
 	</Collection>

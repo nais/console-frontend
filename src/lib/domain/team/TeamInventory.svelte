@@ -191,19 +191,22 @@
 					</div>
 					<div class="state-legend">
 						{#if appStates.running > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="success" compact /> {appStates.running} running</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="success" compact />
+								{appStates.running} running
+							</span>
 						{/if}
 						{#if appStates.notRunning > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="danger" compact /> {appStates.notRunning} not running</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="danger" compact />
+								{appStates.notRunning} not running
+							</span>
 						{/if}
 						{#if appStates.unknown > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="neutral" compact /> {appStates.unknown} unknown</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="neutral" compact />
+								{appStates.unknown} unknown
+							</span>
 						{/if}
 					</div>
 				</a>
@@ -248,24 +251,28 @@
 					</div>
 					<div class="state-legend">
 						{#if jobStates.running > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="info" compact /> {jobStates.running} running</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="info" compact />
+								{jobStates.running} running
+							</span>
 						{/if}
 						{#if jobStates.completed > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="success" compact /> {jobStates.completed} completed</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="success" compact />
+								{jobStates.completed} completed
+							</span>
 						{/if}
 						{#if jobStates.failed > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="danger" compact /> {jobStates.failed} failed</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="danger" compact />
+								{jobStates.failed} failed
+							</span>
 						{/if}
 						{#if jobStates.unknown > 0}
-							<span class="legend-item"
-								><StatusIndicator tone="neutral" compact /> {jobStates.unknown} unknown</span
-							>
+							<span class="legend-item">
+								<StatusIndicator tone="neutral" compact />
+								{jobStates.unknown} unknown
+							</span>
 						{/if}
 					</div>
 				</a>

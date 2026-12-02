@@ -1,6 +1,8 @@
 packages:
   - packages/*
 
+storeDir: .pnpm-store
+
 overrides:
   cookie: "^0.7.0"
   esbuild: 0.28.2
@@ -22,3 +24,4 @@ minimumReleaseAgeExclude:
   - "houdini*"
   - "svelte"
   - "@sveltejs/*"
+  - devalue@6.0.4

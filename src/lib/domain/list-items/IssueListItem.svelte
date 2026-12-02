@@ -374,15 +374,17 @@
 						class="resource-name"
 						href={resource.href}
 						title={resource.name}
-						onclick={(e) => e.stopPropagation()}>{resource.name}</a
+						onclick={(e) => e.stopPropagation()}
 					>
+						{resource.name}
+					</a>
 				{:else}
 					<span class="resource-name" title={resource.name}>{resource.name}</span>
 				{/if}
 				{#if $data?.teamEnvironment?.environment?.name}
-					<Tag size="xsmall" variant={envTagVariant($data.teamEnvironment.environment.name)}
-						>{$data.teamEnvironment.environment.name}</Tag
-					>
+					<Tag size="xsmall" variant={envTagVariant($data.teamEnvironment.environment.name)}>
+						{$data.teamEnvironment.environment.name}
+					</Tag>
 				{/if}
 			</div>
 			<span class="issue-title">{issueTitle}</span>

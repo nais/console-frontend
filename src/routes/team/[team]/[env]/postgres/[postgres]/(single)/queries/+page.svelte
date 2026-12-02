@@ -86,8 +86,9 @@
 				Values are estimates from Prometheus counter increases; gaps, statistics resets and evicted
 				queries can limit coverage. Exported SQL text is limited to 256 characters.
 			</BodyShort>
-			<BodyShort spacing>Evaluated at <Time time={data.collectedAt} dateFormat="PPpp" />.</BodyShort
-			>
+			<BodyShort spacing>
+				Evaluated at <Time time={data.collectedAt} dateFormat="PPpp" />.
+			</BodyShort>
 			{#if result.rows.length === 0}
 				<BodyShort>No query activity could be calculated for the selected period.</BodyShort>
 			{:else}

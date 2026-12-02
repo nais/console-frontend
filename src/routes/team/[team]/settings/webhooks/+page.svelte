@@ -91,9 +91,9 @@
 					</ListItem>
 				{:else}
 					<ListItem>
-						<BodyLong
-							>No webhooks configured. Create one to start receiving team activity events.</BodyLong
-						>
+						<BodyLong>
+							No webhooks configured. Create one to start receiving team activity events.
+						</BodyLong>
 					</ListItem>
 				{/each}
 			</Collection>

@@ -149,9 +149,8 @@
 					<Tr>
 						<Td><a href="/team/{t.node.slug}">{t.node.slug}</a></Td>
 						<Td>
-							<a href="/team/{t.node.slug}/members">{t.node.members.pageInfo.totalCount} members</a
-							></Td
-						>
+							<a href="/team/{t.node.slug}/members">{t.node.members.pageInfo.totalCount} members</a>
+						</Td>
 						<Td>
 							{inventoryItemsForTeam(
 								t.node.inventoryCounts,

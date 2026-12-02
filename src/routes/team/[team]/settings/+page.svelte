@@ -309,8 +309,8 @@
 							}}
 							icon={TrashIcon}
 						>
-							Request team deletion</Button
-						>
+							Request team deletion
+						</Button>
 					</div>
 				</section>
 			{/if}
@@ -410,14 +410,18 @@
 						showRotateKey = !showRotateKey;
 						await rotateKey.mutate({ team: teamSlug });
 						//rotateClicked = true;
-					}}>Rotate key</Button
+					}}
 				>
+					Rotate key
+				</Button>
 				<Button
 					variant="secondary-neutral"
 					onclick={() => {
 						showRotateKey = !showRotateKey;
-					}}>Cancel</Button
+					}}
 				>
+					Cancel
+				</Button>
 			{/snippet}
 		</Modal>
 
@@ -439,14 +443,18 @@
 					onclick={async () => {
 						showCreateKey = !showCreateKey;
 						await rotateKey.mutate({ team: teamSlug });
-					}}>Create key</Button
+					}}
 				>
+					Create key
+				</Button>
 				<Button
 					variant="secondary-neutral"
 					onclick={() => {
 						showCreateKey = !showCreateKey;
-					}}>Cancel</Button
+					}}
 				>
+					Cancel
+				</Button>
 			{/snippet}
 		</Modal>
 	{/if}
@@ -504,22 +512,28 @@
 							input: { slug: teamSlug }
 						});
 						deleteKeyLoading = false;
-					}}>Confirm</Button
+					}}
 				>
+					Confirm
+				</Button>
 				<Button
 					variant="tertiary"
 					disabled={deleteKeyLoading}
 					type="reset"
 					onclick={() => {
 						showDeleteTeam = !showDeleteTeam;
-					}}>Cancel</Button
+					}}
 				>
+					Cancel
+				</Button>
 			{:else}
 				<Button
 					onclick={() => {
 						showDeleteTeam = !showDeleteTeam;
-					}}>Close</Button
+					}}
 				>
+					Close
+				</Button>
 			{/if}
 		{/snippet}
 	</Modal>

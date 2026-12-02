@@ -33,8 +33,9 @@
 	<div class="layout-two-column">
 		<div class="content">
 			<section aria-labelledby="dataset-details-heading">
-				<Heading as="h2" id="dataset-details-heading" size="medium" spacing>Dataset Details</Heading
-				>
+				<Heading as="h2" id="dataset-details-heading" size="medium" spacing>
+					Dataset Details
+				</Heading>
 
 				<BodyShort spacing>{bq.description ? bq.description : 'No description'}</BodyShort>
 

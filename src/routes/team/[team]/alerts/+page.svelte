@@ -173,9 +173,9 @@
 							</div>
 							<div class="name-group">
 								<span class="item-name" title={alert.name}>{alert.name}</span>
-								<Tag size="xsmall" variant={envTagVariant(alert.teamEnvironment.environment.name)}
-									>{alert.teamEnvironment.environment.name}</Tag
-								>
+								<Tag size="xsmall" variant={envTagVariant(alert.teamEnvironment.environment.name)}>
+									{alert.teamEnvironment.environment.name}
+								</Tag>
 							</div>
 
 							<div class="state">
@@ -252,9 +252,9 @@
 					title="No alerts found."
 					description="Alerts notify you when something needs your attention."
 				>
-					<ExternalLink href={docURL('/observability/alerting')}
-						>Learn more about alerts and how to get started.</ExternalLink
-					>
+					<ExternalLink href={docURL('/observability/alerting')}>
+						Learn more about alerts and how to get started.
+					</ExternalLink>
 				</EmptyState>
 			{:else}
 				<ListItem>

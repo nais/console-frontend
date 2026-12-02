@@ -18,9 +18,9 @@
 		<Heading as="h4" size="xsmall">{title}</Heading>
 		<BodyShort>{description}</BodyShort>
 		{#if !!start_at}
-			<BodyShort
-				>Maintenance is scheduled for: <Time time={start_at} dateFormat="PPPPp" /></BodyShort
-			>
+			<BodyShort>
+				Maintenance is scheduled for: <Time time={start_at} dateFormat="PPPPp" />
+			</BodyShort>
 		{/if}
 	</div>
 	<div class="status">

@@ -189,8 +189,10 @@
 										<a
 											class="resource-name"
 											href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-												.name}/opensearch/{instance.name}">{instance.name}</a
+												.name}/opensearch/{instance.name}"
 										>
+											{instance.name}
+										</a>
 										{#if !isManagedByConsole(instance.name)}
 											<TooltipAlignHack
 												content="This instance will be migrated on the 9th of September."
@@ -207,8 +209,9 @@
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(instance.teamEnvironment.environment.name)}
-										>{instance.teamEnvironment.environment.name}</Tag
 									>
+										{instance.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if (instance.issues?.pageInfo.totalCount ?? 0) > 0}
@@ -237,9 +240,9 @@
 						title="No OpenSearch instances found."
 						description="OpenSearch is a distributed search and analytics engine."
 					>
-						<ExternalLink href={docURL('/persistence/opensearch')}
-							>Learn more about OpenSearch and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/opensearch')}>
+							Learn more about OpenSearch and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>
@@ -283,9 +286,9 @@
 											checked={selectedTiers.includes(facet.tier)}
 											onchange={() => toggleTier(facet.tier)}
 										/>
-										<span class="facet-label"
-											>{capitalizeFirstLetter(facet.tier.split('_').join(' ').toLowerCase())}</span
-										>
+										<span class="facet-label">
+											{capitalizeFirstLetter(facet.tier.split('_').join(' ').toLowerCase())}
+										</span>
 										<span class="facet-count">{facet.count}</span>
 									</label>
 								{/each}

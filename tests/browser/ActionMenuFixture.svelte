@@ -47,19 +47,21 @@
 						if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 						event.preventDefault();
 						modalOpen = true;
-					}}>Open dialog</ActionMenuItem
+					}}
 				>
-				<ActionMenuItem href="#disabled" disabled onselect={() => (selected = 'disabled-link')}
-					>Disabled link</ActionMenuItem
-				>
+					Open dialog
+				</ActionMenuItem>
+				<ActionMenuItem href="#disabled" disabled onselect={() => (selected = 'disabled-link')}>
+					Disabled link
+				</ActionMenuItem>
 				<ActionMenuDivider />
 				<ActionMenuRadioGroup bind:value={order} label="Order by">
-					<ActionMenuRadioItem value="name" onselect={(value) => (radioSelection = value)}
-						>Name</ActionMenuRadioItem
-					>
-					<ActionMenuRadioItem value="risk" onselect={(value) => (radioSelection = value)}
-						>Risk</ActionMenuRadioItem
-					>
+					<ActionMenuRadioItem value="name" onselect={(value) => (radioSelection = value)}>
+						Name
+					</ActionMenuRadioItem>
+					<ActionMenuRadioItem value="risk" onselect={(value) => (radioSelection = value)}>
+						Risk
+					</ActionMenuRadioItem>
 					<ActionMenuRadioItem value="disabled" disabled>Disabled order</ActionMenuRadioItem>
 				</ActionMenuRadioGroup>
 			</ActionMenu>
@@ -83,9 +85,9 @@
 			{#snippet trigger(props)}<Button {...props}>Label filters</Button>{/snippet}
 			<ActionMenuGroup label="Labels to include">
 				<ActionMenuCheckboxItem bind:checked={firstLabel}>First label</ActionMenuCheckboxItem>
-				<ActionMenuCheckboxItem disabled oncheckedchange={() => (selected = 'disabled-checkbox')}
-					>Disabled label</ActionMenuCheckboxItem
-				>
+				<ActionMenuCheckboxItem disabled oncheckedchange={() => (selected = 'disabled-checkbox')}>
+					Disabled label
+				</ActionMenuCheckboxItem>
 				<ActionMenuCheckboxItem bind:checked={secondLabel}>Second label</ActionMenuCheckboxItem>
 			</ActionMenuGroup>
 		</ActionMenu>

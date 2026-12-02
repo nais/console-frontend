@@ -486,15 +486,15 @@
 		{#if grafanaURL || tracesURL || externalLinks}
 			<div class="detail-actions">
 				{#if grafanaURL}
-					<ExternalLink href={grafanaTimeRangeURL(grafanaURL, active?.range)}
-						>Open Grafana</ExternalLink
-					>
+					<ExternalLink href={grafanaTimeRangeURL(grafanaURL, active?.range)}>
+						Open Grafana
+					</ExternalLink>
 				{/if}
 				{@render externalLinks?.(active?.range)}
 				{#if tracesURL}
-					<ExternalLink href={grafanaTimeRangeURL(tracesURL, active?.range)}
-						>Open traces</ExternalLink
-					>
+					<ExternalLink href={grafanaTimeRangeURL(tracesURL, active?.range)}>
+						Open traces
+					</ExternalLink>
 				{/if}
 			</div>
 		{/if}
@@ -598,8 +598,10 @@
 								variant="tertiary-neutral"
 								size="small"
 								icon={CogIcon}
-								{...props}>Settings</Button
+								{...props}
 							>
+								Settings
+							</Button>
 						{/snippet}
 						{@render logSettings()}
 					</Popover>
@@ -612,8 +614,10 @@
 							variant="tertiary"
 							size="small"
 							disabled={!loading && !loadingMore}
-							onclick={cancel}>Cancel</Button
+							onclick={cancel}
 						>
+							Cancel
+						</Button>
 					</span>
 				</div>
 			</div>
@@ -721,9 +725,14 @@
 				<Checkbox size="small" bind:checked={oldestFirst}>Oldest first</Checkbox>
 				<Checkbox size="small" bind:checked={showQuery}>Show query</Checkbox>
 				<p class="context">Browser time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
-				<Button type="button" variant="tertiary" size="small" onclick={() => (settingsOpen = false)}
-					>Close settings</Button
+				<Button
+					type="button"
+					variant="tertiary"
+					size="small"
+					onclick={() => (settingsOpen = false)}
 				>
+					Close settings
+				</Button>
 			</div>
 		{/snippet}
 
@@ -794,10 +803,13 @@
 						iconPosition="right"
 						aria-expanded={showTimeline}
 						aria-controls={`${id}-timeline`}
-						onclick={() => (showTimeline = !showTimeline)}>Timeline</Button
+						onclick={() => (showTimeline = !showTimeline)}
 					>
-					{#if refreshSeconds !== '0'}<span class="context">Auto-refresh: {refreshSeconds}s</span
-						>{/if}
+						Timeline
+					</Button>
+					{#if refreshSeconds !== '0'}<span class="context">
+							Auto-refresh: {refreshSeconds}s
+						</span>{/if}
 				</div>
 				<div id={`${id}-timeline`} hidden={!showTimeline}>
 					{#if !volumeError && !error}
@@ -850,8 +862,10 @@
 						size="small"
 						loading={loadingMore}
 						disabled={loading}
-						onclick={loadOlder}>Load older logs</Button
+						onclick={loadOlder}
 					>
+						Load older logs
+					</Button>
 					{#if refreshSeconds !== '0'}<p>
 							Auto-refresh replaces loaded pages with the latest query results.
 						</p>{/if}

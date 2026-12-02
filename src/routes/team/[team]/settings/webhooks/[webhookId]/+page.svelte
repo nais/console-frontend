@@ -178,9 +178,9 @@
 					</div>
 					<BodyShort size="small">HTTP POST requests with signed CloudEvents payloads.</BodyShort>
 					{#if !webhook.enabled}
-						<BodyShort size="small"
-							>Queued deliveries are paused while this webhook is disabled.</BodyShort
-						>
+						<BodyShort size="small">
+							Queued deliveries are paused while this webhook is disabled.
+						</BodyShort>
 					{/if}
 					{#if canManage}
 						<BodyShort size="small">

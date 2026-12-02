@@ -52,18 +52,18 @@
 	{#if failed}<Alert variant="error">Could not update the team list. Try again.</Alert>{/if}
 	{#if $store?.errors?.length && page.url.searchParams.has('v0sTeamsAfter')}
 		<div>
-			<Button variant="secondary" size="small" disabled={pending} onclick={firstPage}
-				>First page</Button
-			>
+			<Button variant="secondary" size="small" disabled={pending} onclick={firstPage}>
+				First page
+			</Button>
 		</div>
 	{/if}
 	<div>
 		<Heading as="h2" spacing>Team Security Posture</Heading>
-		<BodyLong
-			>Teams with workloads, scan coverage, known exploited vulnerabilities and unique
+		<BodyLong>
+			Teams with workloads, scan coverage, known exploited vulnerabilities and unique
 			vulnerabilities by severity. Sort by team name or known exploited vulnerabilities. Missing
-			scan data is not counted as zero vulnerabilities.</BodyLong
-		>
+			scan data is not counted as zero vulnerabilities.
+		</BodyLong>
 	</div>
 	{#if $store?.fetching && !$store.data}
 		<div class="loading-centered" role="status" aria-label="Loading">

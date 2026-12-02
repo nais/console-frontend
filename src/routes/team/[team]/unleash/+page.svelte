@@ -600,9 +600,9 @@
 					</dd>
 					<dt>Web UI</dt>
 					<dd>
-						<ExternalLink href="https://{unleash.webIngress}"
-							>https://{unleash.webIngress}</ExternalLink
-						>
+						<ExternalLink href="https://{unleash.webIngress}">
+							https://{unleash.webIngress}
+						</ExternalLink>
 					</dd>
 					<dt>API</dt>
 					<dd>
@@ -730,9 +730,9 @@
 									<Td>
 										{extractVersion(channel.currentVersion)}
 										{#if channel.lastUpdated}
-											<br /><span class="channel-date"
-												><Time time={new Date(channel.lastUpdated)} distance /></span
-											>
+											<br /><span class="channel-date">
+												<Time time={new Date(channel.lastUpdated)} distance />
+											</span>
 										{/if}
 									</Td>
 								</Tr>
@@ -745,12 +745,12 @@
 	</div>
 {:else}
 	<div>
-		<BodyLong
-			><strong>No Unleash found.</strong> Unleash is a feature toggle system, that gives you a great
+		<BodyLong>
+			<strong>No Unleash found.</strong> Unleash is a feature toggle system, that gives you a great
 			overview of all feature toggles across all your applications and services
-			<ExternalLink href={docURL('/services/feature-toggling')}
-				>Learn more about Unleash and how to get started.</ExternalLink
-			>
+			<ExternalLink href={docURL('/services/feature-toggling')}>
+				Learn more about Unleash and how to get started.
+			</ExternalLink>
 		</BodyLong>
 		<p>
 			Enabling Unleash will create a new Unleash server for your team, and cost will be attributed

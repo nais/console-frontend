@@ -24,9 +24,9 @@
 	{#if title || headerAside}
 		<div class="header">
 			{#if title}
-				<svelte:element this={level} class={eyebrow ? 'card-eyebrow' : 'card-title'}
-					>{title}</svelte:element
-				>
+				<svelte:element this={level} class={eyebrow ? 'card-eyebrow' : 'card-title'}>
+					{title}
+				</svelte:element>
 			{/if}
 			{#if headerAside}
 				<div class="header-aside">

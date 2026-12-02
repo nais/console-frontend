@@ -187,8 +187,10 @@
 							href="/team/{page.params.team}/postgres/create"
 							size="small"
 							variant="secondary"
-							icon={PlusIcon}>Create Postgres</Button
+							icon={PlusIcon}
 						>
+							Create Postgres
+						</Button>
 					{/if}
 					{@render filtersToggle()}
 				{/snippet}
@@ -203,8 +205,8 @@
 						{#each postgreses.edges as { node: postgres } (postgres.id)}
 							{const state = $derived(postgres.state)}
 							<Tr>
-								<Td
-									><div class="status-cell">
+								<Td>
+									<div class="status-cell">
 										<StatusIndicator
 											label={state.toLowerCase()}
 											tone={state === 'AVAILABLE'
@@ -213,21 +215,24 @@
 													? 'danger'
 													: 'warning'}
 										/>
-									</div></Td
-								>
-								<Td
-									><a
+									</div>
+								</Td>
+								<Td>
+									<a
 										class="resource-name"
 										href="/team/{page.params.team}/{postgres.teamEnvironment.environment
-											.name}/postgres/{postgres.name}">{postgres.name}</a
-									></Td
-								>
+											.name}/postgres/{postgres.name}"
+									>
+										{postgres.name}
+									</a>
+								</Td>
 								<Td>
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(postgres.teamEnvironment.environment.name)}
-										>{postgres.teamEnvironment.environment.name}</Tag
 									>
+										{postgres.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td><span class="table-meta">{postgres.majorVersion}</span></Td>
 							</Tr>
@@ -238,9 +243,9 @@
 						title="No Postgres found."
 						description="Postgres provides managed relational databases in the cloud."
 					>
-						<ExternalLink href={docURL('/persistence/postgresql')}
-							>Learn more about Postgres in Nais and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/postgresql')}>
+							Learn more about Postgres in Nais and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

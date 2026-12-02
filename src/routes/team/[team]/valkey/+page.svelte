@@ -188,8 +188,10 @@
 										<a
 											class="resource-name"
 											href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-												.name}/valkey/{instance.name}">{instance.name}</a
+												.name}/valkey/{instance.name}"
 										>
+											{instance.name}
+										</a>
 										{#if !isManagedByConsole(instance.name)}
 											<TooltipAlignHack
 												content="This instance will be migrated on the 9th of September."
@@ -206,8 +208,9 @@
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(instance.teamEnvironment.environment.name)}
-										>{instance.teamEnvironment.environment.name}</Tag
 									>
+										{instance.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if (instance.issues?.pageInfo.totalCount ?? 0) > 0}
@@ -236,9 +239,9 @@
 						title="No Valkey instances found."
 						description="Valkey is a key value database that is used for storing and querying data. It is a good choice for storing data that is not relational in nature and often used for caching."
 					>
-						<ExternalLink href={docURL('/persistence/valkey')}
-							>Learn more about Valkey and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/valkey')}>
+							Learn more about Valkey and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>
@@ -282,9 +285,9 @@
 											checked={selectedTiers.includes(facet.tier)}
 											onchange={() => toggleTier(facet.tier)}
 										/>
-										<span class="facet-label"
-											>{capitalizeFirstLetter(facet.tier.split('_').join(' ').toLowerCase())}</span
-										>
+										<span class="facet-label">
+											{capitalizeFirstLetter(facet.tier.split('_').join(' ').toLowerCase())}
+										</span>
 										<span class="facet-count">{facet.count}</span>
 									</label>
 								{/each}

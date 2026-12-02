@@ -356,8 +356,9 @@
 									</Td>
 									<Td>
 										{#if isBinaryValue(entry)}
-											<span class="binary-label">Binary data ({formatBinarySize(entry.value)})</span
-											>
+											<span class="binary-label">
+												Binary data ({formatBinarySize(entry.value)})
+											</span>
 										{:else}
 											<code class="value">
 												{entry.value}
@@ -462,9 +463,9 @@
 	{/snippet}
 	{#if ($Config.data?.team.environment.config.workloads.nodes ?? []).length > 0}
 		<Alert variant="info" size="small">
-			<BodyShort
-				>Editing this config will cause a restart of the applications listed below.</BodyShort
-			>
+			<BodyShort>
+				Editing this config will cause a restart of the applications listed below.
+			</BodyShort>
 			<ul>
 				{#each $Config.data?.team.environment.config.workloads.nodes ?? [] as workload (workload.id)}
 					<li><WorkloadLink {workload} /></li>

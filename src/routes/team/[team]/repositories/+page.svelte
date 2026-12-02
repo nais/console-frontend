@@ -146,18 +146,18 @@
 {#if $Repositories.data}
 	{#if repositoryAdded}
 		<div style="margin-bottom: var(--spacing-layout)">
-			<Alert variant="success" size="small" fullWidth={true}
-				>Repository <code>{repoOperatedOn}</code> added successfully. It might take a couple of minutes
-				before the repository is authorized.</Alert
-			>
+			<Alert variant="success" size="small" fullWidth={true}>
+				Repository <code>{repoOperatedOn}</code> added successfully. It might take a couple of minutes
+				before the repository is authorized.
+			</Alert>
 		</div>
 	{/if}
 
 	{#if repositoryRemoved}
 		<div style="margin-bottom: var(--spacing-layout)">
-			<Alert variant="success" size="small" fullWidth={true}
-				>Repository <code>{repoOperatedOn}</code> removed successfully.</Alert
-			>
+			<Alert variant="success" size="small" fullWidth={true}>
+				Repository <code>{repoOperatedOn}</code> removed successfully.
+			</Alert>
 		</div>
 	{/if}
 
@@ -291,9 +291,9 @@
 			</TextField>
 			<div class="modal-actions">
 				<Button size="small" variant="primary" type="submit" icon={PlusIcon}>Add</Button>
-				<Button size="small" variant="tertiary" onclick={() => (addModalOpen = false)}
-					>Cancel</Button
-				>
+				<Button size="small" variant="tertiary" onclick={() => (addModalOpen = false)}>
+					Cancel
+				</Button>
 			</div>
 		</form>
 	</Modal>

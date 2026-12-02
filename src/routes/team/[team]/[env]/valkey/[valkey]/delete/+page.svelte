@@ -20,15 +20,17 @@
 </script>
 
 {#if usesCount > 0}
-	<Alert variant="warning"
-		>This Valkey instance is currently <a
+	<Alert variant="warning">
+		This Valkey instance is currently <a
 			href={resolve('/team/[team]/[env]/valkey/[valkey]', {
 				team: data.teamSlug,
 				env: page.params.env ?? '',
 				valkey: page.params.valkey ?? ''
-			})}>used by {usesCount} workload{usesCount > 1 ? 's' : ''}</a
-		>.</Alert
-	>
+			})}
+		>
+			used by {usesCount} workload{usesCount > 1 ? 's' : ''}
+		</a>.
+	</Alert>
 {/if}
 
 <BodyLong style="margin-bottom: var(--nais-space-16);">

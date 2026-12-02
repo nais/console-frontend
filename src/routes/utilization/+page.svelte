@@ -221,11 +221,11 @@
 		</div>
 
 		<section aria-labelledby="top-teams-heading">
-			<Heading as="h2" spacing id="top-teams-heading"
-				>Teams with the Highest CPU and Memory Underutilization</Heading
-			>
-			<BodyLong
-				>The chart below shows which teams are using less CPU and memory than they requested. While
+			<Heading as="h2" spacing id="top-teams-heading">
+				Teams with the Highest CPU and Memory Underutilization
+			</Heading>
+			<BodyLong>
+				The chart below shows which teams are using less CPU and memory than they requested. While
 				resources are allocated based on anticipated needs, consistently underutilized resources
 				represent an opportunity for cost optimization. By adjusting resource requests to more
 				accurately reflect actual usage, teams can reduce wasteful spending and improve overall
@@ -254,9 +254,9 @@
 		</section>
 
 		<section aria-labelledby="underutilization-heading">
-			<Heading as="h2" spacing id="underutilization-heading"
-				>CPU and Memory Underutilization per Team</Heading
-			>
+			<Heading as="h2" spacing id="underutilization-heading">
+				CPU and Memory Underutilization per Team
+			</Heading>
 
 			<div class="table-scroll" role="region" aria-label="CPU and memory underutilization per team">
 				<Table
