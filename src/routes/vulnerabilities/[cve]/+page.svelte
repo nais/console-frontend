@@ -18,6 +18,7 @@
 			advisory={$store.data.vulnerability}
 			findings={$store.data.vulnerabilityFindings}
 			identifier={data.identifier}
+			showSearch={false}
 		/>
 	{/key}
 {:else if $store?.errors?.length && v0sCveCursorParams.some( (param) => page.url.searchParams.has(param) )}

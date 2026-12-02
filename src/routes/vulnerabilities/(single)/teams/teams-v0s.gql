@@ -1,10 +1,5 @@
-query TenantV0sTeams($first: Int, $after: Cursor) {
-	teams(
-		first: $first
-		after: $after
-		filter: { hasWorkloads: true }
-		orderBy: { field: SLUG, direction: ASC }
-	) {
+query TenantV0sTeams($first: Int, $after: Cursor, $orderBy: TeamOrder!) {
+	teams(first: $first, after: $after, filter: { hasWorkloads: true }, orderBy: $orderBy) {
 		pageInfo {
 			endCursor
 			hasNextPage

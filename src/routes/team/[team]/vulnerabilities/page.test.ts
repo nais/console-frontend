@@ -58,12 +58,26 @@ describe('team vulnerability workload view', () => {
 					team: 'example',
 					environments: ['dev'],
 					labels: [{ key: 'owner', value: 'team' }],
+					scanStatuses: null,
 					orderBy: { field: 'VULNERABILITY_UNIQUE_HIGH', direction: 'ASC' },
 					first: 20,
 					after: 'next',
 					last: null,
 					before: null
 				}
+			})
+		);
+	});
+
+	it('filters scan statuses on the server and ignores duplicates and unknown values', async () => {
+		const result = await load(event('?environment=prod&scanStatus=FAILED,NO_SBOM,FAILED,invalid'));
+		expect(result.selection.scanStatuses).toEqual(['FAILED', 'NO_SBOM']);
+		expect(loadV0s).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				variables: expect.objectContaining({
+					environments: ['prod'],
+					scanStatuses: ['FAILED', 'NO_SBOM']
+				})
 			})
 		);
 	});
@@ -149,6 +163,10 @@ describe('team vulnerability workload view', () => {
 		});
 		expect(body).toContain(message);
 		const dom = JSDOM.fragment(body);
+		expect(dom.querySelector('.layout-two-column .layout-sidebar')).not.toBeNull();
+		expect(dom.querySelector('.layout-sidebar legend')?.textContent).toBe('Environment');
+		expect(dom.querySelector('input[type="radio"][value=""]')?.hasAttribute('checked')).toBe(true);
+		expect(dom.querySelector('[aria-haspopup="menu"]')).toBeNull();
 		const pager = dom.querySelector('.pagination');
 		if (showRows) {
 			const rows = dom.querySelectorAll<HTMLTableRowElement>('tbody tr');
@@ -209,15 +227,26 @@ describe('team vulnerability workload view', () => {
 					name: { value: 'environments' },
 					value: { kind: Kind.VARIABLE, name: { value: 'environments' } }
 				},
-				{ name: { value: 'labels' }, value: { kind: Kind.VARIABLE, name: { value: 'labels' } } }
+				{ name: { value: 'labels' }, value: { kind: Kind.VARIABLE, name: { value: 'labels' } } },
+				{
+					name: { value: 'vulnerabilityCoverageStatuses' },
+					value: { kind: Kind.VARIABLE, name: { value: 'scanStatuses' } }
+				}
 			]
 		});
+		if (workloadFilter?.kind !== Kind.OBJECT) throw new Error('Missing workload scope');
+		const findingScope = {
+			...workloadFilter,
+			fields: workloadFilter.fields.filter(
+				(field) => field.name.value !== 'vulnerabilityCoverageStatuses'
+			)
+		};
 		const summaryFilter = filter('vulnerabilityFindings', 'filter');
 		if (!summaryFilter || !workloadFilter) throw new Error('Missing workload scope');
-		expect(print(summaryFilter)).toBe(print(workloadFilter));
+		expect(print(summaryFilter)).toBe(print(findingScope));
 		const appFacetsFilter = filter('applications', 'filter');
 		if (!appFacetsFilter) throw new Error('Missing application facet scope');
-		expect(print(appFacetsFilter)).toBe(print(workloadFilter));
+		expect(print(appFacetsFilter)).toBe(print(findingScope));
 		const jobFacetsFilter = filter('jobs', 'filter');
 		if (jobFacetsFilter?.kind !== Kind.OBJECT) throw new Error('Missing job facet scope');
 		expect(
@@ -225,6 +254,6 @@ describe('team vulnerability workload view', () => {
 				...jobFacetsFilter,
 				fields: jobFacetsFilter.fields.filter((f) => f.name.value !== 'name')
 			})
-		).toBe(print(workloadFilter));
+		).toBe(print(findingScope));
 	});
 });

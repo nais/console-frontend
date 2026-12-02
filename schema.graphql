@@ -11739,6 +11739,11 @@ enum TeamOrderField {
   The accumulated number of unassigned vulnerabilities of the teams workloads.
   """
   UNASSIGNED_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
+
+  """
+  Unique known exploited vulnerabilities. Teams without scanned workloads sort last in both directions.
+  """
+  UNIQUE_KNOWN_EXPLOITED_VULNERABILITIES
 }
 
 """
