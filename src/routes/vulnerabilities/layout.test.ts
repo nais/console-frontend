@@ -15,9 +15,16 @@ vi.mock('$app/state', () => ({ page, navigating }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace('/(single)', '') }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
 
-test.each([false, true])(
-	'keeps CVE workspace context visible while pending=%s',
-	async (pending) => {
+test.each([
+	{ pending: false, myTeams: false },
+	{ pending: true, myTeams: false },
+	{ pending: false, myTeams: true },
+	{ pending: true, myTeams: true }
+])(
+	'keeps CVE workspace context visible while pending=$pending and myTeams=$myTeams',
+	async ({ pending, myTeams }) => {
+		const query = myTeams ? '?myTeams=true' : '';
+		page.url = new URL(`https://console.example.com/vulnerabilities/CVE-2018-14719${query}`);
 		navigating.to = pending
 			? { url: new URL('https://console.example.com/vulnerabilities/cves') }
 			: null;
@@ -32,16 +39,27 @@ test.each([false, true])(
 		]);
 		const breadcrumb = dom.querySelector('nav[aria-label="Breadcrumb"]')!;
 		expect([...breadcrumb.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-			'/vulnerabilities',
-			'/vulnerabilities/cves?myTeams=true'
+			`/vulnerabilities${query}`,
+			`/vulnerabilities/cves${query}`
 		]);
 		expect(breadcrumb.textContent).toContain('CVE-2018-14719');
+		expect(
+			[...dom.querySelectorAll('nav[aria-label="Vulnerability navigation"] a')].map((link) =>
+				link.getAttribute('href')
+			)
+		).toEqual([
+			`/vulnerabilities${query}`,
+			`/vulnerabilities/teams${query}`,
+			`/vulnerabilities/cves${query}`
+		]);
 		expect(
 			dom.querySelector('nav[aria-label="Vulnerability navigation"] [aria-current="page"]')
 				?.textContent
 		).toContain('CVEs');
 		expect(dom.querySelectorAll('input[type="search"]')).toHaveLength(1);
-		expect(dom.querySelector('input[name="myTeams"]')?.getAttribute('value')).toBe('true');
+		expect(dom.querySelector('input[name="myTeams"]')?.getAttribute('value')).toBe(
+			myTeams ? 'true' : undefined
+		);
 		expect(dom.querySelector('.container')?.getAttribute('aria-busy')).toBe(String(pending));
 		expect(dom.querySelector('[role="status"]')).toBeNull();
 	}

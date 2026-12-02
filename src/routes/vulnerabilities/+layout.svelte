@@ -8,19 +8,19 @@
 	let { children }: LayoutProps = $props();
 
 	const myTeams = $derived(page.url.searchParams.get('myTeams') === 'true');
-	const cveListHref = $derived(
-		`${resolve('/vulnerabilities/(single)/cves')}${myTeams ? '?myTeams=true' : ''}`
-	);
+	const scopeQuery = $derived(myTeams ? '?myTeams=true' : '');
+	const overviewHref = $derived(`${resolve('/vulnerabilities/(single)')}${scopeQuery}`);
+	const cveListHref = $derived(`${resolve('/vulnerabilities/(single)/cves')}${scopeQuery}`);
 	const tabs = $derived([
 		{
 			value: '/vulnerabilities/(single)',
 			label: 'Overview',
-			href: resolve('/vulnerabilities/(single)')
+			href: overviewHref
 		},
 		{
 			value: '/vulnerabilities/(single)/teams',
 			label: 'Teams',
-			href: resolve('/vulnerabilities/(single)/teams')
+			href: `${resolve('/vulnerabilities/(single)/teams')}${scopeQuery}`
 		},
 		{
 			value: '/vulnerabilities/(single)/cves',
@@ -46,7 +46,7 @@
 		<NavTabs items={tabs} activeValue={activeTab} ariaLabel="Vulnerability navigation">
 			{#if page.params.cve}
 				<nav aria-label="Breadcrumb" class="breadcrumbs">
-					<a href={resolve('/vulnerabilities/(single)')}>Vulnerabilities</a>
+					<a href={overviewHref}>Vulnerabilities</a>
 					<span aria-hidden="true">/</span>
 					<a href={cveListHref}>CVEs</a>
 					<span aria-hidden="true">/</span>
