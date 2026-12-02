@@ -67,12 +67,12 @@
 			<div class="heading-wrapper">
 				<Heading as="h3" spacing>Deletion in Progress</Heading>
 			</div>
-			<BodyShort
-				>This application is being deleted. Deletion started <Time
+			<BodyShort>
+				This application is being deleted. Deletion started <Time
 					time={app.deletionStartedAt}
 					distance
-				/>. If the deletion is taking too long, contact the Nais team.</BodyShort
-			>
+				/>. If the deletion is taking too long, contact the Nais team.
+			</BodyShort>
 		{:else}
 			<div class="heading-wrapper">
 				<Heading as="h3" spacing>Delete Application {app.name}</Heading>
@@ -99,9 +99,9 @@
 					</PersistenceItem>
 				{/each}
 				{#each app.buckets.nodes.filter((s) => s.cascadingDelete) as node (node.id)}
-					<PersistenceItem persistence={node}
-						>This will be deleted because <code>cascadingDelete</code> is set to <code>true</code> in
-						the manifest.
+					<PersistenceItem persistence={node}>
+						This will be deleted because <code>cascadingDelete</code> is set to <code>true</code> in the
+						manifest.
 					</PersistenceItem>
 				{/each}
 			</div>

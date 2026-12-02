@@ -105,15 +105,18 @@
 									<a
 										class="resource-name"
 										href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-											.name}/bucket/{instance.name}">{instance.name}</a
+											.name}/bucket/{instance.name}"
 									>
+										{instance.name}
+									</a>
 								</Td>
-								<Td
-									><Tag
+								<Td>
+									<Tag
 										size="xsmall"
 										variant={envTagVariant(instance.teamEnvironment.environment.name)}
-										>{instance.teamEnvironment.environment.name}</Tag
 									>
+										{instance.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if instance.workload}
@@ -128,9 +131,9 @@
 						title="No buckets found."
 						description="Storage buckets are containers for storing and managing data in the cloud."
 					>
-						<ExternalLink href={docURL('/persistence/buckets')}
-							>Learn more about Buckets and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/buckets')}>
+							Learn more about Buckets and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

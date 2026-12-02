@@ -190,9 +190,9 @@
 		}}
 	>
 		<div class="intro">
-			<BodyShort
-				>Create a Postgres database for {data.teamSlug}. Provisioning is asynchronous.</BodyShort
-			>
+			<BodyShort>
+				Create a Postgres database for {data.teamSlug}. Provisioning is asynchronous.
+			</BodyShort>
 		</div>
 		<input type="hidden" name="mode" value={mode} />
 		<Tabs
@@ -208,9 +208,9 @@
 			<TabList aria-label="Create database">
 				<Tab value="empty" disabled={changingSelection || submitting}>Empty database</Tab>
 				<Tab value="clone" disabled={changingSelection || submitting}>Clone existing database</Tab>
-				{#if canUseBackups}<Tab value="backup" disabled={changingSelection || submitting}
-						>Restore from backup</Tab
-					>{/if}
+				{#if canUseBackups}<Tab value="backup" disabled={changingSelection || submitting}>
+						Restore from backup
+					</Tab>{/if}
 			</TabList>
 			<div class="stack tab-content">
 				<TextField name="name" label="Database name" required bind:value={databaseName} />
@@ -228,15 +228,16 @@
 					{/each}
 				</Select>
 				{#if navigationError}<Alert variant="error">{navigationError}</Alert>{/if}
-				{#if changingSelection}<Alert variant="info" role="status">Loading clone options…</Alert
-					>{/if}
+				{#if changingSelection}<Alert variant="info" role="status">
+						Loading clone options…
+					</Alert>{/if}
 				{#if recovering}
 					<TabPanel value="clone">
 						<div class="stack">
-							<Alert variant="info"
-								>Clone into a distinct new database in the same team and environment. The source
-								remains unchanged. No applications are automatically moved.</Alert
-							>
+							<Alert variant="info">
+								Clone into a distinct new database in the same team and environment. The source
+								remains unchanged. No applications are automatically moved.
+							</Alert>
 							<GraphErrors errors={data.recoverySources?.errors} />
 							<Select
 								name="sourcePostgres"
@@ -248,25 +249,30 @@
 							>
 								<option value="">Select a source database</option>
 								{#if source && !sources?.nodes.some((entry) => entry.name === source.name)}<option
-										value={source.name}>{source.name}</option
-									>{/if}
-								{#each sources?.nodes ?? [] as entry (entry.id)}<option value={entry.name}
-										>{entry.name}</option
-									>{/each}
+										value={source.name}
+									>
+										{source.name}
+									</option>{/if}
+								{#each sources?.nodes ?? [] as entry (entry.id)}<option value={entry.name}>
+										{entry.name}
+									</option>{/each}
 							</Select>
 							{#if page.url.searchParams.has('after')}<Button
 									variant="tertiary"
 									type="button"
 									disabled={changingSelection || submitting}
-									onclick={() => select({ after: '' })}>First sources</Button
-								>{/if}
+									onclick={() => select({ after: '' })}
+								>
+									First sources
+								</Button>{/if}
 							{#if sources?.pageInfo.hasNextPage}<Button
 									variant="tertiary"
 									type="button"
 									disabled={changingSelection || submitting}
 									onclick={() => select({ after: sources?.pageInfo.endCursor ?? '' })}
-									>More sources</Button
-								>{/if}
+								>
+									More sources
+								</Button>{/if}
 							<GraphErrors errors={data.recoverySource?.errors} />
 							{#if source && !data.recoverySource?.errors?.length}
 								<!-- Stays mounted while a navigation is in flight so drafts survive pagination and a
@@ -286,10 +292,10 @@
 										/>
 									{/key}
 									{#if source.earliestRestoreTime}
-										<BodyShort
-											>Clones from the latest available point (about {CLONE_LATEST_POINT_BUFFER_MINUTES}
-											minutes ago) unless you specify a time.</BodyShort
-										>
+										<BodyShort>
+											Clones from the latest available point (about {CLONE_LATEST_POINT_BUFFER_MINUTES}
+											minutes ago) unless you specify a time.
+										</BodyShort>
 										<Accordion>
 											<AccordionItem
 												heading="Specify time"
@@ -302,12 +308,12 @@
 												{#if timeOpen}
 													<div class="stack">
 														{#if now}
-															<BodyShort
-																>Earliest clone time: {formatLocalTime(
+															<BodyShort>
+																Earliest clone time: {formatLocalTime(
 																	source.earliestRestoreTime,
 																	timeZone
-																)}.</BodyShort
-															>
+																)}.
+															</BodyShort>
 														{/if}
 														<input type="hidden" name="targetInstant" value={targetInstant} />
 														<TextField
@@ -322,27 +328,27 @@
 												{/if}
 											</AccordionItem>
 										</Accordion>
-										{#if !timeOpen && timeError}<Alert variant="error" role="alert"
-												>{timeError}</Alert
-											>{/if}
-									{:else}<Alert variant="warning"
-											>This source has no available recovery window.</Alert
-										>{/if}
+										{#if !timeOpen && timeError}<Alert variant="error" role="alert">
+												{timeError}
+											</Alert>{/if}
+									{:else}<Alert variant="warning">
+											This source has no available recovery window.
+										</Alert>{/if}
 								</fieldset>
 							{/if}
-							<Alert variant="warning"
-								>Recent write-ahead logs (WAL) may not be archived yet. A time before now is not a
-								guarantee of recoverability; cloning can fail.</Alert
-							>
+							<Alert variant="warning">
+								Recent write-ahead logs (WAL) may not be archived yet. A time before now is not a
+								guarantee of recoverability; cloning can fail.
+							</Alert>
 						</div>
 					</TabPanel>
 				{:else if restoringBackup}
 					<TabPanel value="backup">
 						<div class="stack">
-							<Alert variant="info"
-								>Restore a completed backup into a new database in the same team and environment.
-								Existing databases are not overwritten. No applications are automatically moved.</Alert
-							>
+							<Alert variant="info">
+								Restore a completed backup into a new database in the same team and environment.
+								Existing databases are not overwritten. No applications are automatically moved.
+							</Alert>
 							<GraphErrors errors={data.recoveryBackups?.errors} />
 							<Select
 								name="backupName"
@@ -354,25 +360,30 @@
 							>
 								<option value="">Select a backup</option>
 								{#if backup && !restorableBackups.some((entry) => entry.name === backup.name)}<option
-										value={backup.name}>{backup.name} ({backup.sourcePostgres})</option
-									>{/if}
-								{#each restorableBackups as entry (entry.id)}<option value={entry.name}
-										>{entry.name} ({entry.sourcePostgres})</option
-									>{/each}
+										value={backup.name}
+									>
+										{backup.name} ({backup.sourcePostgres})
+									</option>{/if}
+								{#each restorableBackups as entry (entry.id)}<option value={entry.name}>
+										{entry.name} ({entry.sourcePostgres})
+									</option>{/each}
 							</Select>
 							{#if page.url.searchParams.has('after')}<Button
 									variant="tertiary"
 									type="button"
 									disabled={changingSelection || submitting}
-									onclick={() => select({ after: '' })}>First backups</Button
-								>{/if}
+									onclick={() => select({ after: '' })}
+								>
+									First backups
+								</Button>{/if}
 							{#if backups?.pageInfo.hasNextPage}<Button
 									variant="tertiary"
 									type="button"
 									disabled={changingSelection || submitting}
 									onclick={() => select({ after: backups?.pageInfo.endCursor ?? '' })}
-									>More backups</Button
-								>{/if}
+								>
+									More backups
+								</Button>{/if}
 							<GraphErrors errors={data.recoveryBackup?.errors} />
 							{#if backup && !data.recoveryBackup?.errors?.length}
 								{#if backupError}
@@ -396,10 +407,10 @@
 												errors={form?.errors}
 											/>
 										{/key}
-										<BodyShort
-											>Restores backup <strong>{backup.name}</strong> (source: {backup.sourcePostgres}{#if backup.completedAt && now},
-												completed {formatLocalTime(backup.completedAt, timeZone)}{/if}).</BodyShort
-										>
+										<BodyShort>
+											Restores backup <strong>{backup.name}</strong> (source: {backup.sourcePostgres}{#if backup.completedAt && now},
+												completed {formatLocalTime(backup.completedAt, timeZone)}{/if}).
+										</BodyShort>
 									</fieldset>
 								{/if}
 							{/if}
@@ -411,9 +422,9 @@
 							<GraphErrors errors={selectedOptions?.errors} />
 							{#if options && !selectedOptions?.errors?.length}
 								{#if !options.postgresMajorVersions.values.length}
-									<Alert variant="error"
-										>No PostgreSQL versions are available in this environment.</Alert
-									>
+									<Alert variant="error">
+										No PostgreSQL versions are available in this environment.
+									</Alert>
 								{/if}
 								{#key selectedEnvironment}
 									<Select
@@ -458,10 +469,10 @@
 				</section>
 				{#if form?.error}<Alert variant="error">{form.error}</Alert>{/if}
 				{#if submissionError}<Alert variant="error">{submissionError}</Alert>{/if}
-				{#if outcomeUnknown}<BodyShort
-						><a href="/team/{encodeURIComponent(data.teamSlug)}/postgres">Review team databases</a> before
-						starting another creation request.</BodyShort
-					>{/if}
+				{#if outcomeUnknown}<BodyShort>
+						<a href="/team/{encodeURIComponent(data.teamSlug)}/postgres">Review team databases</a> before
+						starting another creation request.
+					</BodyShort>{/if}
 				<Button
 					type="submit"
 					loading={submitting}
@@ -476,12 +487,9 @@
 								: !options ||
 									!!selectedOptions?.errors?.length ||
 									!options.postgresMajorVersions.values.length)}
-					>{recovering
-						? 'Clone database'
-						: restoringBackup
-							? 'Restore database'
-							: 'Create Postgres'}</Button
 				>
+					{recovering ? 'Clone database' : restoringBackup ? 'Restore database' : 'Create Postgres'}
+				</Button>
 			</div>
 		</Tabs>
 	</form>

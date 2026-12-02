@@ -56,14 +56,15 @@
 		{#each ['light', 'dark'] as theme (theme)}
 			<Theme theme={theme === 'dark' ? 'dark' : 'light'} data-testid={`package-status-${theme}`}>
 				{#each statusTones as tone (tone)}
-					<span data-testid={`status-${tone}`}
-						><StatusIndicator {tone} label={`${tone} status`} /></span
-					>
+					<span data-testid={`status-${tone}`}>
+						<StatusIndicator {tone} label={`${tone} status`} />
+					</span>
 					<span data-testid={`compact-status-${tone}`}><StatusIndicator {tone} compact /></span>
 				{/each}
 				<span data-testid="labelled-status"><StatusIndicator {...labelledStatus} compact /></span>
-				<span data-testid="absent-status"><StatusIndicator tone={null} label="Not rendered" /></span
-				>
+				<span data-testid="absent-status">
+					<StatusIndicator tone={null} label="Not rendered" />
+				</span>
 			</Theme>
 		{/each}
 	</section>
@@ -96,9 +97,9 @@
 				<Button>Initially undefined tooltip target</Button>
 			</Tooltip>
 			<output aria-label="Initially undefined tooltip open">{String(undefinedTooltipOpen)}</output>
-			<Button onclick={() => (undefinedTooltipOpen = !undefinedTooltipOpen)}
-				>Toggle Initially undefined tooltip</Button
-			>
+			<Button onclick={() => (undefinedTooltipOpen = !undefinedTooltipOpen)}>
+				Toggle Initially undefined tooltip
+			</Button>
 			<section aria-labelledby="package-fields">
 				<Heading level="2" id="package-fields" size="medium">Upgrade settings</Heading>
 				<TextField
@@ -120,9 +121,9 @@
 					<option value={2}>Version two</option>
 					<option value={3} disabled>Unavailable version</option>
 				</Select>
-				<output aria-label="Delay value"
-					>{delay === null ? 'null' : typeof delay}:{delay ?? 'empty'}</output
-				>
+				<output aria-label="Delay value">
+					{delay === null ? 'null' : typeof delay}:{delay ?? 'empty'}
+				</output>
 				<output aria-label="Start time value">{startTime}</output>
 				<output aria-label="Version value">{typeof version}:{version}</output>
 			</section>
@@ -161,9 +162,9 @@
 					data-testid="package-skeleton"
 				/>
 				<ReadMore header="Initially expanded" defaultOpen>Initial operation details</ReadMore>
-				<ReadMore header="Operation details" bind:open={detailsOpen}
-					>Bound operation details</ReadMore
-				>
+				<ReadMore header="Operation details" bind:open={detailsOpen}>
+					Bound operation details
+				</ReadMore>
 				<output aria-label="Details open">{String(detailsOpen)}</output>
 			</section>
 			<Modal bind:open {header} {width}>

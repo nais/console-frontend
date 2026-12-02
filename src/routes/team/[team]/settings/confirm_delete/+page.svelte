@@ -78,16 +78,20 @@
 							team: key.team.slug
 						});
 						goto('/team/' + key.team.slug, { replaceState: true });
-					}}>Confirm</Button
+					}}
 				>
+					Confirm
+				</Button>
 				<Button
 					variant="tertiary"
 					disabled={deleteTeamLoading}
 					type="reset"
 					onclick={() => {
 						showConfirmDeleteTeam = false;
-					}}>Cancel</Button
+					}}
 				>
+					Cancel
+				</Button>
 			{/snippet}
 		</Modal>
 	{/if}

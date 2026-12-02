@@ -366,8 +366,10 @@
 									size="small"
 									loading={teamsFetching}
 									disabled={teamsFetching || teamSearchPending}
-									onclick={loadMoreTeams}>Load more teams</Button
+									onclick={loadMoreTeams}
 								>
+									Load more teams
+								</Button>
 							{/if}
 							{#if teamSearchResult?.hasNextPage}
 								<Button
@@ -375,8 +377,10 @@
 									size="small"
 									loading={teamSearchPending}
 									disabled={teamSearchPending}
-									onclick={loadMoreSearchResults}>Load more results</Button
+									onclick={loadMoreSearchResults}
 								>
+									Load more results
+								</Button>
 							{/if}
 							<GraphErrors errors={teamErrors} size="small" />
 							<GraphErrors errors={teamSearchErrors} size="small" />
@@ -385,8 +389,9 @@
 									variant="tertiary"
 									size="small"
 									onclick={() => (teamSearchResult ? loadMoreSearchResults() : searchTeamInput())}
-									>Try again</Button
 								>
+									Try again
+								</Button>
 							{/if}
 						</div>
 					</div>

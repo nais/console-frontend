@@ -50,9 +50,9 @@
 	);
 </script>
 
-<BodyShort
-	>Starts from the source's configuration (PostgreSQL {source.majorVersion}). Adjust to override.</BodyShort
->
+<BodyShort>
+	Starts from the source's configuration (PostgreSQL {source.majorVersion}). Adjust to override.
+</BodyShort>
 <PostgresExtensionFields
 	available={availableExtensions}
 	locked={baseline.extensions}

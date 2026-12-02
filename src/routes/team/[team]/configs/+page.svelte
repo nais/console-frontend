@@ -199,24 +199,27 @@
 									<a
 										class="resource-name"
 										href="/team/{teamSlug}/{config.teamEnvironment.environment
-											.name}/config/{config.name}">{config.name}</a
+											.name}/config/{config.name}"
 									>
+										{config.name}
+									</a>
 								</Td>
 								<Td>
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(config.teamEnvironment.environment.name)}
-										>{config.teamEnvironment.environment.name}</Tag
 									>
+										{config.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if config.workloads.pageInfo.totalCount > 0}
-										<span class="table-meta"
-											>In use by {config.workloads.pageInfo.totalCount} workload{config.workloads
+										<span class="table-meta">
+											In use by {config.workloads.pageInfo.totalCount} workload{config.workloads
 												.pageInfo.totalCount > 1
 												? 's'
-												: ''}</span
-										>
+												: ''}
+										</span>
 									{:else}
 										<span class="table-meta">Not in use</span>
 									{/if}
@@ -238,9 +241,9 @@
 						title="No configs found."
 						description="Configs are used to store configuration data for your applications."
 					>
-						<ExternalLink href={docURL('/services/config')}
-							>Learn more about configs in Nais and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/services/config')}>
+							Learn more about configs in Nais and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

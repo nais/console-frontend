@@ -35,9 +35,9 @@
 			};
 		}}
 	>
-		<BodyShort
-			>Update configuration for {postgres.name}. Changes are applied asynchronously.</BodyShort
-		>
+		<BodyShort>
+			Update configuration for {postgres.name}. Changes are applied asynchronously.
+		</BodyShort>
 		<PostgresConfigurationFields
 			errors={form?.errors}
 			editing

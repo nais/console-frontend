@@ -130,9 +130,9 @@
 						</div>
 					</div>
 					<div class="metric-body">
-						<span class="metric-value"
-							>{exploited === undefined ? '—' : numberFormatter(exploited)}</span
-						>
+						<span class="metric-value">
+							{exploited === undefined ? '—' : numberFormatter(exploited)}
+						</span>
 						{#if exploited !== undefined && critical !== undefined && scans}
 							<span class="metric-label">Known exploited</span>
 							<span class="metric-label">

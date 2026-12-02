@@ -197,9 +197,9 @@
 					<VirusIcon />
 				</div>
 				<div class="metric-body">
-					<span class="metric-value"
-						>{vulnerabilityValue !== undefined ? vulnerabilityValue : '-'}</span
-					>
+					<span class="metric-value">
+						{vulnerabilityValue !== undefined ? vulnerabilityValue : '-'}
+					</span>
 					<span class="metric-label">
 						{#if v0sError}
 							Vulnerability data unavailable

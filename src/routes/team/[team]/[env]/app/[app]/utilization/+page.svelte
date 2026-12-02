@@ -301,10 +301,10 @@
 		)}
 		<div class="grid">
 			<SurfaceCard title="Cost of Unutilized CPU" level="h3" bordered>
-				<BodyShort spacing
-					>Estimate of annual cost of unutilized CPU for application <strong
-						>{$ResourceUtilizationForApp.data.team.environment.application.name}</strong
-					> calculated from current utilization data.
+				<BodyShort spacing>
+					Estimate of annual cost of unutilized CPU for application <strong>
+						{$ResourceUtilizationForApp.data.team.environment.application.name}
+					</strong> calculated from current utilization data.
 				</BodyShort>
 
 				<div class="cost-wrapper">
@@ -325,11 +325,11 @@
 				</div>
 			</SurfaceCard>
 			<SurfaceCard title="Cost of Unutilized Memory" level="h3" bordered>
-				<BodyShort spacing
-					>Estimate of annual cost of unutilized memory for application <strong
-						>{$ResourceUtilizationForApp.data.team.environment.application.name}</strong
-					> calculated from current utilization data.</BodyShort
-				>
+				<BodyShort spacing>
+					Estimate of annual cost of unutilized memory for application <strong>
+						{$ResourceUtilizationForApp.data.team.environment.application.name}
+					</strong> calculated from current utilization data.
+				</BodyShort>
 
 				<div class="cost-wrapper">
 					<div class="cost-amount">
@@ -361,8 +361,10 @@
 					<a
 						href={docURL(
 							'/workloads/explanations/good-practices/?h=limit#set-reasonable-resource-requests-and-limits'
-						)}>Nais documentation.</a
+						)}
 					>
+						Nais documentation.
+					</a>
 				</div>
 			</BodyLong>
 

@@ -85,8 +85,10 @@
 	borderColor="neutral-subtleA"
 	borderWidth="2"
 	background="neutral-soft"
-	shadow="medium">Box content</Box
+	shadow="medium"
 >
+	Box content
+</Box>
 <div id="theme-host">
 	<Theme><dialog>Theme dialog</dialog></Theme>
 </div>

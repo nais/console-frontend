@@ -289,10 +289,10 @@
 				{const role = $derived(groupRole(g))}
 				<ToggleGroupItem value={g.name}>
 					<span class="toggle-label">
-						<span class="toggle-role-name"
-							><span class="toggle-role">{role}</span>
-							<span class="toggle-name">{groupShortName(g)}</span></span
-						>
+						<span class="toggle-role-name">
+							<span class="toggle-role">{role}</span>
+							<span class="toggle-name">{groupShortName(g)}</span>
+						</span>
 						<span class="toggle-time"><Time time={g.created} distance /></span>
 					</span>
 				</ToggleGroupItem>
@@ -359,9 +359,9 @@
 												</div>
 											</Td>
 											<Td align="right" class="instance-restarts" role="cell">
-												{instance.restarts}<span class="mobile-label" aria-hidden="true"
-													>{instance.restarts === 1 ? ' restart' : ' restarts'}</span
-												>
+												{instance.restarts}<span class="mobile-label" aria-hidden="true">
+													{instance.restarts === 1 ? ' restart' : ' restarts'}
+												</span>
 											</Td>
 											<Td align="right" class="instance-created" role="cell">
 												<span class="mobile-label" aria-hidden="true">Created </span>
@@ -397,9 +397,9 @@
 						{#if !isIn50PercentRange(cpuReq, cpuReqRecommendation) || !isIn50PercentRange(memReq, memReqRecommendation)}
 							<Alert variant="info" size="small">
 								CPU and/or memory requests differ by more than 50% from the recommended values.
-								Consider adjusting the requested resources. See the <a href="{baseUrl}/utilization"
-									>utilization</a
-								> page for details.
+								Consider adjusting the requested resources. See the <a href="{baseUrl}/utilization">
+									utilization
+								</a> page for details.
 							</Alert>
 						{/if}
 
@@ -455,9 +455,9 @@
 										{/if}
 										<div class="scaling-stat">
 											<span class="kv-label">Instances</span>
-											<span class="kv-value"
-												><code>{scaling.minInstances} – {scaling.maxInstances}</code></span
-											>
+											<span class="kv-value">
+												<code>{scaling.minInstances} – {scaling.maxInstances}</code>
+											</span>
 										</div>
 									</div>
 								</SurfaceCard>

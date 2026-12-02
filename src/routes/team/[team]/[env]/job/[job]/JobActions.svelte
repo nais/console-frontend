@@ -144,8 +144,10 @@
 			<ActionMenuItem
 				href="/team/{teamSlug}/{environment}/job/{jobName}/delete"
 				icon={TrashIcon}
-				variant="danger">Delete job</ActionMenuItem
+				variant="danger"
 			>
+				Delete job
+			</ActionMenuItem>
 		{/if}
 	</ActionMenu>
 </HeaderActions>

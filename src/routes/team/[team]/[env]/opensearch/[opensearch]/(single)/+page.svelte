@@ -229,9 +229,9 @@
 			</section>
 
 			<section aria-labelledby="access-heading">
-				<Heading as="h2" id="access-heading" size="medium" spacing
-					>OpenSearch Instance Access List</Heading
-				>
+				<Heading as="h2" id="access-heading" size="medium" spacing>
+					OpenSearch Instance Access List
+				</Heading>
 
 				{#if instance.access.edges.length > 0}
 					<div class="table-scroll" role="region" aria-label="OpenSearch access list">
@@ -305,9 +305,9 @@
 						<Heading as="h2" id="maintenance-heading" size="medium">Pending maintenance</Heading>
 
 						{#if maintenanceError === ''}
-							<Button icon={CogRotationIcon} variant="secondary" size="small" disabled
-								>Maintenance running</Button
-							>
+							<Button icon={CogRotationIcon} variant="secondary" size="small" disabled>
+								Maintenance running
+							</Button>
 						{:else if viewerIsMember}
 							<Button
 								icon={CogRotationIcon}

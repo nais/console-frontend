@@ -125,9 +125,9 @@
 					{#if totalCount === 0}
 						<span class="empty-state">No issues found</span>
 					{:else}
-						<span class="empty-state"
-							>No issues match the current filters. Try adjusting your filters.</span
-						>
+						<span class="empty-state">
+							No issues match the current filters. Try adjusting your filters.
+						</span>
 					{/if}
 				</ListItem>
 			{/each}

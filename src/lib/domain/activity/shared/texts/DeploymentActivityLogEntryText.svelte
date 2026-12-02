@@ -23,8 +23,9 @@
 	{#if triggerURL && data.environmentName && !page.data.legacyDeployDisabled}
 		<a
 			href="/team/{data.teamSlug}/{data.environmentName}/{workloadType}/{data.resourceName}/deploys?deployId={id}"
-			>Deployed</a
 		>
+			Deployed
+		</a>
 	{:else}
 		Deployed
 	{/if}
@@ -35,8 +36,10 @@
 				data.resourceType,
 				data.resourceName,
 				data.teamSlug
-			)}>{data.resourceName}</a
+			)}
 		>
+			{data.resourceName}
+		</a>
 	{:else}
 		{data.resourceName}
 	{/if}

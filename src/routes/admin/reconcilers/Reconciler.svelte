@@ -155,8 +155,8 @@
 			confirm = true;
 		}}
 	>
-		Synchronize {$r.displayName}</Switch
-	>
+		Synchronize {$r.displayName}
+	</Switch>
 	{#if $r.config.length > 0 && config.length > 0}
 		<Accordion>
 			<AccordionItem heading="Configuration">

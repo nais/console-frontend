@@ -199,24 +199,27 @@
 									<a
 										class="resource-name"
 										href="/team/{teamSlug}/{secret.teamEnvironment.environment
-											.name}/secret/{secret.name}">{secret.name}</a
+											.name}/secret/{secret.name}"
 									>
+										{secret.name}
+									</a>
 								</Td>
 								<Td>
 									<Tag
 										size="xsmall"
 										variant={envTagVariant(secret.teamEnvironment.environment.name)}
-										>{secret.teamEnvironment.environment.name}</Tag
 									>
+										{secret.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if secret.workloads.pageInfo.totalCount > 0}
-										<span class="table-meta"
-											>In use by {secret.workloads.pageInfo.totalCount} workload{secret.workloads
+										<span class="table-meta">
+											In use by {secret.workloads.pageInfo.totalCount} workload{secret.workloads
 												.pageInfo.totalCount > 1
 												? 's'
-												: ''}</span
-										>
+												: ''}
+										</span>
 									{:else}
 										<span class="table-meta">Not in use</span>
 									{/if}
@@ -238,9 +241,9 @@
 						title="No secrets found."
 						description="Secrets are used to store sensitive data for your applications."
 					>
-						<ExternalLink href={docURL('/services/secrets')}
-							>Learn more about secrets in Nais and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/services/secrets')}>
+							Learn more about secrets in Nais and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

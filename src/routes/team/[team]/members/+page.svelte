@@ -110,8 +110,10 @@
 							onclick={() => {
 								addMemberOpen = !addMemberOpen;
 							}}
-							icon={PlusIcon}>Add member</Button
+							icon={PlusIcon}
 						>
+							Add member
+						</Button>
 					{/if}
 					<button
 						type="button"

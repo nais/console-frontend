@@ -127,9 +127,9 @@
 						placeholder="Enter your feedback here..."
 						disabled={feedbackSent}
 						aria-describedby="{countId} {errorId}"></textarea>
-					<span id={countId} class="char-count"
-						>{maxlength - details.length} character{maxlength - details.length == 1 ? '' : 's'} remaining</span
-					>
+					<span id={countId} class="char-count">
+						{maxlength - details.length} character{maxlength - details.length == 1 ? '' : 's'} remaining
+					</span>
 				</div>
 				<div
 					class="field-error-wrap"

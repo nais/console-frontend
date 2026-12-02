@@ -5,9 +5,9 @@
 	const { children, href }: { children: Snippet; href: string } = $props();
 </script>
 
-<span
-	><a {href} target="_blank" rel="noopener noreferrer" style:display="inline">
+<span>
+	<a {href} target="_blank" rel="noopener noreferrer" style:display="inline">
 		{@render children()}
 	</a>
-	<ExternalLinkIcon class="text-aligned-icon" /></span
->
+	<ExternalLinkIcon class="text-aligned-icon" />
+</span>

@@ -159,8 +159,10 @@ ${notifyKeyspaceEvents ? `notify_keyspace_events = "${notifyKeyspaceEvents}"` : 
 	>
 		{#snippet description()}
 			Automatically evict old data as you add new data, see the <ExternalLink
-				href="https://valkey.io/topics/lru-cache/">Valkey documentation</ExternalLink
-			> for details.
+				href="https://valkey.io/topics/lru-cache/"
+			>
+				Valkey documentation
+			</ExternalLink> for details.
 		{/snippet}
 		{#each Object.values(ValkeyMaxMemoryPolicy) as opt (opt)}
 			<option value={opt}>{maxMemoryPolicyLabel(opt)}</option>
@@ -181,8 +183,8 @@ ${notifyKeyspaceEvents ? `notify_keyspace_events = "${notifyKeyspaceEvents}"` : 
 			{#snippet description()}
 				See the
 				<ExternalLink href="https://valkey.io/topics/notifications">
-					Valkey documentation</ExternalLink
-				> for details.
+					Valkey documentation
+				</ExternalLink> for details.
 			{/snippet}
 		</TextField>
 		<TextField
@@ -211,12 +213,12 @@ ${notifyKeyspaceEvents ? `notify_keyspace_events = "${notifyKeyspaceEvents}"` : 
 	</ReadMore>
 
 	<BodyShort>
-		Estimated cost: <strong
-			>{valkeyPlanCosts[tier][memory].toLocaleString('no-NO', {
+		Estimated cost: <strong>
+			{valkeyPlanCosts[tier][memory].toLocaleString('no-NO', {
 				style: 'currency',
 				currency: 'EUR'
-			})}</strong
-		> per month
+			})}
+		</strong> per month
 	</BodyShort>
 
 	{#if form?.error}

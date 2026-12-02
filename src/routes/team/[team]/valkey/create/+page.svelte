@@ -110,11 +110,11 @@
 </script>
 
 <form method="POST" use:enhance>
-	<BodyLong style="margin-bottom: var(--nais-space-16);"
-		>This will create a new Valkey instance for <span style="font-weight: bold;"
-			>{data.teamSlug}</span
-		>.</BodyLong
-	>
+	<BodyLong style="margin-bottom: var(--nais-space-16);">
+		This will create a new Valkey instance for <span style="font-weight: bold;">
+			{data.teamSlug}
+		</span>.
+	</BodyLong>
 
 	<TextField size="small" label="Instance name" name="name" required value={form?.name ?? ''} />
 
@@ -156,8 +156,10 @@
 	>
 		{#snippet description()}
 			Automatically evict old data as you add new data, see the <ExternalLink
-				href="https://valkey.io/topics/lru-cache/">Valkey documentation</ExternalLink
-			> for details.
+				href="https://valkey.io/topics/lru-cache/"
+			>
+				Valkey documentation
+			</ExternalLink> for details.
 		{/snippet}
 		{#each Object.values(ValkeyMaxMemoryPolicy) as opt (opt)}
 			<option value={opt}>{maxMemoryPolicyLabel(opt)}</option>
@@ -174,8 +176,8 @@
 			{#snippet description()}
 				See the
 				<ExternalLink href="https://valkey.io/topics/notifications">
-					Valkey documentation</ExternalLink
-				> for details.
+					Valkey documentation
+				</ExternalLink> for details.
 			{/snippet}
 		</TextField>
 		<TextField
@@ -204,12 +206,12 @@
 	</ReadMore>
 
 	<BodyShort>
-		Estimated cost: <strong
-			>{valkeyPlanCosts[tier][memory].toLocaleString('no-NO', {
+		Estimated cost: <strong>
+			{valkeyPlanCosts[tier][memory].toLocaleString('no-NO', {
 				style: 'currency',
 				currency: 'EUR'
-			})}</strong
-		> per month
+			})}
+		</strong> per month
 	</BodyShort>
 
 	{#if form?.error}

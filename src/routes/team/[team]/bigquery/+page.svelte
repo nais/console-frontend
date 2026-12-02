@@ -107,15 +107,18 @@
 									<a
 										class="resource-name"
 										href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-											.name}/bigquery/{instance.name}">{instance.name}</a
+											.name}/bigquery/{instance.name}"
 									>
+										{instance.name}
+									</a>
 								</Td>
-								<Td
-									><Tag
+								<Td>
+									<Tag
 										size="xsmall"
 										variant={envTagVariant(instance.teamEnvironment.environment.name)}
-										>{instance.teamEnvironment.environment.name}</Tag
 									>
+										{instance.teamEnvironment.environment.name}
+									</Tag>
 								</Td>
 								<Td>
 									{#if instance.workload}
@@ -130,9 +133,9 @@
 						title="No BigQuery datasets found."
 						description="BigQuery datasets store structured data optimized for analytical workloads."
 					>
-						<ExternalLink href={docURL('/persistence/bigquery')}
-							>Learn more about BigQuery datasets and how to get started.</ExternalLink
-						>
+						<ExternalLink href={docURL('/persistence/bigquery')}>
+							Learn more about BigQuery datasets and how to get started.
+						</ExternalLink>
 					</EmptyState>
 				{/if}
 			</Collection>

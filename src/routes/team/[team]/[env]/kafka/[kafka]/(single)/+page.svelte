@@ -49,9 +49,9 @@
 		<Labels labels={topic.labels ?? []} />
 		{#if topic.configuration}
 			<section aria-labelledby="topic-config-heading">
-				<Heading as="h2" id="topic-config-heading" size="medium" spacing
-					>Topic Configuration</Heading
-				>
+				<Heading as="h2" id="topic-config-heading" size="medium" spacing>
+					Topic Configuration
+				</Heading>
 
 				<dl class="settings-list">
 					{#each Object.entries(topic.configuration) as [key, value] (key)}
@@ -63,9 +63,9 @@
 		{/if}
 
 		<section aria-labelledby="topic-acl-heading">
-			<Heading as="h2" id="topic-acl-heading" size="medium" spacing
-				>Topic Access Control List</Heading
-			>
+			<Heading as="h2" id="topic-acl-heading" size="medium" spacing>
+				Topic Access Control List
+			</Heading>
 			<div class="table-container">
 				<Table
 					size="small"
@@ -77,15 +77,19 @@
 				>
 					<Thead>
 						<Tr>
-							<Th class="team-column" sortable={true} sortKey={KafkaTopicAclOrderField.TEAM_SLUG}
-								>Team</Th
+							<Th class="team-column" sortable={true} sortKey={KafkaTopicAclOrderField.TEAM_SLUG}>
+								Team
+							</Th>
+							<Th
+								class="workload-column"
+								sortable={true}
+								sortKey={KafkaTopicAclOrderField.CONSUMER}
 							>
-							<Th class="workload-column" sortable={true} sortKey={KafkaTopicAclOrderField.CONSUMER}
-								>Workload</Th
-							>
-							<Th class="access-column" sortable={true} sortKey={KafkaTopicAclOrderField.ACCESS}
-								>Access</Th
-							>
+								Workload
+							</Th>
+							<Th class="access-column" sortable={true} sortKey={KafkaTopicAclOrderField.ACCESS}>
+								Access
+							</Th>
 						</Tr>
 					</Thead>
 					<Tbody>

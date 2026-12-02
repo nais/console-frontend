@@ -116,11 +116,11 @@
 </script>
 
 <form method="POST" use:enhance>
-	<BodyLong style="margin-bottom: var(--nais-space-16);"
-		>This will create a new OpenSearch instance for <span style="font-weight: bold;"
-			>{data.teamSlug}</span
-		>.</BodyLong
-	>
+	<BodyLong style="margin-bottom: var(--nais-space-16);">
+		This will create a new OpenSearch instance for <span style="font-weight: bold;">
+			{data.teamSlug}
+		</span>.
+	</BodyLong>
 
 	<TextField size="small" label="Instance name" name="name" required value={form?.name ?? ''} />
 
@@ -232,12 +232,12 @@
 	</ReadMore>
 
 	<BodyShort>
-		Estimated cost: <strong
-			>{openSearchPlanCosts[tier][memory].toLocaleString('no-NO', {
+		Estimated cost: <strong>
+			{openSearchPlanCosts[tier][memory].toLocaleString('no-NO', {
 				style: 'currency',
 				currency: 'EUR'
-			})}</strong
-		> per month
+			})}
+		</strong> per month
 	</BodyShort>
 
 	{#if form?.error}

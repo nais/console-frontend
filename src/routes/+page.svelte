@@ -193,9 +193,9 @@
 				<SectionBoundary message="Your teams could not be displayed.">
 					<GraphErrors errors={$UserTeams?.errors} />
 					{#if data.homeLoadErrors.teams || paginationError}
-						<Alert variant="warning" size="small"
-							>{paginationError ?? data.homeLoadErrors.teams}</Alert
-						>
+						<Alert variant="warning" size="small">
+							{paginationError ?? data.homeLoadErrors.teams}
+						</Alert>
 					{/if}
 					{#if membership}
 						{#if showTeamFilter}
@@ -212,9 +212,9 @@
 							{/if}
 						{/if}
 						{#if data.homeLoadErrors.summaries || summariesError || $HomeTeamSummaries?.errors?.length}
-							<Alert variant="warning" size="small"
-								>Team issue and workload counts are unavailable.</Alert
-							>
+							<Alert variant="warning" size="small">
+								Team issue and workload counts are unavailable.
+							</Alert>
 						{/if}
 						<div aria-busy={changingPage} class="teams-container">
 							{#if filteredTeams.length}

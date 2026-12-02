@@ -89,10 +89,10 @@
 				</Td>
 			{/if}
 			<Td>
-				<span class="table-meta"
-					>{backup.majorVersion ?? '—'}{#if backup.diskSize}
-						· {backup.diskSize}{/if}</span
-				>
+				<span class="table-meta">
+					{backup.majorVersion ?? '—'}{#if backup.diskSize}
+						· {backup.diskSize}{/if}
+				</span>
 			</Td>
 			<Td>
 				<span class="table-meta">
