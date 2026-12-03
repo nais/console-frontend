@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Tooltip } from '#lib/shadcn/ui/index.js';
 	import { differenceInDays, format, formatDistanceStrict, isSameYear } from 'date-fns';
 	import { enGB } from 'date-fns/locale';
 
@@ -76,6 +77,10 @@
 	const datetime = $derived(isValidDate ? normalizedTime.toISOString() : undefined);
 </script>
 
-<time {datetime} title={tooltipContent || undefined}>
-	{text}
-</time>
+{#if tooltipContent}
+	<Tooltip content={tooltipContent}>
+		<time {datetime}>{text}</time>
+	</Tooltip>
+{:else}
+	<time {datetime}>{text}</time>
+{/if}

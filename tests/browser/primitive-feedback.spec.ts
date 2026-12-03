@@ -195,6 +195,32 @@ for (const width of [375, 1200]) {
 	});
 }
 
+test('time shows its full timestamp on hover and keyboard focus without a native title', async ({
+	page
+}) => {
+	const section = page.getByRole('region', { name: 'Time tooltips' });
+	const time = section.locator('time').first();
+	await expect(time).toHaveText('2 Jan 2020, 15:04');
+	await expect(time).toHaveAttribute('datetime', new Date(2020, 0, 2, 15, 4, 5).toISOString());
+	await expect(section.locator('[title]')).toHaveCount(0);
+	await time.hover();
+	const tooltip = page.getByRole('tooltip', {
+		name: /^02\. January 2020 15:04:05 \(.+ ago\)$/
+	});
+	await expect(tooltip).toBeVisible({ timeout: 500 });
+	await page.mouse.move(0, 0);
+	await expect(tooltip).toHaveCount(0);
+	const trigger = section.getByRole('button');
+	await trigger.focus();
+	await expect(tooltip).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(tooltip).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+	await expect(section.locator('time').last()).toBeEmpty();
+	await expect(section.locator('time').last()).not.toHaveAttribute('datetime');
+	await expect(trigger).toHaveCount(1);
+});
+
 test('favorite drag handles use a tooltip instead of a native title', async ({ page }) => {
 	await page.goto('/tests/browser/primitive-feedback.html?favorite-drag');
 	await expect(page.locator('html')).toHaveAttribute('data-ready', 'true');

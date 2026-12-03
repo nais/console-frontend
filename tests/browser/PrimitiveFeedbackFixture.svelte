@@ -33,6 +33,7 @@
 	import CostChart from '../../src/lib/chart/CostChart.svelte';
 	import CostAreaChart from '../../src/lib/chart/CostAreaChart.svelte';
 	import SearchField from '../../src/lib/ui/SearchField.svelte';
+	import Time from '../../src/lib/ui/Time.svelte';
 	import SbomStatusIcon from '../../src/lib/domain/vulnerability/SbomStatusIcon.svelte';
 	import PersistenceItem from '../../src/lib/domain/persistence/PersistenceItem.svelte';
 	import StaticUtilizationDonut from '../../src/lib/chart/StaticUtilizationDonut.svelte';
@@ -87,6 +88,10 @@
 </script>
 
 <main>
+	<section aria-label="Time tooltips">
+		<Time time={new Date(2020, 0, 2, 15, 4, 5)} distance />
+		<Time time="invalid" />
+	</section>
 	{#if showFormErrors}
 		<ErrorSummary errors={[]} />
 		<ErrorSummary
