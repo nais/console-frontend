@@ -110,7 +110,7 @@
 				</div>
 				<span class="instance-group-meta">
 					<code>{formatImageVersion(group.image)}</code> &middot; Updated
-					<Time time={group.created} distance />
+					<Time time={group.created} distance nativeTooltip />
 				</span>
 				{#if unready.size}
 					<ul class="instance-problems" role="list">

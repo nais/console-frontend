@@ -34,6 +34,8 @@
 	import CostAreaChart from '../../src/lib/chart/CostAreaChart.svelte';
 	import SearchField from '../../src/lib/ui/SearchField.svelte';
 	import Time from '../../src/lib/ui/Time.svelte';
+	import Meta from '../../src/lib/domain/activity/Meta.svelte';
+	import { ToggleGroup, ToggleGroupItem } from '../../src/lib/shadcn/ui/index.js';
 	import SbomStatusIcon from '../../src/lib/domain/vulnerability/SbomStatusIcon.svelte';
 	import PersistenceItem from '../../src/lib/domain/persistence/PersistenceItem.svelte';
 	import StaticUtilizationDonut from '../../src/lib/chart/StaticUtilizationDonut.svelte';
@@ -91,6 +93,28 @@
 	<section aria-label="Time tooltips">
 		<Time time={new Date(2020, 0, 2, 15, 4, 5)} distance />
 		<Time time="invalid" />
+	</section>
+	<section aria-label="Interactive time tooltips">
+		<Meta
+			actor="Fixture user"
+			createdAt={new Date(2020, 0, 2, 15, 4, 5)}
+			mode="sidebar"
+			link={{
+				teamSlug: 'feedback-fixture',
+				resourceType: 'APP',
+				activityType: 'APPLICATION_UPDATED',
+				id: 'fixture-entry'
+			}}
+		/>
+		<ToggleGroup label="Switch instance group" value="current">
+			<ToggleGroupItem value="current">Current group</ToggleGroupItem>
+			<Time time={new Date(2020, 0, 3, 15, 4, 5)} distance>
+				{#snippet trigger(timestamp)}
+					<ToggleGroupItem value="previous">Previous group {@render timestamp()}</ToggleGroupItem>
+				{/snippet}
+			</Time>
+		</ToggleGroup>
+		<Button>After instance groups</Button>
 	</section>
 	{#if showFormErrors}
 		<ErrorSummary errors={[]} />
