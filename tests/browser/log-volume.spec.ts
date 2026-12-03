@@ -132,9 +132,11 @@ test('fits a narrow viewport in both themes without horizontal scrolling', async
 			.locator('html')
 			.evaluate((element, value) => element.setAttribute('class', value), theme);
 		await expect(page.getByRole('region', { name: 'Log volume' })).toBeVisible();
-		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-		).toBe(true);
+		await expect
+			.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+				message: `Horizontal overflow in ${theme} theme`
+			})
+			.toBeLessThanOrEqual(0);
 		await expect(page.getByRole('button', { name: /^Search / })).toHaveCount(4);
 	}
 });

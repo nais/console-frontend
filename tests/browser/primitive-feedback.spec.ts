@@ -208,7 +208,7 @@ test('time shows its full timestamp on hover and keyboard focus without a native
 		name: /^02\. January 2020 15:04:05 \(.+ ago\)$/
 	});
 	await expect(tooltip).toBeVisible({ timeout: 500 });
-	await page.mouse.move(0, 0);
+	await page.getByRole('heading', { name: 'Log lines', exact: true }).hover();
 	await expect(tooltip).toHaveCount(0);
 	const trigger = section.getByRole('button');
 	await trigger.focus();
