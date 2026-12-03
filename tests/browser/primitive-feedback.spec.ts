@@ -195,6 +195,57 @@ for (const width of [375, 1200]) {
 	});
 }
 
+test('time shows its full timestamp on hover and keyboard focus without a native title', async ({
+	page
+}) => {
+	const section = page.getByRole('region', { name: 'Time tooltips', exact: true });
+	const time = section.locator('time').first();
+	await expect(time).toHaveText('2 Jan 2020, 15:04');
+	await expect(time).toHaveAttribute('datetime', new Date(2020, 0, 2, 15, 4, 5).toISOString());
+	await expect(section.locator('[title]')).toHaveCount(0);
+	await time.hover();
+	const tooltip = page.getByRole('tooltip', {
+		name: /^02\. January 2020 15:04:05 \(.+ ago\)$/
+	});
+	await expect(tooltip).toBeVisible({ timeout: 500 });
+	await page.getByRole('heading', { name: 'Log lines', exact: true }).hover();
+	await expect(tooltip).toHaveCount(0);
+	const trigger = section.getByRole('button');
+	await trigger.focus();
+	await expect(tooltip).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(tooltip).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+	await expect(section.locator('time').last()).toBeEmpty();
+	await expect(section.locator('time').last()).not.toHaveAttribute('datetime');
+	await expect(trigger).toHaveCount(1);
+});
+
+test('time tooltips reuse the activity link and instance group radio as keyboard triggers', async ({
+	page
+}) => {
+	const section = page.getByRole('region', { name: 'Interactive time tooltips' });
+	const link = section.getByRole('link', { name: '2 Jan 2020, 15:04' });
+	const currentGroup = section.getByRole('radio', { name: 'Current group' });
+	const previousGroup = section.getByRole('radio', { name: /^Previous group/ });
+	await link.focus();
+	await expect(link).toHaveAccessibleDescription(/^02\. January 2020 15:04:05/);
+	await page.keyboard.press('Tab');
+	await expect(currentGroup).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(section.getByRole('button', { name: 'After instance groups' })).toBeFocused();
+	await previousGroup.focus();
+	await expect(previousGroup).toHaveAccessibleDescription(/^03\. January 2020 15:04:05/);
+	await page.keyboard.press('Enter');
+	await expect(previousGroup).toBeChecked();
+	await link.focus();
+	await page.route('**/team/feedback-fixture/activity-log?*', (route) =>
+		route.fulfill({ status: 200, body: 'Activity log' })
+	);
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/\/team\/feedback-fixture\/activity-log\?.*\bid=fixture-entry$/);
+});
+
 test('favorite drag handles use a tooltip instead of a native title', async ({ page }) => {
 	await page.goto('/tests/browser/primitive-feedback.html?favorite-drag');
 	await expect(page.locator('html')).toHaveAttribute('data-ready', 'true');

@@ -1,17 +1,23 @@
 <script lang="ts">
+	import { Tooltip } from '#lib/shadcn/ui/index.js';
 	import { differenceInDays, format, formatDistanceStrict, isSameYear } from 'date-fns';
 	import { enGB } from 'date-fns/locale';
+	import type { Snippet } from 'svelte';
 
 	const DISTANCE_THRESHOLD_DAYS = 7;
 
 	const {
 		time,
 		dateFormat = 'PPPP',
-		distance = false
+		distance = false,
+		trigger,
+		nativeTooltip = false
 	}: {
 		time: Date | string;
 		dateFormat?: string;
 		distance?: boolean;
+		trigger?: Snippet<[Snippet]>;
+		nativeTooltip?: boolean;
 	} = $props();
 
 	let tick = $state(0);
@@ -76,6 +82,22 @@
 	const datetime = $derived(isValidDate ? normalizedTime.toISOString() : undefined);
 </script>
 
-<time {datetime} title={tooltipContent || undefined}>
-	{text}
-</time>
+{#snippet timestamp()}
+	<time {datetime} title={nativeTooltip ? tooltipContent || undefined : undefined}>{text}</time>
+{/snippet}
+
+{#snippet content()}
+	{#if trigger}
+		{@render trigger(timestamp)}
+	{:else}
+		{@render timestamp()}
+	{/if}
+{/snippet}
+
+{#if tooltipContent && !nativeTooltip}
+	<Tooltip content={tooltipContent}>
+		{@render content()}
+	</Tooltip>
+{:else}
+	{@render content()}
+{/if}

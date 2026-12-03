@@ -56,7 +56,9 @@
 													<span>{entry.resourceName}</span>
 												{/if}
 												<span>{entry.actor}</span>
-												<span class="activity-time"><Time time={entry.createdAt} distance /></span>
+												<span class="activity-time">
+													<Time time={entry.createdAt} distance nativeTooltip />
+												</span>
 											</div>
 										</div>
 									</div>

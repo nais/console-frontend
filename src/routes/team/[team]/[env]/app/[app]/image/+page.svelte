@@ -111,7 +111,7 @@
 							<code class="release-tag">{imageVersionLabelFor(release.image)}</code>
 							{#if isCurrent}<span class="release-current">(current)</span>{/if}
 							<span class="release-time">
-								deployed <Time time={release.deployedAt} distance />
+								deployed <Time time={release.deployedAt} distance nativeTooltip />
 							</span>
 						</span>
 					</Radio>

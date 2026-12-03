@@ -287,15 +287,19 @@
 		>
 			{#each allGroups as g (g.id)}
 				{const role = $derived(groupRole(g))}
-				<ToggleGroupItem value={g.name}>
-					<span class="toggle-label">
-						<span class="toggle-role-name">
-							<span class="toggle-role">{role}</span>
-							<span class="toggle-name">{groupShortName(g)}</span>
-						</span>
-						<span class="toggle-time"><Time time={g.created} distance /></span>
-					</span>
-				</ToggleGroupItem>
+				<Time time={g.created} distance>
+					{#snippet trigger(timestamp)}
+						<ToggleGroupItem value={g.name}>
+							<span class="toggle-label">
+								<span class="toggle-role-name">
+									<span class="toggle-role">{role}</span>
+									<span class="toggle-name">{groupShortName(g)}</span>
+								</span>
+								<span class="toggle-time">{@render timestamp()}</span>
+							</span>
+						</ToggleGroupItem>
+					{/snippet}
+				</Time>
 			{/each}
 		</ToggleGroup>
 	</div>

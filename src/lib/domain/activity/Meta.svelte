@@ -47,9 +47,11 @@
 <small class="meta">
 	{actor}
 	{#if mode === 'sidebar' && link && link.teamSlug}
-		<a href={buildHref()}>
-			<Time time={createdAt} distance />
-		</a>
+		<Time time={createdAt} distance>
+			{#snippet trigger(timestamp)}
+				<a href={buildHref()}>{@render timestamp()}</a>
+			{/snippet}
+		</Time>
 	{:else}
 		<Time time={createdAt} distance />
 	{/if}

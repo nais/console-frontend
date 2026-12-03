@@ -32,13 +32,13 @@
 	<div class="right">
 		{#if serviceAccount.lastUsedAt}
 			<Detail>
-				Last used <Time time={serviceAccount.lastUsedAt} distance={true} />
+				Last used <Time time={serviceAccount.lastUsedAt} distance nativeTooltip />
 			</Detail>
 		{:else}
 			<Detail>Never used</Detail>
 		{/if}
 		<Detail>
-			Created <Time time={serviceAccount.createdAt} distance={true} />
+			Created <Time time={serviceAccount.createdAt} distance nativeTooltip />
 		</Detail>
 	</div>
 </ListItem>
