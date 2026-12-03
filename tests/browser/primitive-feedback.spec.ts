@@ -198,7 +198,7 @@ for (const width of [375, 1200]) {
 test('time shows its full timestamp on hover and keyboard focus without a native title', async ({
 	page
 }) => {
-	const section = page.getByRole('region', { name: 'Time tooltips' });
+	const section = page.getByRole('region', { name: 'Time tooltips', exact: true });
 	const time = section.locator('time').first();
 	await expect(time).toHaveText('2 Jan 2020, 15:04');
 	await expect(time).toHaveAttribute('datetime', new Date(2020, 0, 2, 15, 4, 5).toISOString());
