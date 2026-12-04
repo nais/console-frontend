@@ -2,6 +2,21 @@
 
 This domain handles the activity log entries, rendering different text components, icons, and tooltips based on the activity's GraphQL union `__typename`.
 
+## Application and Job Updates
+
+Application and Job updates share `FieldChanges.svelte`. In full mode, the existing
+`Updated fields` disclosure shows each field path above compact diff rows: `-` for
+the old value and `+` for the new value. Added or removed fields have just one row.
+Screen-reader labels distinguish `Before`/`After` and `Added`/`Removed`, so changes
+do not rely on color alone. All fields and complete values are retained,
+including finalizers. Long paths and values wrap, and multiline values preserve
+their line breaks. Empty strings are labelled `Empty string`, distinct from absent
+values.
+
+Complete HTTP(S) URL values are clickable external links in both old and new
+values, including removed annotations. Other text is left unchanged; repository
+and commit links are not inferred. Sidebar entries remain summary-only.
+
 ## How to Add a New Activity Type
 
 To add a new activity type (e.g., `NewFeatureActivityLogEntry`):
