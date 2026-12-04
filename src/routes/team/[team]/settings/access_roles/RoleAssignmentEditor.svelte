@@ -9,7 +9,6 @@
 		Heading,
 		ReadMore,
 		Select,
-		Textarea,
 		TextField
 	} from '#lib/shadcn/ui/index.js';
 	import { browserTimeZone } from '#lib/utils/localDateTime.js';
@@ -20,6 +19,7 @@
 		type RoleAssignment
 	} from './assignment';
 	import { guidedCondition } from './conditions';
+	import CelConditionEditor from './CelConditionEditor.svelte';
 
 	let {
 		assignment = $bindable(),
@@ -28,14 +28,16 @@
 		environments,
 		condition,
 		expiry,
+		defaultOpen = false,
 		disabled
 	}: {
 		assignment: RoleAssignment;
-		role: { name: string; description: string };
+		role: { name: string; description?: string };
 		index: number;
 		environments: readonly string[];
 		condition: ReturnType<typeof assignmentCondition>;
 		expiry: ReturnType<typeof assignmentExpiry>;
+		defaultOpen?: boolean;
 		disabled: boolean;
 	} = $props();
 
@@ -71,7 +73,7 @@
 <section class="assignment" aria-labelledby={`${uid}-title`}>
 	<input type="hidden" name="roleID" value={assignment.roleID} />
 	<Heading as="h3" size="xsmall" id={`${uid}-title`}>{role.name}</Heading>
-	<BodyShort>{role.description}</BodyShort>
+	{#if role.description}<BodyShort>{role.description}</BodyShort>{/if}
 	<div class="assignment-summary">
 		<BodyShort>
 			{#if condition.error}
@@ -103,7 +105,7 @@
 		</BodyShort>
 	</div>
 
-	<ReadMore header={`Configure ${role.name}`}>
+	<ReadMore header={`Configure ${role.name}`} {defaultOpen}>
 		<div class="assignment-fields">
 			<Select
 				label="Where it applies"
@@ -166,9 +168,7 @@
 				</Button>
 				{#if condition.error}<ErrorMessage>{condition.error}</ErrorMessage>{/if}
 			{:else if assignment.conditionMode === 'advanced'}
-				<Textarea
-					label="CEL condition"
-					description="The API validates and evaluates this expression."
+				<CelConditionEditor
 					name={assignmentField(index, 'advancedCondition')}
 					bind:value={assignment.advancedCondition}
 					error={condition.error ?? undefined}
@@ -182,7 +182,8 @@
 				{disabled}
 				onchange={(event) => {
 					assignment.expiryMode = event.currentTarget.value === 'at' ? 'at' : 'never';
-					if (assignment.expiryMode === 'at') assignment.timeZone = browserTimeZone();
+					if (assignment.expiryMode === 'at' && !assignment.timeZone)
+						assignment.timeZone = browserTimeZone();
 				}}
 			>
 				<option value="never">Never expires</option>

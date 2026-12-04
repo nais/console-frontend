@@ -454,7 +454,19 @@ test('allows removing one role or clearing all roles, but cannot submit an empty
 	const application = assignment('Application editor');
 	await click('Configure Application editor');
 	await input('Where it applies', 'advanced', application);
-	await input('CEL condition', 'resource.name == "app"', application);
+	const editor = application.querySelector('[role="textbox"][contenteditable="true"]')!;
+	const labelID = editor.getAttribute('aria-labelledby')!;
+	expect(document.getElementById(labelID)?.textContent?.trim()).toBe('CEL condition');
+	expect(editor.getAttribute('aria-invalid')).toBe('true');
+	editor.textContent = 'resource.name == "app"';
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	await tick();
+	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"app"');
+	expect(editor.getAttribute('aria-invalid')).toBe('false');
+	const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+	editor.dispatchEvent(tab);
+	expect(tab.defaultPrevented).toBe(false);
 	expect(submitButton().disabled).toBe(false);
 	await chooseRole('Valkey writer');
 	expect(new FormData(form()).getAll('roleID')).toEqual(['second-role']);
@@ -550,9 +562,20 @@ test('restores each assignment and the recipient after a server error', async ()
 	expect(new FormData(form()).get('assignment.0.localExpiry')).toBe('2099-01-15T16:30');
 	expect(new FormData(form()).get('assignment.1.expiryMode')).toBe('never');
 	await click('Configure Valkey writer');
-	await input('Where it applies', 'advanced', assignment('Valkey writer'));
+	const valkey = assignment('Valkey writer');
+	await input('Where it applies', 'advanced', valkey);
 	expect(new FormData(form()).get('assignment.0.advancedCondition')).toContain(
 		'resource.environment == "prod"'
+	);
+
+	const editor = valkey.querySelector('[role="textbox"]')!;
+	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"dev"');
+	editor.textContent = 'resource.name == "replacement"';
+	editor.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"replacement"');
+	expect(new FormData(form()).get('assignment.0.advancedCondition')).toBe(
+		'resource.name == "replacement"'
 	);
 });
 
