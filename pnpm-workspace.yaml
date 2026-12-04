@@ -6,6 +6,9 @@ storeDir: .pnpm-store
 overrides:
   cookie: "^0.7.0"
   esbuild: 0.28.2
+  houdini>glob: 14.0.6
+  houdini>minimatch: 11.0.9
+  houdini-core>minimatch: 11.0.9
 
 allowBuilds:
   esbuild: true
@@ -20,6 +23,7 @@ update:
     - "@sveltejs/adapter-node"
     - typescript
 minimumReleaseAgeExclude:
+  - cross-spawn@7.1.0
   - "esrap@2.4.2"
   - "houdini*"
   - "svelte"

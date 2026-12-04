@@ -29,13 +29,14 @@ function handleFetchEvent(url: string, cookie?: string) {
 	} as unknown as Parameters<typeof handleFetch>[0];
 }
 
-function handleEvent(status = 200, headers?: HeadersInit) {
+function handleEvent(status = 200, headers?: HeadersInit, path = '/team/nais?tab=apps') {
+	const url = new URL(`https://console.example.com${path}`);
 	const event = {
 		locals: {},
-		request: new Request('https://console.example.com/team/nais?tab=apps', {
+		request: new Request(url, {
 			headers: { 'user-agent': 'test-agent' }
 		}),
-		url: new URL('https://console.example.com/team/nais?tab=apps')
+		url
 	};
 	const resolve = vi.fn(async () => new Response(null, { status, headers }));
 
@@ -76,6 +77,33 @@ describe('handle', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
+	});
+
+	it('rejects protocol-relative paths before routing and logs the rejection', async () => {
+		const input = handleEvent(200, undefined, '//untrusted.example/team/nais');
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(400);
+		expect(await response.text()).toBe('Invalid request path');
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+		expect(logger.warn).toHaveBeenCalledWith(
+			expect.objectContaining({
+				status: 400,
+				url: '//untrusted.example/team/nais'
+			}),
+			'request failed'
+		);
+	});
+
+	it('allows double slashes in query parameters on ordinary paths', async () => {
+		const input = handleEvent(200, undefined, '/team/nais?returnTo=//untrusted.example');
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(200);
+		expect(input.resolve).toHaveBeenCalledOnce();
 	});
 
 	it('sets locals and security headers while removing Link', async () => {
