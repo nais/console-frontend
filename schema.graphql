@@ -814,12 +814,6 @@ type Application implements ActivityLogger & Node & Workload {
   """The container image of the application."""
   image: ContainerImage!
 
-  """Get the vulnerability summary history for application."""
-  imageVulnerabilityHistory(
-    """Get vulnerability summary from given date until today."""
-    from: Date!
-  ): ImageVulnerabilityHistory! @deprecated(reason: "Legacy v13s vulnerability history is being retired without replacement.")
-
   """List of ingresses for the application."""
   ingresses: [Ingress!]!
 
@@ -999,9 +993,6 @@ type Application implements ActivityLogger & Node & Workload {
     """
     orderBy: VulnerabilityFindingOrder
   ): VulnerabilityFindingConnection!
-
-  """Get the mean time to fix history for an application."""
-  vulnerabilityFixHistory(from: Date!): VulnerabilityFixHistory! @deprecated(reason: "Legacy v13s mean-time-to-fix history is being retired without replacement.")
 
   """
   Server-aggregated counts for this application's current image. Missing or outdated scan inventory gives zero known findings and PENDING coverage, not a clean result.
@@ -1760,218 +1751,6 @@ type CPUScalingStrategy {
   threshold: Int!
 }
 
-"""
-Legacy v13s advisory data. Use Vulnerability and VulnerabilityOverview for v0s data.
-"""
-type CVE implements Node {
-  """CVSS score of the CVE."""
-  cvssScore: Float @deprecated(reason: "Use riskAssessment.cvssScore instead.")
-
-  """Description of the CVE."""
-  description: String!
-
-  """Link to the CVE details."""
-  detailsLink: String!
-
-  """EPSS percentile of the CVE (0-1)."""
-  epssPercentile: Float @deprecated(reason: "Use riskAssessment.epssPercentile instead.")
-
-  """EPSS score of the CVE (probability of exploitation)."""
-  epssScore: Float @deprecated(reason: "Use riskAssessment.epssScore instead.")
-
-  """Whether the CVE has a Known Exploited Vulnerability (KEV) entry."""
-  hasKevEntry: Boolean! @deprecated(reason: "Use riskAssessment.hasKevEntry instead.")
-
-  """The globally unique ID of the CVE."""
-  id: ID!
-
-  """The unique identifier of the CVE. E.g. CVE-****-****."""
-  identifier: String!
-
-  """Whether the CVE is known to be used in ransomware attacks."""
-  knownRansomwareUse: Boolean! @deprecated(reason: "Use riskAssessment.knownRansomwareUse instead.")
-
-  """Priority of the CVE based on threat intelligence signals."""
-  priority: CVEPriority! @deprecated(reason: "Use riskAssessment.priority instead.")
-
-  """Risk and threat intelligence signals used to prioritize the CVE."""
-  riskAssessment: VulnerabilityRiskAssessment!
-
-  """Severity of the CVE."""
-  severity: ImageVulnerabilitySeverity!
-
-  """Title of the CVE"""
-  title: String!
-
-  """
-  Affected workloads within the team selection of the CVE list, when applicable.
-  """
-  workloads(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """Further filter affected workloads."""
-    filter: CVEWorkloadsFilter
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-
-    """
-    Order all matching findings before pagination. Defaults to team ascending.
-    """
-    orderBy: CVEWorkloadOrder
-  ): WorkloadWithVulnerabilityConnection! @deprecated(reason: "Uses legacy v13s findings. Use vulnerabilityFindings filtered by vulnerabilityIdentifiers, with affectedWorkloads for distinct workloads or nodes for package findings.")
-}
-
-type CVEConnection {
-  """List of edges."""
-  edges: [CVEEdge!]!
-
-  """List of nodes."""
-  nodes: [CVE!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-type CVEEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor!
-
-  """The CVE."""
-  node: CVE!
-}
-
-"""Filter active CVEs."""
-input CVEFilter {
-  """
-  Operational priority. URGENT requires workload context and currently returns no CVEs.
-  """
-  priority: CVEPriority
-
-  """Only include CVEs affecting the selected teams."""
-  teamScope: TeamScopeInput
-}
-
-"""
-Distinct affected resources across the entire filtered selection, including suppressed findings.
-"""
-type CVEImpact {
-  """
-  Number of distinct container image references, identified by name and tag.
-  """
-  imageCount: Int!
-
-  """Number of distinct affected package identifiers."""
-  packageCount: Int!
-
-  """
-  Number of distinct workloads, regardless of how many packages are affected.
-  """
-  workloadCount: Int!
-}
-
-"""Ordering options when fetching CVEs."""
-input CVEOrder {
-  """The direction to order items by."""
-  direction: OrderDirection!
-
-  """The field to order items by."""
-  field: CVEOrderField!
-}
-
-enum CVEOrderField {
-  """Order by number of affected workloads."""
-  AFFECTED_WORKLOADS_COUNT
-
-  """Order by CVSS score."""
-  CVSS_SCORE
-
-  """Order by CVE identifier."""
-  IDENTIFIER
-
-  """Order by CVE priority derived from threat intelligence signals."""
-  PRIORITY
-
-  """Order by CVE severity."""
-  SEVERITY
-}
-
-"""Operational priority levels for vulnerabilities and CVEs."""
-enum CVEPriority {
-  """
-  Vulnerability has a critical or high severity and elevated EPSS percentile.
-  """
-  ELEVATED
-
-  """
-  Vulnerability is associated with ransomware or has a high EPSS percentile.
-  """
-  HIGH
-
-  """Vulnerability requires monitoring but no immediate action."""
-  MONITOR
-
-  """
-  Requires immediate action based on workload context, including internet exposure. Not assigned to CVEs at global scope; a KEV entry alone does not imply URGENT.
-  """
-  URGENT
-}
-
-"""Ordering options for workloads affected by a CVE."""
-input CVEWorkloadOrder {
-  """The direction to order findings by."""
-  direction: OrderDirection!
-
-  """The field to order findings by."""
-  field: CVEWorkloadOrderField!
-}
-
-"""Fields available for ordering workloads affected by a CVE."""
-enum CVEWorkloadOrderField {
-  """Workload environment."""
-  ENVIRONMENT
-
-  """Container image name and tag."""
-  IMAGE
-
-  """Affected package name."""
-  PACKAGE
-
-  """Whether the finding is suppressed."""
-  SUPPRESSED
-
-  """Owning team."""
-  TEAM
-
-  """Workload name."""
-  WORKLOAD
-}
-
-"""Filter workloads affected by a CVE."""
-input CVEWorkloadsFilter {
-  """Only include workloads in this environment."""
-  environmentName: String
-
-  """
-  Filter by team selection. Combined with teamSlugs, only teams matching both are included.
-  """
-  teamScope: TeamScopeInput
-
-  """Only include workloads owned by these teams."""
-  teamSlugs: [Slug!]
-}
-
 input ChangeDeploymentKeyInput {
   """The name of the team to update the deploy key for."""
   teamSlug: Slug!
@@ -2391,114 +2170,17 @@ type ContainerImage implements ActivityLogger & Node {
   """Digest of the container image, if present."""
   digest: String
 
-  """
-  Whether the image has a software bill of materials (SBOM) attached to it.
-  """
-  hasSBOM: Boolean! @deprecated(reason: "Uses legacy v13s SBOM status. Use Workload.vulnerabilityCoverage for v0s scan coverage; missing scan data does not mean a clean image.")
-
   """The globally unique ID of the container image node."""
   id: ID!
 
   """Name of the container image."""
   name: String!
 
-  """SBOM pipeline status and processing information for this image."""
-  sbom: ContainerImageSBOM! @deprecated(reason: "Uses legacy v13s pipeline metadata. Use Workload.vulnerabilityCoverage for v0s scan coverage; statuses are not equivalent.")
-
   """
   Tag of the container image. Empty when the image reference has no explicit tag,
   for example when it is referenced by digest only.
   """
   tag: String!
-
-  """Get the vulnerabilities of the image."""
-  vulnerabilities(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """Filter the vulnerabilities."""
-    filter: ImageVulnerabilityFilter
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-
-    """Ordering options for items returned from the connection."""
-    orderBy: ImageVulnerabilityOrder
-  ): ImageVulnerabilityConnection! @deprecated(reason: "Uses legacy v13s image findings. Use Workload.vulnerabilityFindings for v0s findings and workload-specific assessments.")
-
-  """Get the summary of the vulnerabilities of the image."""
-  vulnerabilitySummary: ImageVulnerabilitySummary @deprecated(reason: "Uses legacy v13s image counts. Use Workload.vulnerabilityOverview for v0s counts and coverage; counting semantics differ.")
-
-  """Workloads using this container image."""
-  workloadReferences(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-  ): ContainerImageWorkloadReferenceConnection! @deprecated(reason: "Uses legacy v13s image inventory. Use Team.workloads and inspect each workload's image for current image references.")
-}
-
-"""
-Legacy v13s SBOM metadata for a container image. Use Workload.vulnerabilityCoverage
-for v0s scan coverage; processing-start timestamps have no replacement.
-"""
-type ContainerImageSBOM implements Node {
-  """The globally unique ID of the container image SBOM node."""
-  id: ID!
-
-  """
-  The timestamp when SBOM processing started for this image.
-  Useful as a progress indicator when status is PROCESSING.
-  """
-  processingStartedAt: Time @deprecated(reason: "Legacy v13s processing-start timestamps are being retired without replacement.")
-
-  """The SBOM pipeline status."""
-  status: SBOMStatus! @deprecated(reason: "Uses legacy v13s pipeline status. Use Workload.vulnerabilityCoverage.status for v0s scan coverage; statuses are not equivalent.")
-}
-
-type ContainerImageWorkloadReference {
-  """The workload using the container image."""
-  workload: Workload!
-}
-
-type ContainerImageWorkloadReferenceConnection {
-  """List of edges."""
-  edges: [ContainerImageWorkloadReferenceEdge!]!
-
-  """List of nodes."""
-  nodes: [ContainerImageWorkloadReference!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-type ContainerImageWorkloadReferenceEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor!
-
-  """The workload reference."""
-  node: ContainerImageWorkloadReference!
 }
 
 type CostMonthlySummary {
@@ -3872,257 +3554,27 @@ type IDPortenAuthIntegration implements AuthIntegration {
   name: String!
 }
 
-"""
-A legacy v13s image finding. Use VulnerabilityFinding for workload-specific v0s findings.
-"""
-type ImageVulnerability implements Node {
-  """CVSS score of the vulnerability."""
-  cvssScore: Float @deprecated(reason: "Use riskAssessment.cvssScore instead.")
-
-  """Description of the vulnerability."""
-  description: String!
-
-  """EPSS percentile of the vulnerability (0-1)."""
-  epssPercentile: Float @deprecated(reason: "Use riskAssessment.epssPercentile instead.")
-
-  """EPSS score of the vulnerability."""
-  epssScore: Float @deprecated(reason: "Use riskAssessment.epssScore instead.")
-
-  """First known package version that contains a fix."""
-  fixVersion: String @deprecated(reason: "Use remediation.fixVersion instead.")
-
-  """Whether the vulnerability has a CISA KEV entry."""
-  hasKevEntry: Boolean! @deprecated(reason: "Use riskAssessment.hasKevEntry instead.")
-
-  """The globally unique ID of the image vulnerability node."""
-  id: ID!
-
-  """The unique identifier of the vulnerability. E.g. CVE-****-****."""
-  identifier: String!
-
-  """Whether the vulnerability has known ransomware use."""
-  knownRansomwareUse: Boolean! @deprecated(reason: "Use riskAssessment.knownRansomwareUse instead.")
-
-  """Latest available version of the package."""
-  latestVersion: String @deprecated(reason: "Use remediation.latestVersion instead.")
-
-  """Package name of the vulnerability."""
-  package: String!
-
-  """Priority of the vulnerability based on threat intelligence signals."""
-  priority: CVEPriority! @deprecated(reason: "Use riskAssessment.priority instead.")
-
-  """Package version information used to remediate the image vulnerability."""
-  remediation: VulnerabilityRemediation!
-
-  """
-  Risk and threat intelligence signals used to prioritize the image vulnerability.
-  """
-  riskAssessment: VulnerabilityRiskAssessment!
-
-  """Severity of the vulnerability."""
-  severity: ImageVulnerabilitySeverity!
-
-  """Timestamp of when the vulnerability got its current severity."""
-  severitySince: Time
-  suppression: ImageVulnerabilitySuppression
-
-  """Link to the vulnerability details."""
-  vulnerabilityDetailsLink: String!
-}
-
-type ImageVulnerabilityConnection {
-  """List of edges."""
-  edges: [ImageVulnerabilityEdge!]!
-
-  """
-  Facets over all matching findings, ignoring pagination and respecting the current filter.
-  """
-  facets: ImageVulnerabilityFacets
-
-  """List of nodes."""
-  nodes: [ImageVulnerability!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-type ImageVulnerabilityEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor!
-
-  """The image vulnerability."""
-  node: ImageVulnerability!
-}
-
-"""
-Distribution counts over all matching image findings, ignoring pagination and respecting the current filter.
-"""
-type ImageVulnerabilityFacets {
-  """Distribution of matching findings by PURL type."""
-  packageTypes: [StringFacetItem!]!
-}
-
-"""Input for filtering image vulnerabilities."""
-input ImageVulnerabilityFilter {
-  """
-  Only return vulnerabilities with (true) or without (false) a CISA Known
-  Exploited Vulnerabilities (KEV) catalog entry.
-  """
-  hasKevEntry: Boolean
-
-  """
-  Only return vulnerabilities for this PURL type, for example maven or npm.
-  Omit to include all package types.
-  """
-  packageType: String
-
-  """
-  Only return vulnerabilities whose priority is exactly one of the given values.
-  URGENT is workload-contextual and cannot be resolved at image scope, so
-  including it in this set is rejected as an error.
-  """
-  priorities: [CVEPriority!]
-
-  """Only return vulnerabilities with the given severity."""
-  severity: ImageVulnerabilitySeverity
-  severitySince: Time
-}
-
-type ImageVulnerabilityHistory {
-  """Vulnerability summary samples."""
-  samples: [ImageVulnerabilitySample!]!
-}
-
-"""Ordering options when fetching teams."""
-input ImageVulnerabilityOrder {
-  """The direction to order items by."""
-  direction: OrderDirection!
-
-  """The field to order items by."""
-  field: ImageVulnerabilityOrderField!
-}
-
-enum ImageVulnerabilityOrderField {
-  """Order by vulnerability identifier."""
-  IDENTIFIER
-
-  """Order by affected package name."""
-  PACKAGE
-
-  """
-  Order by vulnerability priority derived from threat intelligence signals.
-  """
-  PRIORITY
-
-  """Order by vulnerability severity."""
-  SEVERITY
-
-  """Order by when the vulnerability received its current severity."""
-  SEVERITY_SINCE
-
-  """Order by suppression state."""
-  STATE
-
-  """Order by whether the vulnerability is suppressed."""
-  SUPPRESSED
-}
-
-type ImageVulnerabilitySample {
-  """Timestamp of the vulnerability summary."""
-  date: Time!
-
-  """The historic image vulnerability summary"""
-  summary: ImageVulnerabilitySummary!
-}
-
+"""Severity recorded in a historical image vulnerability activity entry."""
 enum ImageVulnerabilitySeverity {
+  """Critical severity."""
   CRITICAL
+
+  """High severity."""
   HIGH
+
+  """Low severity."""
   LOW
+
+  """Medium severity."""
   MEDIUM
+
+  """No severity was assigned."""
   UNASSIGNED
 }
 
-type ImageVulnerabilitySummary {
-  """Vulnerability counts grouped by operational priority."""
-  countsByPriority: ImageVulnerabilitySummaryCountsByPriority!
-
-  """Vulnerability counts grouped by severity."""
-  countsBySeverity: ImageVulnerabilitySummaryCountsBySeverity!
-
-  """Number of vulnerabilities with severity CRITICAL."""
-  critical: Int! @deprecated(reason: "Use countsBySeverity.critical instead.")
-
-  """Number of vulnerabilities with severity HIGH."""
-  high: Int! @deprecated(reason: "Use countsBySeverity.high instead.")
-
-  """Timestamp of the last update of the vulnerability summary."""
-  lastUpdated: Time
-
-  """Number of vulnerabilities with severity LOW."""
-  low: Int! @deprecated(reason: "Use countsBySeverity.low instead.")
-
-  """Number of vulnerabilities with severity MEDIUM."""
-  medium: Int! @deprecated(reason: "Use countsBySeverity.medium instead.")
-
-  """Risk score of the image."""
-  riskScore: Int! @deprecated(reason: "Legacy v13s risk scores are being retired without replacement.")
-
-  """
-  When set, the vulnerability counts are sourced from this older image tag because
-  no summary exists yet for the requested tag (e.g. a newly deployed image that is
-  still being scanned). The value is the tag the stale data originates from.
-  """
-  staleImageTag: String
-
-  """Total number of vulnerabilities."""
-  total: Int!
-
-  """Number of vulnerabilities with severity UNASSIGNED."""
-  unassigned: Int! @deprecated(reason: "Use countsBySeverity.unassigned instead.")
-}
-
-"""Vulnerability counts grouped by operational priority."""
-type ImageVulnerabilitySummaryCountsByPriority {
-  """Vulnerabilities with elevated exploitation risk."""
-  elevatedRisk: Int!
-
-  """Vulnerabilities with strong exploitation indicators."""
-  highRisk: Int!
-
-  """
-  Number of vulnerabilities with a CISA Known Exploited Vulnerabilities (KEV) entry.
-  """
-  knownExploited: Int!
-
-  """Vulnerabilities that should be monitored."""
-  monitor: Int!
-
-  """
-  Deprecated. Always 0 at image and summary scope; use knownExploited for the KEV count.
-  """
-  urgent: Int! @deprecated(reason: "Always 0 at image and summary scope. Use knownExploited for the KEV count.")
-}
-
-"""Vulnerability counts grouped by severity."""
-type ImageVulnerabilitySummaryCountsBySeverity {
-  """Number of vulnerabilities with severity CRITICAL."""
-  critical: Int!
-
-  """Number of vulnerabilities with severity HIGH."""
-  high: Int!
-
-  """Number of vulnerabilities with severity LOW."""
-  low: Int!
-
-  """Number of vulnerabilities with severity MEDIUM."""
-  medium: Int!
-
-  """Number of vulnerabilities with severity UNASSIGNED."""
-  unassigned: Int!
-}
-
+"""
+Suppression details recorded in historical image vulnerability activity.
+"""
 type ImageVulnerabilitySuppression {
   """The reason for the suppression of the vulnerability."""
   reason: String!
@@ -4131,6 +3583,9 @@ type ImageVulnerabilitySuppression {
   state: ImageVulnerabilitySuppressionState!
 }
 
+"""
+Suppression state recorded in a historical image vulnerability activity entry.
+"""
 enum ImageVulnerabilitySuppressionState {
   """Vulnerability is marked as false positive."""
   FALSE_POSITIVE
@@ -4561,12 +4016,6 @@ type Job implements ActivityLogger & Node & Workload {
   """The container image of the job."""
   image: ContainerImage!
 
-  """Get the vulnerability summary history for job."""
-  imageVulnerabilityHistory(
-    """Get vulnerability summary from given date until today."""
-    from: Date!
-  ): ImageVulnerabilityHistory! @deprecated(reason: "Legacy v13s vulnerability history is being retired without replacement.")
-
   """Issues that affect the job."""
   issues(
     """Get items after this cursor."""
@@ -4739,9 +4188,6 @@ type Job implements ActivityLogger & Node & Workload {
     """
     orderBy: VulnerabilityFindingOrder
   ): VulnerabilityFindingConnection!
-
-  """Get the mean time to fix history for a job."""
-  vulnerabilityFixHistory(from: Date!): VulnerabilityFixHistory! @deprecated(reason: "Legacy v13s mean-time-to-fix history is being retired without replacement.")
 
   """
   Server-aggregated counts for this job's current image. Missing or outdated scan inventory gives zero known findings and PENDING coverage, not a clean result.
@@ -5904,7 +5350,7 @@ type Mutation {
   deleteValkey(input: DeleteValkeyInput!): DeleteValkeyPayload!
 
   """
-  Delete workload assessments atomically. Requires assessment migration and enabled v0s writes for the tenant. Do not combine v0s reads with legacy assessment writes.
+  Delete workload assessments atomically. Requires permission to update vulnerability assessments for the team.
   """
   deleteVulnerabilitySuppressions(
     """The team and assessments to delete."""
@@ -5985,7 +5431,7 @@ type Mutation {
   setTeamMemberRole(input: SetTeamMemberRoleInput!): SetTeamMemberRolePayload!
 
   """
-  Set workload assessments atomically. Requires assessment migration and enabled v0s writes for the tenant. Do not combine v0s reads with legacy assessment writes.
+  Set workload assessments atomically. Requires permission to update vulnerability assessments for the team.
   """
   setVulnerabilitySuppressions(
     """The team and assessments to update."""
@@ -6022,12 +5468,6 @@ type Mutation {
 
   """Update a value within a config."""
   updateConfigValue(input: UpdateConfigValueInput!): UpdateConfigValuePayload!
-
-  """
-  Updates a vulnerability
-  This mutation is currently unstable and may change in the future.
-  """
-  updateImageVulnerability(input: UpdateImageVulnerabilityInput!): UpdateImageVulnerabilityPayload! @deprecated(reason: "Uses legacy v13s assessments. Use setVulnerabilitySuppressions and deleteVulnerabilitySuppressions only after assessments are migrated and v0s writes are enabled for the tenant.")
 
   """
   Update specific fields on a job. Only provided fields are applied.
@@ -7563,36 +7003,6 @@ type Query {
   """Get current prices for resources."""
   currentUnitPrices: CurrentUnitPrices!
 
-  """Get a specific CVE by its identifier."""
-  cve(identifier: String!): CVE! @deprecated(reason: "Uses legacy v13s data. Use Query.vulnerability(identifier:) for v0s advisory details.")
-
-  """List active CVEs for workloads in all environments."""
-  cves(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """
-    Filter CVEs before pagination. Totals cover the entire filtered selection.
-    """
-    filter: CVEFilter
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-
-    """Ordering options for items returned from the connection."""
-    orderBy: CVEOrder
-  ): CVEConnection! @deprecated(reason: "Uses legacy v13s data. Use Query.vulnerabilityFindings.vulnerabilities for v0s vulnerability groups and counts.")
-
   """Get a list of deployments."""
   deployments(
     """Get items after this cursor."""
@@ -7649,12 +7059,6 @@ type Query {
     """Get the last n items in the connection."""
     last: Int
   ): WebhookSubscriptionConnection!
-
-  """Get the vulnerability summary history for all teams."""
-  imageVulnerabilityHistory(
-    """Get vulnerability summary from given date until today."""
-    from: Date!
-  ): ImageVulnerabilityHistory! @deprecated(reason: "Legacy v13s vulnerability history is being retired without replacement.")
 
   """
   Issues across teams in the tenant, ordered by severity unless otherwise specified.
@@ -7894,40 +7298,6 @@ type Query {
     """
     orderBy: VulnerabilityFindingOrder
   ): VulnerabilityFindingConnection!
-
-  """Get the mean time to fix history for all teams."""
-  vulnerabilityFixHistory(from: Date!): VulnerabilityFixHistory! @deprecated(reason: "Legacy v13s mean-time-to-fix history is being retired without replacement.")
-
-  """List per-workload vulnerability summaries across all teams."""
-  vulnerabilitySummaries(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """Filter workload vulnerability summaries across all teams."""
-    filter: TenantVulnerabilitySummaryFilter
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-
-    """Order workload vulnerability summaries across all teams."""
-    orderBy: VulnerabilitySummaryOrder
-  ): WorkloadVulnerabilitySummaryConnection! @deprecated(reason: "Uses legacy v13s data. Use Query.vulnerabilityFindings.affectedWorkloads with Workload.vulnerabilityOverview for affected workloads, or Team.workloads for the complete inventory.")
-
-  """Get the vulnerability summary for the tenant."""
-  vulnerabilitySummary(
-    """Filter the aggregate."""
-    filter: TenantVulnerabilitySummaryFilter
-  ): TenantVulnerabilitySummary! @deprecated(reason: "Uses legacy v13s data. Use Query.vulnerabilityFindings.summary for v0s counts and coverage; counting semantics differ.")
 
   """
   Current assessments for existing workloads, including assessments without active findings.
@@ -8666,21 +8036,6 @@ type RoleRevokedUserSyncLogEntry implements Node & UserSyncLogEntry {
 
   """The name of the user that got a role revoked."""
   userName: String!
-}
-
-"""The SBOM pipeline status for an image or workload."""
-enum SBOMStatus {
-  """SBOM generation failed."""
-  FAILED
-
-  """No SBOM is available for this image or workload."""
-  NO_SBOM
-
-  """SBOM generation is in progress."""
-  PROCESSING
-
-  """SBOM data is available."""
-  READY
 }
 
 enum ScalingDirection {
@@ -10408,12 +9763,6 @@ type Team implements ActivityLogger & Node {
   """The globally unique ID of the team."""
   id: ID!
 
-  """Get the vulnerability summary history for team."""
-  imageVulnerabilityHistory(
-    """Get vulnerability summary from given date until today."""
-    from: Date!
-  ): ImageVulnerabilityHistory! @deprecated(reason: "Legacy v13s vulnerability history is being retired without replacement.")
-
   """Overall inventory of resources for the team."""
   inventoryCounts: TeamInventoryCounts!
 
@@ -10739,42 +10088,6 @@ type Team implements ActivityLogger & Node {
     """
     orderBy: VulnerabilityFindingOrder
   ): VulnerabilityFindingConnection!
-
-  """Get the mean time to fix history for a team."""
-  vulnerabilityFixHistory(from: Date!): VulnerabilityFixHistory! @deprecated(reason: "Legacy v13s mean-time-to-fix history is being retired without replacement.")
-
-  """Fetch vulnerability summaries for workloads in the team."""
-  vulnerabilitySummaries(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """
-    Filter workload vulnerability summaries by environment, priority, KEV or user labels.
-    """
-    filter: TeamVulnerabilitySummaryFilter
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-
-    """Ordering options for items returned from the connection."""
-    orderBy: VulnerabilitySummaryOrder
-  ): WorkloadVulnerabilitySummaryConnection! @deprecated(reason: "Uses legacy v13s data. Use Team.workloads with Workload.vulnerabilityOverview for v0s counts and coverage.")
-
-  """Get the legacy vulnerability summary for the team."""
-  vulnerabilitySummary(
-    """Filter the aggregate by environment, priority, KEV or user labels."""
-    filter: TeamVulnerabilitySummaryFilter
-  ): TeamVulnerabilitySummary! @deprecated(reason: "Uses legacy v13s data. Use Team.vulnerabilityFindings.summary for v0s counts and coverage; counting semantics differ.")
 
   """Current assessments for existing workloads in this team."""
   vulnerabilitySuppressions(
@@ -11367,13 +10680,6 @@ input TeamFilter {
 
   """Filter by team selection."""
   teamScope: TeamScopeInput
-
-  """
-  Filter by the team's highest operational vulnerability priority across all environments.
-  Groups are mutually exclusive. Without orderBy, teams are ordered by the group's
-  finding count descending, then slug ascending. Missing summaries produce an error.
-  """
-  vulnerabilityPriorityGroup: TeamVulnerabilityPriorityGroup
 }
 
 type TeamGitHubTeam {
@@ -11705,40 +11011,8 @@ enum TeamOrderField {
   """The team's accumulated cost over the last 12 months"""
   ACCUMULATED_COST
 
-  """
-  The accumulated number of critical vulnerabilities of the teams workloads.
-  """
-  CRITICAL_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
-
-  """The accumulated number of high vulnerabilities of the teams workloads."""
-  HIGH_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
-
-  """
-  The accumulated number of known exploited vulnerabilities (KEV) of the teams workloads.
-  """
-  KNOWN_EXPLOITED_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s KEV counts; no replacement team ordering is provided.")
-
-  """The accumulated number of low vulnerabilities of the teams workloads."""
-  LOW_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
-
-  """
-  The accumulated number of medium vulnerabilities of the teams workloads.
-  """
-  MEDIUM_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
-
-  """The accumulated risk score of the teams workloads."""
-  RISK_SCORE @deprecated(reason: "Legacy v13s risk-score ordering is being retired without replacement.")
-
-  """The team's software bill of materials (SBOM) coverage."""
-  SBOM_COVERAGE @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary.coverage for v0s coverage; no replacement team ordering is provided.")
-
   """The unique slug of the team."""
   SLUG
-
-  """
-  The accumulated number of unassigned vulnerabilities of the teams workloads.
-  """
-  UNASSIGNED_VULNERABILITIES @deprecated(reason: "Legacy v13s team ordering is being retired. Read Team.vulnerabilityFindings.summary for v0s counts; no replacement team ordering is provided.")
 
   """
   Unique known exploited vulnerabilities. Teams without scanned workloads sort last in both directions.
@@ -11905,139 +11179,6 @@ input TeamVulnerabilityFindingsFilter {
   vulnerabilityIdentifiers: [String!]
 }
 
-"""
-Mutually exclusive groups based on the highest operational vulnerability priority.
-"""
-enum TeamVulnerabilityPriorityGroup {
-  """No high-risk findings and at least one elevated-risk finding."""
-  ELEVATED
-
-  """At least one high-risk finding."""
-  HIGH
-
-  """
-  No high-risk or elevated-risk findings and at least one monitor finding.
-  """
-  MONITOR
-
-  """
-  A valid summary confirms no high-risk, elevated-risk or monitor findings.
-  """
-  NONE
-}
-
-enum TeamVulnerabilityRiskScoreTrend {
-  """Risk score is decreasing."""
-  DOWN
-
-  """Risk score is not changing."""
-  FLAT
-
-  """Risk score is increasing."""
-  UP
-}
-
-type TeamVulnerabilitySummary {
-  """Vulnerability counts grouped by operational priority."""
-  countsByPriority: ImageVulnerabilitySummaryCountsByPriority!
-
-  """Vulnerability counts grouped by severity."""
-  countsBySeverity: ImageVulnerabilitySummaryCountsBySeverity!
-
-  """Coverage of the team."""
-  coverage: Float!
-
-  """Number of vulnerabilities with severity CRITICAL."""
-  critical: Int! @deprecated(reason: "Use countsBySeverity.critical instead.")
-
-  """
-  Number of workloads whose highest vulnerability priority is ELEVATED.
-  
-  Counts workloads, not findings. Use countsByPriority.elevatedRisk for the
-  number of findings. Each workload is counted under exactly one priority, and
-  workloads without unsuppressed findings are not counted at all, so these
-  counts do not necessarily sum to the total number of workloads.
-  """
-  elevatedWorkloadCount: Int!
-
-  """Number of vulnerabilities with severity HIGH."""
-  high: Int! @deprecated(reason: "Use countsBySeverity.high instead.")
-
-  """
-  Number of workloads whose highest vulnerability priority is HIGH.
-  
-  Counts workloads, not findings. Use countsByPriority.highRisk for the number
-  of findings. Each workload is counted under exactly one priority, and
-  workloads without unsuppressed findings are not counted at all, so these
-  counts do not necessarily sum to the total number of workloads.
-  """
-  highWorkloadCount: Int!
-
-  """Timestamp of the last update of the vulnerability summary."""
-  lastUpdated: Time
-
-  """Number of vulnerabilities with severity LOW."""
-  low: Int! @deprecated(reason: "Use countsBySeverity.low instead.")
-
-  """Number of vulnerabilities with severity MEDIUM."""
-  medium: Int! @deprecated(reason: "Use countsBySeverity.medium instead.")
-
-  """
-  Number of workloads whose highest vulnerability priority is MONITOR.
-  
-  Counts workloads, not findings. Use countsByPriority.monitor for the number
-  of findings. Each workload is counted under exactly one priority, and
-  workloads without unsuppressed findings are not counted at all, so these
-  counts do not necessarily sum to the total number of workloads.
-  """
-  monitorWorkloadCount: Int!
-
-  """Risk score of the team."""
-  riskScore: Int! @deprecated(reason: "Legacy v13s risk scores are being retired without replacement.")
-
-  """
-  Trend of vulnerability status for the whole team. Not affected by the vulnerabilitySummary filter.
-  """
-  riskScoreTrend: TeamVulnerabilityRiskScoreTrend! @deprecated(reason: "Legacy v13s risk-score trends are being retired without replacement.")
-
-  """Number of workloads with a software bill of materials (SBOM) attached."""
-  sbomCount: Int!
-
-  """Number of vulnerabilities with severity UNASSIGNED."""
-  unassigned: Int! @deprecated(reason: "Use countsBySeverity.unassigned instead.")
-}
-
-"""Input for filtering team vulnerability summaries."""
-input TeamVulnerabilitySummaryFilter {
-  """Only return vulnerability summaries for the given environment."""
-  environmentName: String
-
-  """
-  Only return vulnerability summaries with (true) or without (false) at least
-  one CISA Known Exploited Vulnerabilities (KEV) catalog entry.
-  """
-  hasKevEntry: Boolean
-
-  """
-  Match all user-label filters for team vulnerability summaries and their aggregate.
-  An omitted value matches any value; an empty string matches only an empty value.
-  """
-  labels: [LabelFilter!]
-
-  """
-  Only return vulnerability summaries whose highest priority is exactly one of
-  the given values. URGENT is workload-contextual and cannot be resolved at
-  summary scope, so including it in this set is rejected as an error.
-  """
-  priorities: [CVEPriority!]
-
-  """
-  Deprecated. Use priorities instead. When set, this is treated as a
-  single-element priorities list. Ignored if priorities is also set.
-  """
-  priority: CVEPriority
-}
-
 """Filter current assessments belonging to this team."""
 input TeamVulnerabilitySuppressionsFilter {
   """Match an image repository name."""
@@ -12054,9 +11195,6 @@ input TeamWorkloadsFilter {
 
   """Filter by user-defined labels. All listed labels must match."""
   labels: [LabelFilter!]
-
-  """Only return workloads with the given SBOM pipeline status."""
-  sbomStatus: SBOMStatus
 
   """Only return workloads with one of these vulnerability scan statuses."""
   vulnerabilityCoverageStatuses: [VulnerabilityCoverageStatus!]
@@ -12104,63 +11242,6 @@ input TenantIssueFilter {
 
   """Filter by severity."""
   severity: Severity
-
-  """Filter by team selection."""
-  teamScope: TeamScopeInput
-}
-
-type TenantVulnerabilitySummary {
-  """Vulnerability counts grouped by operational priority."""
-  countsByPriority: ImageVulnerabilitySummaryCountsByPriority!
-
-  """Vulnerability counts grouped by severity."""
-  countsBySeverity: ImageVulnerabilitySummaryCountsBySeverity!
-
-  """SBOM Coverage of the tenant."""
-  coverage: Float!
-
-  """Number of vulnerabilities with severity CRITICAL."""
-  critical: Int! @deprecated(reason: "Use countsBySeverity.critical instead.")
-
-  """Number of vulnerabilities with severity HIGH."""
-  high: Int! @deprecated(reason: "Use countsBySeverity.high instead.")
-
-  """Timestamp of the last update of the vulnerability summary."""
-  lastUpdated: Time
-
-  """Number of vulnerabilities with severity LOW."""
-  low: Int! @deprecated(reason: "Use countsBySeverity.low instead.")
-
-  """Number of vulnerabilities with severity MEDIUM."""
-  medium: Int! @deprecated(reason: "Use countsBySeverity.medium instead.")
-
-  """Risk score of the tenant."""
-  riskScore: Int! @deprecated(reason: "Legacy v13s risk scores are being retired without replacement.")
-
-  """Number of workloads with a software bill of materials (SBOM) attached."""
-  sbomCount: Int!
-
-  """Number of vulnerabilities with severity UNASSIGNED."""
-  unassigned: Int! @deprecated(reason: "Use countsBySeverity.unassigned instead.")
-}
-
-"""Input for filtering vulnerability summaries across all teams."""
-input TenantVulnerabilitySummaryFilter {
-  """Only include workloads in this environment."""
-  environmentName: String
-
-  """
-  Only return vulnerability summaries with (true) or without (false) at least
-  one CISA Known Exploited Vulnerabilities (KEV) catalog entry.
-  """
-  hasKevEntry: Boolean
-
-  """
-  Only return vulnerability summaries whose highest priority is exactly one of
-  the given values. URGENT is workload-contextual and cannot be resolved at
-  summary scope, so including it in this set is rejected as an error.
-  """
-  priorities: [CVEPriority!]
 
   """Filter by team selection."""
   teamScope: TeamScopeInput
@@ -12618,25 +11699,6 @@ input UpdateConfigValueInput {
 type UpdateConfigValuePayload {
   """The updated config."""
   config: Config
-}
-
-input UpdateImageVulnerabilityInput {
-  """The reason for suppressing the vulnerability."""
-  reason: String!
-
-  """New state of the vulnerability."""
-  state: ImageVulnerabilitySuppressionState
-
-  """Should the vulnerability be suppressed."""
-  suppress: Boolean!
-
-  """The id of the vulnerability to suppress."""
-  vulnerabilityID: ID!
-}
-
-type UpdateImageVulnerabilityPayload {
-  """The vulnerability updated."""
-  vulnerability: ImageVulnerability
 }
 
 input UpdateJobInput {
@@ -13850,6 +12912,7 @@ type Vulnerability implements Node {
   title: String!
 }
 
+"""Details recorded when an image vulnerability assessment changed."""
 type VulnerabilityActivityLogEntryData {
   """The unique identifier of the vulnerability. E.g. CVE-****-****."""
   identifier: String!
@@ -14225,36 +13288,6 @@ type VulnerabilityFixAvailabilityCounts {
   withoutFix: Int!
 }
 
-"""Trend of mean time to fix vulnerabilities grouped by severity."""
-type VulnerabilityFixHistory {
-  """Mean time to fix samples."""
-  samples: [VulnerabilityFixSample!]!
-}
-
-"""One MTTR sample for a severity at a point in time."""
-type VulnerabilityFixSample {
-  """Snapshot date of the sample."""
-  date: Time!
-
-  """Mean time to fix in days."""
-  days: Int!
-
-  """Earliest time a vulnerability was fixed in this sample."""
-  firstFixedAt: Time
-
-  """Number of vulnerabilities fixed in this sample."""
-  fixedCount: Int!
-
-  """Latest time a vulnerability was fixed in this sample."""
-  lastFixedAt: Time
-
-  """Severity of vulnerabilities in this sample."""
-  severity: ImageVulnerabilitySeverity!
-
-  """Total number of workloads with this severity of vulnerabilities."""
-  totalWorkloads: Int!
-}
-
 """A container image identified by repository name and manifest digest."""
 type VulnerabilityImage {
   """The immutable manifest digest."""
@@ -14339,44 +13372,6 @@ enum VulnerabilityOverviewOrderField {
 }
 
 """
-Package version information that helps remediate an image vulnerability.
-"""
-type VulnerabilityRemediation {
-  """First known package version that contains a fix."""
-  fixVersion: String
-
-  """
-  Latest available version of the package, which may include changes beyond the fix.
-  """
-  latestVersion: String
-}
-
-"""
-Threat intelligence and scoring signals used to prioritize a vulnerability.
-"""
-type VulnerabilityRiskAssessment {
-  """CVSS score of the vulnerability."""
-  cvssScore: Float
-
-  """EPSS percentile of the vulnerability as a percentage (0-100)."""
-  epssPercentile: Float
-
-  """EPSS score, representing the estimated probability of exploitation."""
-  epssScore: Float
-
-  """
-  Whether the vulnerability has a CISA Known Exploited Vulnerabilities (KEV) entry.
-  """
-  hasKevEntry: Boolean!
-
-  """Whether the vulnerability is known to be used in ransomware attacks."""
-  knownRansomwareUse: Boolean!
-
-  """Operational priority derived from the available risk signals."""
-  priority: CVEPriority!
-}
-
-"""
 Counts across a filtered workload selection. These scoped statistics have no independent identity.
 """
 type VulnerabilitySelectionSummary {
@@ -14448,70 +13443,6 @@ type VulnerabilitySeverityCounts {
 
   """Items without a recognized severity."""
   unknown: Int!
-}
-
-"""Ordering options when fetching vulnerability summaries for workloads."""
-input VulnerabilitySummaryOrder {
-  """The direction to order items by."""
-  direction: OrderDirection!
-
-  """The field to order items by."""
-  field: VulnerabilitySummaryOrderByField!
-}
-
-enum VulnerabilitySummaryOrderByField {
-  """Order by the name of the environment the workload is deployed in."""
-  ENVIRONMENT
-
-  """Order by name."""
-  NAME
-
-  """
-  Order by the number of elevated-risk vulnerabilities.
-  
-  Elevated-risk vulnerabilities are lower priority than high-risk, but still
-  have meaningful exploitation risk signals.
-  """
-  VULNERABILITY_PRIORITY_ELEVATED_RISK
-
-  """
-  Order by the number of high-risk vulnerabilities.
-  
-  High-risk vulnerabilities are not known exploited, but have strong
-  exploitation indicators such as known ransomware use or very high EPSS.
-  """
-  VULNERABILITY_PRIORITY_HIGH_RISK
-
-  """
-  Order by the number of monitor vulnerabilities.
-  
-  Monitor vulnerabilities should be tracked, but do not currently indicate the
-  same operational urgency as the higher priority buckets.
-  """
-  VULNERABILITY_PRIORITY_MONITOR
-
-  """
-  Deprecated. URGENT requires workload internet exposure and cannot be ordered at summary scope.
-  """
-  VULNERABILITY_PRIORITY_URGENT @deprecated(reason: "Backed by a count that is always 0. URGENT requires workload internet exposure, so ordering by this value has no effect and falls back to a stable name sort.")
-
-  """Order by risk score."""
-  VULNERABILITY_RISK_SCORE
-
-  """Order by vulnerability severity critical."""
-  VULNERABILITY_SEVERITY_CRITICAL
-
-  """Order by vulnerability severity high."""
-  VULNERABILITY_SEVERITY_HIGH
-
-  """Order by vulnerability severity low."""
-  VULNERABILITY_SEVERITY_LOW
-
-  """Order by vulnerability severity medium."""
-  VULNERABILITY_SEVERITY_MEDIUM
-
-  """Order by vulnerability severity unassigned."""
-  VULNERABILITY_SEVERITY_UNASSIGNED
 }
 
 """
@@ -14686,6 +13617,7 @@ enum VulnerabilitySuppressionState {
   NOT_AFFECTED
 }
 
+"""A historical update to an image vulnerability assessment."""
 type VulnerabilityUpdatedActivityLogEntry implements ActivityLogEntry & Node {
   """
   The identity of the actor who performed the action. The value is either the name of a service account, or the email address of a user.
@@ -15327,12 +14259,6 @@ interface Workload implements ActivityLogger & Node {
   """The container image of the workload."""
   image: ContainerImage!
 
-  """Get the vulnerability summary history for workload."""
-  imageVulnerabilityHistory(
-    """Get vulnerability summary from given date until today."""
-    from: Date!
-  ): ImageVulnerabilityHistory! @deprecated(reason: "Legacy v13s vulnerability history is being retired without replacement.")
-
   """Issues that affect the workload."""
   issues(
     """Get items after this cursor."""
@@ -15480,9 +14406,6 @@ interface Workload implements ActivityLogger & Node {
     """
     orderBy: VulnerabilityFindingOrder
   ): VulnerabilityFindingConnection!
-
-  """Get the mean time to fix history for a workload."""
-  vulnerabilityFixHistory(from: Date!): VulnerabilityFixHistory! @deprecated(reason: "Legacy v13s mean-time-to-fix history is being retired without replacement.")
 
   """
   Server-aggregated counts for this workload's current image. Missing or outdated scan inventory gives zero known findings and PENDING coverage, not a clean result.
@@ -15682,35 +14605,11 @@ enum WorkloadOrderField {
   """Order by the name of the environment the workload is deployed in."""
   ENVIRONMENT
 
-  """Order by whether the workload has a software bill of materials (SBOM)"""
-  HAS_SBOM @deprecated(reason: "Legacy v13s SBOM ordering is being retired without replacement. Read Workload.vulnerabilityCoverage or filter with TeamWorkloadsFilter.vulnerabilityCoverageStatuses.")
-
   """Order workloads by issue severity"""
   ISSUES
 
   """Order by name."""
   NAME
-
-  """Order by the last time the vulnerabilities were scanned."""
-  VULNERABILITY_LAST_SCANNED @deprecated(reason: "Legacy v13s scan-time ordering is being retired without replacement. Read Workload.vulnerabilityCoverage.scannedAt for the v0s scan time.")
-
-  """Order by risk score"""
-  VULNERABILITY_RISK_SCORE @deprecated(reason: "Legacy v13s risk-score ordering is being retired without replacement.")
-
-  """Order apps by vulnerability severity critical"""
-  VULNERABILITY_SEVERITY_CRITICAL @deprecated(reason: "Legacy v13s finding-count ordering. Use VULNERABILITY_UNIQUE_CRITICAL for v0s unique-vulnerability ordering; counting semantics differ.")
-
-  """Order apps by vulnerability severity high"""
-  VULNERABILITY_SEVERITY_HIGH @deprecated(reason: "Legacy v13s finding-count ordering. Use VULNERABILITY_UNIQUE_HIGH for v0s unique-vulnerability ordering; counting semantics differ.")
-
-  """Order apps by vulnerability severity low"""
-  VULNERABILITY_SEVERITY_LOW @deprecated(reason: "Legacy v13s finding-count ordering. Use VULNERABILITY_UNIQUE_LOW for v0s unique-vulnerability ordering; counting semantics differ.")
-
-  """Order apps by vulnerability severity medium"""
-  VULNERABILITY_SEVERITY_MEDIUM @deprecated(reason: "Legacy v13s finding-count ordering. Use VULNERABILITY_UNIQUE_MEDIUM for v0s unique-vulnerability ordering; counting semantics differ.")
-
-  """Order apps by vulnerability severity unassigned"""
-  VULNERABILITY_SEVERITY_UNASSIGNED @deprecated(reason: "Legacy v13s finding-count ordering. Use VULNERABILITY_UNIQUE_UNKNOWN for v0s unique-vulnerability ordering; counting semantics differ.")
 
   """
   Order by unique critical vulnerabilities in the current scan, using filter.vulnerabilityFilter. Incomplete scans are first in both directions; ties use name, environment and workload type ascending.
@@ -15976,42 +14875,6 @@ input WorkloadVulnerabilityOverviewFilter {
 }
 
 """
-A legacy v13s workload summary. Use Workload.vulnerabilityOverview for v0s data.
-"""
-type WorkloadVulnerabilitySummary implements Node {
-  """True if the workload has a software bill of materials (SBOM) attached."""
-  hasSBOM: Boolean! @deprecated(reason: "Uses legacy v13s SBOM status. Use Workload.vulnerabilityCoverage for v0s scan coverage; statuses are not equivalent.")
-
-  """The globally unique ID of the workload vulnerability summary node."""
-  id: ID!
-
-  """The vulnerability summary for the workload."""
-  summary: ImageVulnerabilitySummary!
-
-  """The workload"""
-  workload: Workload!
-}
-
-type WorkloadVulnerabilitySummaryConnection {
-  """List of edges."""
-  edges: [WorkloadVulnerabilitySummaryEdge!]!
-
-  """List of nodes."""
-  nodes: [WorkloadVulnerabilitySummary!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-type WorkloadVulnerabilitySummaryEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor!
-
-  """The workload vulnerability summary."""
-  node: WorkloadVulnerabilitySummary!
-}
-
-"""
 A problem detected while running the workload.
 Repeated occurrences of the same problem are combined into a single event.
 """
@@ -16079,40 +14942,4 @@ enum WorkloadWarningEventKind {
   The instance could not be started, for example because of missing configuration.
   """
   START_FAILED
-}
-
-"""A workload affected by a specific vulnerability."""
-type WorkloadWithVulnerability implements Node {
-  """The globally unique ID of the workload vulnerability node."""
-  id: ID!
-
-  """The vulnerability affecting the workload."""
-  vulnerability: ImageVulnerability!
-
-  """The workload affected by the vulnerability."""
-  workload: Workload!
-}
-
-type WorkloadWithVulnerabilityConnection {
-  """List of edges."""
-  edges: [WorkloadWithVulnerabilityEdge!]!
-
-  """
-  Distinct affected resource counts across all matching findings, not just this page. Null when the counts are unavailable, such as on a page past the last finding.
-  """
-  impact: CVEImpact
-
-  """List of nodes."""
-  nodes: [WorkloadWithVulnerability!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-type WorkloadWithVulnerabilityEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor!
-
-  """The vulnerability."""
-  node: WorkloadWithVulnerability!
 }
