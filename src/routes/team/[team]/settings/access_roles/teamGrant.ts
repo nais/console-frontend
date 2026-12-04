@@ -1,0 +1,76 @@
+import { TeamAccessNodeStore, TeamAccessPermissionsStore, TeamGrantStore } from '$houdini';
+import { AccessGrantScope } from '$houdini/graphql/enums';
+import { error, type LoadEvent, type RequestEvent } from '@sveltejs/kit';
+import { grantManagementPermission, hasApproval, isManualTeamRole } from './conditions';
+
+export const grantPath = (team: string, grantID: string) =>
+	`/team/${encodeURIComponent(team)}/settings/access_roles/${encodeURIComponent(grantID)}`;
+
+export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: string, id: string) {
+	const access = await new TeamAccessPermissionsStore().fetch({
+		event,
+		variables: { team },
+		policy: 'NetworkOnly',
+		blocking: true
+	});
+	if (!access.data || access.errors?.length) error(503, 'Unable to check access to team grants.');
+	if (!hasApproval(access.data, 'iam.bindings.read'))
+		error(403, 'You do not have access to view role assignments for this team.');
+
+	const result = await new TeamGrantStore().fetch({
+		event,
+		variables: { team, id },
+		blocking: true
+	});
+	const grant = result.data?.node;
+	if (
+		grant?.__typename !== 'AccessGrant' ||
+		grant.scope !== AccessGrantScope.TEAM ||
+		grant.teamSlug !== team ||
+		grant.id !== id
+	) {
+		if (!result.data) error(503, 'Unable to load the grant. Try again.');
+		error(404, 'Grant not found on this team.');
+	}
+	if (result.errors?.length) error(503, 'Unable to load the grant. Try again.');
+
+	const lookup = (id: string) =>
+		new TeamAccessNodeStore().fetch({
+			event,
+			variables: { id },
+			policy: 'NetworkOnly',
+			blocking: true
+		});
+	const [roleResult, recipientResult] = await Promise.all([
+		lookup(grant.roleID),
+		grant.recipientID ? lookup(grant.recipientID) : null
+	]);
+	const roleNode = roleResult.errors?.length ? null : roleResult.data?.node;
+	const role = roleNode?.__typename === 'AccessRole' ? roleNode : null;
+	const recipientNode = recipientResult?.errors?.length ? null : recipientResult?.data?.node;
+	const recipient =
+		recipientNode?.__typename === 'User' || recipientNode?.__typename === 'ServiceAccount'
+			? recipientNode
+			: null;
+	const status = grant.revokedAt
+		? 'Revoked'
+		: grant.expiresAt && grant.expiresAt.getTime() <= Date.now()
+			? 'Expired'
+			: 'Active';
+	const canEdit = Boolean(
+		status === 'Active' &&
+		!grant.managed &&
+		recipient &&
+		role &&
+		isManualTeamRole(role) &&
+		hasApproval(access.data, grantManagementPermission(role))
+	);
+	return {
+		grant,
+		role,
+		recipient,
+		status,
+		canEdit,
+		environments: result.data?.team.environments.map(({ environment }) => environment.name) ?? []
+	};
+}

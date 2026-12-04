@@ -47,6 +47,44 @@ export function assignmentField(
 	return `assignment.${index}.${field}`;
 }
 
+export function readRoleAssignment(
+	data: FormData,
+	index: number,
+	roleID: string
+): RoleAssignment | null {
+	const read = (field: Parameters<typeof assignmentField>[1]) => {
+		const value = data.get(assignmentField(index, field));
+		return typeof value === 'string' ? value : '';
+	};
+	const texts = (field: Parameters<typeof assignmentField>[1]) =>
+		data
+			.getAll(assignmentField(index, field))
+			.filter((value): value is string => typeof value === 'string');
+	const conditionMode = read('conditionMode');
+	const expiryMode = read('expiryMode');
+	const keys = texts('labelKey');
+	const values = texts('labelValue');
+	if (
+		(conditionMode !== 'none' && conditionMode !== 'guided' && conditionMode !== 'advanced') ||
+		(expiryMode !== 'never' && expiryMode !== 'at') ||
+		texts('conditionMode').length !== 1 ||
+		texts('expiryMode').length !== 1 ||
+		keys.length !== values.length
+	)
+		return null;
+
+	return {
+		roleID,
+		conditionMode,
+		environments: texts('environments'),
+		labels: keys.map((key, index) => ({ key, value: values[index] })),
+		advancedCondition: read('advancedCondition'),
+		expiryMode,
+		localExpiry: read('localExpiry'),
+		timeZone: read('timeZone')
+	};
+}
+
 export function assignmentCondition(assignment: RoleAssignment) {
 	if (assignment.conditionMode === 'none') return { condition: null, error: null };
 	if (assignment.conditionMode === 'advanced') {

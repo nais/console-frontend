@@ -28,6 +28,7 @@ export async function loadRecipientGrants(
 			const result = await new RecipientAccessGrantsStore().fetch({
 				...(event ? { event } : {}),
 				policy: 'NetworkOnly',
+				blocking: true,
 				variables: {
 					recipientID,
 					...(teamSlug ? { userFilter: { teamSlug }, serviceAccountFilter: { teamSlug } } : {}),

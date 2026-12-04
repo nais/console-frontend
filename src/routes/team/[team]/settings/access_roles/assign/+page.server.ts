@@ -10,7 +10,7 @@ import { grantManagementPermission, hasApproval, isManualTeamRole } from '../con
 import {
 	assignmentCondition,
 	assignmentExpiry,
-	assignmentField,
+	readRoleAssignment,
 	type AssignmentFields
 } from '../assignment';
 import {
@@ -90,31 +90,10 @@ export const actions = {
 		if (new Set(roleIDs).size !== roleIDs.length)
 			return invalid(400, 'Select each role only once.');
 		for (const [index, roleID] of roleIDs.entries()) {
-			const read = (field: Parameters<typeof assignmentField>[1]) =>
-				text(assignmentField(index, field));
-			const conditionMode = read('conditionMode');
-			const expiryMode = read('expiryMode');
-			const keys = texts(assignmentField(index, 'labelKey'));
-			const values = texts(assignmentField(index, 'labelValue'));
-			if (
-				(conditionMode !== 'none' && conditionMode !== 'guided' && conditionMode !== 'advanced') ||
-				(expiryMode !== 'never' && expiryMode !== 'at') ||
-				data.getAll(assignmentField(index, 'conditionMode')).length !== 1 ||
-				data.getAll(assignmentField(index, 'expiryMode')).length !== 1 ||
-				keys.length !== values.length
-			) {
+			const assignment = readRoleAssignment(data, index, roleID);
+			if (!assignment)
 				return invalid(400, `Assignment ${index + 1} has incomplete or invalid settings.`);
-			}
-			fields.assignments.push({
-				roleID,
-				conditionMode,
-				environments: texts(assignmentField(index, 'environments')),
-				labels: keys.map((key, index) => ({ key, value: values[index] })),
-				advancedCondition: read('advancedCondition'),
-				expiryMode,
-				localExpiry: read('localExpiry'),
-				timeZone: read('timeZone')
-			});
+			fields.assignments.push(assignment);
 		}
 		if (!fields.expectedRevision) {
 			return invalid(400, 'Load the recipient grants before saving.');

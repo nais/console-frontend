@@ -1,0 +1,26 @@
+query TeamGrant($id: ID!, $team: Slug!) @cache(policy: NetworkOnly) {
+	node(id: $id) {
+		__typename
+		... on AccessGrant {
+			id
+			scope
+			teamSlug
+			roleID
+			recipientID
+			repositoryName
+			managed
+			condition
+			expiresAt
+			createdAt
+			revokedAt
+			revokeReason
+		}
+	}
+	team(slug: $team) {
+		environments {
+			environment {
+				name
+			}
+		}
+	}
+}
