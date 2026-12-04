@@ -38,9 +38,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.tenantName = TENANT_NAME || '';
 	event.locals.githubOrganization = GITHUB_ORGANIZATION || '';
 
-	const originalResponse = await resolve(event, {
-		filterSerializedResponseHeaders: () => true
-	});
+	const originalResponse = event.url.pathname.startsWith('//')
+		? new Response('Invalid request path', { status: 400 })
+		: await resolve(event, {
+				filterSerializedResponseHeaders: () => true
+			});
 
 	// Some responses (e.g. static assets) come back with immutable headers,
 	// so mutating them in place throws "TypeError: immutable". Rebuild the
