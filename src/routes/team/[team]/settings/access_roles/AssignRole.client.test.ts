@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -223,6 +224,12 @@ async function input(label: string, value: string, scope?: ParentNode) {
 	await tick();
 	flushSync();
 }
+async function replaceCondition(scope: ParentNode, value: string) {
+	const view = EditorView.findFromDOM(scope.querySelector<HTMLElement>('.cm-editor')!)!;
+	view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+	await tick();
+}
+
 async function click(label: string, scope: ParentNode = document) {
 	[...scope.querySelectorAll('button')]
 		.find((button) => button.textContent?.trim() === label)!
@@ -458,10 +465,7 @@ test('allows removing one role or clearing all roles, but cannot submit an empty
 	const labelID = editor.getAttribute('aria-labelledby')!;
 	expect(document.getElementById(labelID)?.textContent?.trim()).toBe('CEL condition');
 	expect(editor.getAttribute('aria-invalid')).toBe('true');
-	editor.textContent = 'resource.name == "app"';
-	editor.dispatchEvent(new Event('input', { bubbles: true }));
-	flushSync();
-	await tick();
+	await replaceCondition(application, 'resource.name == "app"');
 	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"app"');
 	expect(editor.getAttribute('aria-invalid')).toBe('false');
 	const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
@@ -570,9 +574,7 @@ test('restores each assignment and the recipient after a server error', async ()
 
 	const editor = valkey.querySelector('[role="textbox"]')!;
 	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"dev"');
-	editor.textContent = 'resource.name == "replacement"';
-	editor.dispatchEvent(new Event('input', { bubbles: true }));
-	await tick();
+	await replaceCondition(valkey, 'resource.name == "replacement"');
 	expect(editor.querySelector('.hljs-string')?.textContent).toBe('"replacement"');
 	expect(new FormData(form()).get('assignment.0.advancedCondition')).toBe(
 		'resource.name == "replacement"'

@@ -171,6 +171,7 @@
 				<CelConditionEditor
 					name={assignmentField(index, 'advancedCondition')}
 					bind:value={assignment.advancedCondition}
+					{environments}
 					error={condition.error ?? undefined}
 					{disabled}
 				/>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>CEL condition editor regression tests</title>
+	</head>
+	<body>
+		<main class="p-8">
+			<form>
+				<div id="editor"></div>
+				<button type="button">Next field</button>
+			</form>
+		</main>
+		<script type="module">
+			import { mount } from 'svelte';
+			import CelConditionEditor from '../../src/routes/team/[team]/settings/access_roles/CelConditionEditor.svelte';
+			import '../../src/styles/app.css';
+
+			mount(CelConditionEditor, {
+				target: document.getElementById('editor'),
+				props: { name: 'condition', environments: ['dev', 'prod-gcp'] }
+			});
+		</script>
+	</body>
+</html>

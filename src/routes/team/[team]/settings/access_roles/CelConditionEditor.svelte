@@ -1,16 +1,24 @@
 <script lang="ts">
 	import { ErrorMessage, Label, Textarea } from '#lib/shadcn/ui/index.js';
-	import { onMount } from 'svelte';
-	import HighlightEditable from 'svelte-highlight/HighlightEditable.svelte';
-	import cel from 'svelte-highlight/languages/cel';
+	import { Compartment, EditorState, Transaction } from '@codemirror/state';
+	import { EditorView } from '@codemirror/view';
+	import { onMount, untrack } from 'svelte';
 	import '../../../../../styles/highlight.css';
+	import { celEditing } from './celEditor';
 
 	let {
 		value = $bindable(''),
 		name,
+		environments,
 		error,
 		disabled = false
-	}: { value?: string; name: string; error?: string; disabled?: boolean } = $props();
+	}: {
+		value?: string;
+		name: string;
+		environments: readonly string[];
+		error?: string;
+		disabled?: boolean;
+	} = $props();
 	const description = 'The API validates and evaluates this expression.';
 	const uid = $props.id();
 	const labelID = `${uid}-cel-label`;
@@ -22,51 +30,53 @@
 	});
 
 	function setupEditor(host: HTMLDivElement) {
-		// The highlighter forwards attributes to <pre>, not to the editable control.
-		const control = host.querySelector('code');
-		if (!control) return;
-		control.setAttribute('role', 'textbox');
-		control.setAttribute('aria-labelledby', labelID);
-		control.setAttribute('aria-multiline', 'true');
-		$effect(() => {
-			control.setAttribute(
-				'aria-describedby',
-				error ? `${descriptionID} ${errorID}` : descriptionID
-			);
-			control.setAttribute('aria-invalid', String(!!error));
-			control.setAttribute('aria-disabled', String(disabled));
+		const field = new Compartment();
+		const fieldAttributes = () => [
+			EditorState.readOnly.of(disabled),
+			EditorView.editable.of(!disabled),
+			EditorView.contentAttributes.of({
+				'aria-labelledby': labelID,
+				'aria-describedby': error ? `${descriptionID} ${errorID}` : descriptionID,
+				'aria-invalid': String(!!error),
+				'aria-disabled': String(disabled)
+			})
+		];
+		const view = new EditorView({
+			parent: host,
+			state: EditorState.create({
+				doc: untrack(() => value),
+				extensions: [
+					celEditing(() => environments),
+					field.of(untrack(fieldAttributes)),
+					EditorView.updateListener.of((update) => {
+						if (update.docChanged) value = update.state.doc.toString();
+					})
+				]
+			})
 		});
 
-		function keepTabNavigation(event: KeyboardEvent) {
-			// This is a form field: let Tab and Shift+Tab move focus instead of indenting.
-			if (event.key === 'Tab') event.stopImmediatePropagation();
-		}
-		const repaintReplacedLine = (event: Event) => {
-			if (event instanceof InputEvent && event.isComposing) return;
-			// Native edits can replace the editor's only line span with bare text or a
-			// placeholder <br> after deleting the last character. Force a line rebuild.
-			if (control.childNodes.length === 1 && !(control.firstChild instanceof HTMLSpanElement)) {
-				control.append(document.createTextNode(''));
+		$effect(() => {
+			view.dispatch({ effects: field.reconfigure(fieldAttributes()) });
+		});
+		$effect(() => {
+			if (value !== view.state.doc.toString()) {
+				view.dispatch({
+					changes: { from: 0, to: view.state.doc.length, insert: value },
+					annotations: Transaction.addToHistory.of(false)
+				});
 			}
-		};
-		control.addEventListener('keydown', keepTabNavigation, true);
-		control.addEventListener('input', repaintReplacedLine, true);
-		control.addEventListener('compositionend', repaintReplacedLine, true);
-		return () => {
-			control.removeEventListener('keydown', keepTabNavigation, true);
-			control.removeEventListener('input', repaintReplacedLine, true);
-			control.removeEventListener('compositionend', repaintReplacedLine, true);
-		};
+		});
+		return () => view.destroy();
 	}
 </script>
 
 {#if enhanced}
 	<div class="field">
 		<Label as="span" id={labelID}>CEL condition</Label>
-		<div class="description" id={descriptionID}>{description}</div>
-		<div class="editor" class:invalid={!!error} {@attach setupEditor}>
-			<HighlightEditable language={cel} bind:code={value} readonly={disabled} />
+		<div class="description" id={descriptionID}>
+			{description} Press <kbd>Ctrl</kbd>+<kbd>Space</kbd> for suggestions.
 		</div>
+		<div class="editor" class:invalid={!!error} {@attach setupEditor}></div>
 		<input type="hidden" {name} {value} {disabled} />
 		{#if error}
 			<div id={errorID} aria-live="polite"><ErrorMessage showIcon>{error}</ErrorMessage></div>
@@ -91,7 +101,7 @@
 		border: var(--sh-border-width) solid var(--input);
 		border-radius: var(--radius-sm);
 		box-shadow: var(--sh-shadow-xs);
-		overflow: hidden;
+		background: var(--card);
 	}
 	.editor.invalid {
 		border-color: var(--destructive);
@@ -100,21 +110,40 @@
 		border-color: var(--ring);
 		box-shadow: 0 0 0 var(--nais-space-2) color-mix(in srgb, var(--ring) 22%, transparent);
 	}
-	.editor :global(pre) {
-		margin: 0;
+	.editor :global(.cm-focused) {
+		outline: none;
+	}
+	.editor :global(.cm-scroller) {
+		font-family: var(--sh-font-family-mono);
 		max-height: calc(12 * var(--sh-font-line-height-compact));
 	}
-	.editor :global(code.hljs) {
-		box-sizing: border-box;
+	.editor :global(.cm-content) {
 		min-height: calc(4 * var(--sh-font-line-height-compact) + 2 * var(--nais-space-8));
-		padding: var(--nais-space-8) var(--nais-space-12);
+		padding: var(--nais-space-8) 0;
+		font-size: var(--sh-font-size-sm);
 		line-height: var(--sh-font-line-height-compact);
-		white-space: pre;
-		width: max-content;
-		min-width: 100%;
-		overflow: visible;
+		caret-color: var(--foreground);
 	}
-	.editor :global(code:focus) {
-		outline: none;
+	.editor :global(.cm-line) {
+		padding: 0 var(--nais-space-12);
+	}
+	.editor :global(.cm-matchingBracket) {
+		background: var(--secondary);
+		outline: var(--sh-border-width) solid var(--border);
+	}
+	.editor :global(.cm-nonmatchingBracket) {
+		background: var(--warning-muted);
+		outline: var(--sh-border-width) solid var(--warning-border);
+	}
+	.editor :global(.cm-tooltip-autocomplete) {
+		background: var(--popover);
+		color: var(--popover-foreground);
+		border: var(--sh-border-width) solid var(--border);
+		border-radius: var(--radius-sm);
+		box-shadow: var(--sh-shadow-xs);
+	}
+	.editor :global(.cm-tooltip-autocomplete li[aria-selected='true']) {
+		background: var(--accent);
+		color: var(--accent-foreground);
 	}
 </style>
