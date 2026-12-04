@@ -62,21 +62,6 @@
 	const orderFieldWeights: Record<string, number> = {
 		NAME: 0,
 		DEPLOYMENT_TIME: 10,
-		VULNERABILITY_RISK_SCORE: 20,
-		VULNERABILITY_LAST_SCANNED: 30,
-		HAS_SBOM: 40,
-		VULNERABILITY_SEVERITY_CRITICAL: 50,
-		VULNERABILITY_SEVERITY_HIGH: 60,
-		VULNERABILITY_SEVERITY_MEDIUM: 70,
-		VULNERABILITY_SEVERITY_LOW: 80,
-		VULNERABILITY_SEVERITY_UNASSIGNED: 90,
-		RISK_SCORE: 100,
-		CRITICAL_VULNERABILITIES: 110,
-		HIGH_VULNERABILITIES: 120,
-		MEDIUM_VULNERABILITIES: 130,
-		LOW_VULNERABILITIES: 140,
-		UNASSIGNED_VULNERABILITIES: 150,
-		SBOM_COVERAGE: 160,
 		SLUG: 170
 	};
 
@@ -105,36 +90,6 @@
 		switch (fieldName) {
 			case 'DEPLOYMENT_TIME':
 				return 'Deploy';
-			case 'VULNERABILITY_RISK_SCORE':
-				return 'Risk score';
-			case 'VULNERABILITY_LAST_SCANNED':
-				return 'Last scanned';
-			case 'HAS_SBOM':
-				return 'Has SBOM';
-			case 'VULNERABILITY_SEVERITY_CRITICAL':
-				return 'Critical vulnerabilities';
-			case 'VULNERABILITY_SEVERITY_HIGH':
-				return 'High vulnerabilities';
-			case 'VULNERABILITY_SEVERITY_MEDIUM':
-				return 'Medium vulnerabilities';
-			case 'VULNERABILITY_SEVERITY_LOW':
-				return 'Low vulnerabilities';
-			case 'VULNERABILITY_SEVERITY_UNASSIGNED':
-				return 'Unassigned vulnerabilities';
-			case 'RISK_SCORE':
-				return 'Risk score';
-			case 'HIGH_VULNERABILITIES':
-				return 'High vulnerabilities';
-			case 'CRITICAL_VULNERABILITIES':
-				return 'Critical vulnerabilities';
-			case 'MEDIUM_VULNERABILITIES':
-				return 'Medium vulnerabilities';
-			case 'LOW_VULNERABILITIES':
-				return 'Low vulnerabilities';
-			case 'UNASSIGNED_VULNERABILITIES':
-				return 'Unassigned vulnerabilities';
-			case 'SBOM_COVERAGE':
-				return 'SBOM coverage';
 			case 'SLUG':
 				return 'Team';
 			case 'ACCUMULATED_COST':
