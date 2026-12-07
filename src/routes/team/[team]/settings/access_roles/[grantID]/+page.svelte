@@ -5,11 +5,13 @@
 	import Highlight from 'svelte-highlight/Highlight.svelte';
 	import cel from 'svelte-highlight/languages/cel';
 	import '../../../../../../styles/highlight.css';
+	import { grantAudienceLabel } from '../grantAudience';
 	import { grantPath } from '../teamGrant';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const { grant, role, recipient, status, canEdit } = $derived(data);
+	const audienceLabel = $derived(grantAudienceLabel(grant.audience));
 	const uid = $props.id();
 </script>
 
@@ -30,6 +32,8 @@
 				{recipient.name}<br />{recipient.email}
 			{:else if recipient?.__typename === 'ServiceAccount'}
 				{recipient.name} (service account)
+			{:else if audienceLabel}
+				{audienceLabel}
 			{:else if grant.repositoryName}
 				{grant.repositoryName} (repository)
 			{:else}

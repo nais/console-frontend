@@ -13,11 +13,15 @@ afterEach(async () => {
 	document.body.replaceChildren();
 });
 
-async function renderGrant(condition: string | null) {
+async function renderGrant(
+	condition: string | null,
+	audience: Props['data']['grant']['audience'] = null
+) {
 	const data = {
 		teamSlug: 'example',
 		grant: {
 			id: 'grant-id',
+			audience,
 			condition,
 			createdAt: new Date('2026-01-01T10:00:00Z'),
 			expiresAt: null,
@@ -54,4 +58,10 @@ test('does not render a code block for an unconditional grant', async () => {
 
 	expect(document.body.textContent).toContain('No condition');
 	expect(document.querySelector('pre[data-language="cel"]')).toBeNull();
+});
+
+test('identifies the group recipient of an audience grant', async () => {
+	await renderGrant(null, 'TEAM_OWNERS');
+
+	expect(document.querySelector('dd')?.textContent?.trim()).toBe('Team owners');
 });

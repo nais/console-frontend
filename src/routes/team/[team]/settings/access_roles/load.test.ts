@@ -1,14 +1,14 @@
 import { get, readable } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
-	TeamAccessGrantsStore,
+	TeamAccessGrantSubjectsStore,
 	TeamAccessNodeStore,
 	TeamAccessPermissionsStore,
 	TeamAccessRolesStore,
 	TeamAccessUsersStore,
 	TeamAccessTeamServiceAccountsStore,
 	UserInfoStore,
-	load_TeamAccessGrants,
+	load_TeamAccessGrantSubjects,
 	load_TeamAccessNode,
 	load_TeamAccessPermissions,
 	load_TeamAccessRoles,
@@ -27,7 +27,7 @@ vi.mock('$houdini', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$houdini')>()),
 	load_TeamAccessPermissions: vi.fn(),
 	load_TeamAccessRoles: vi.fn(),
-	load_TeamAccessGrants: vi.fn(),
+	load_TeamAccessGrantSubjects: vi.fn(),
 	load_TeamAccessNode: vi.fn(),
 	load_TeamAccessUsers: vi.fn(),
 	load_TeamAccessTeamServiceAccounts: vi.fn()
@@ -81,8 +81,8 @@ beforeEach(() => {
 	vi.mocked(load_TeamAccessRoles).mockResolvedValue({
 		TeamAccessRoles: new TeamAccessRolesStore()
 	});
-	vi.mocked(load_TeamAccessGrants).mockResolvedValue({
-		TeamAccessGrants: new TeamAccessGrantsStore()
+	vi.mocked(load_TeamAccessGrantSubjects).mockResolvedValue({
+		TeamAccessGrantSubjects: new TeamAccessGrantSubjectsStore()
 	});
 	vi.mocked(load_TeamAccessUsers).mockResolvedValue({
 		TeamAccessUsers: new TeamAccessUsersStore()
@@ -120,7 +120,7 @@ test('assignment page loads initial paginated users and this team service accoun
 		variables: { team: 'example' },
 		blocking: true
 	});
-	expect(load_TeamAccessGrants).not.toHaveBeenCalled();
+	expect(load_TeamAccessGrantSubjects).not.toHaveBeenCalled();
 });
 
 test('denied access prevents loading protected role and grant lists', async () => {
@@ -129,13 +129,13 @@ test('denied access prevents loading protected role and grant lists', async () =
 	});
 	await expect(load(event())).rejects.toMatchObject({ status: 403 });
 	expect(load_TeamAccessRoles).not.toHaveBeenCalled();
-	expect(load_TeamAccessGrants).not.toHaveBeenCalled();
+	expect(load_TeamAccessGrantSubjects).not.toHaveBeenCalled();
 });
 
-test('loads only this team with bounded grant pagination', async () => {
+test('loads only this team with bounded recipient pagination', async () => {
 	const input = event('?before=cursor');
 	await load(input);
-	expect(load_TeamAccessGrants).toHaveBeenCalledExactlyOnceWith({
+	expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
 		event: input,
 		variables: { team: 'example', before: 'cursor', last: 20 },
 		blocking: true
@@ -159,7 +159,7 @@ test('permission query errors never grant access to the page', async () => {
 		)
 	});
 	await expect(load(event())).rejects.toMatchObject({ status: 503 });
-	expect(load_TeamAccessGrants).not.toHaveBeenCalled();
+	expect(load_TeamAccessGrantSubjects).not.toHaveBeenCalled();
 });
 
 test('loads displayed user and missing role details once per unique ID', async () => {
@@ -187,17 +187,7 @@ test('loads displayed user and missing role details once per unique ID', async (
 			)
 		};
 	});
-	const grant = {
-		id: 'grant-id',
-		roleID: 'role-id',
-		recipientID: 'user-id',
-		repositoryName: null,
-		condition: null,
-		expiresAt: null,
-		createdAt: new Date(),
-		managed: false
-	};
-	const result = await loadGrantDetails([grant, { ...grant, id: 'other-grant' }], []);
+	const result = await loadGrantDetails(['user-id', 'role-id', 'role-id'], []);
 	expect(load_TeamAccessNode).toHaveBeenCalledTimes(2);
 	expect(result.details['user-id']).toMatchObject({ email: 'user@example.com' });
 	expect(result.details['role-id']).toMatchObject({ name: 'Role', manualGrantAllowed: false });

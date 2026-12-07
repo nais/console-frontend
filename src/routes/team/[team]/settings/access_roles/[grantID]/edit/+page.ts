@@ -2,7 +2,7 @@ import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { error } from '@sveltejs/kit';
 import { loadRecipientGrants } from '../../recipientGrants';
 import { loadTeamGrant } from '../../teamGrant';
-import { grantAssignment } from './terms';
+import { grantAssignment } from '../../grantTerms';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async (event) => {

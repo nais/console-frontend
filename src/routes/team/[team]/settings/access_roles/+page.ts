@@ -1,4 +1,8 @@
-import { load_TeamAccessGrants, load_TeamAccessPermissions, load_TeamAccessRoles } from '$houdini';
+import {
+	load_TeamAccessGrantSubjects,
+	load_TeamAccessPermissions,
+	load_TeamAccessRoles
+} from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -26,13 +30,13 @@ export async function load(event) {
 
 	const before = event.url.searchParams.get('before') || '';
 	const after = event.url.searchParams.get('after') || '';
-	const [roles, grants] = await Promise.all([
+	const [roles, subjects] = await Promise.all([
 		load_TeamAccessRoles({
 			event,
 			variables: { team: event.params.team },
 			blocking: true
 		}),
-		load_TeamAccessGrants({
+		load_TeamAccessGrantSubjects({
 			event,
 			variables: {
 				team: event.params.team,
@@ -41,8 +45,13 @@ export async function load(event) {
 			blocking: true
 		})
 	]);
+	const recipients =
+		get(subjects.TeamAccessGrantSubjects).data?.team.accessGrantSubjects.nodes ?? [];
 	const grantDetails = await loadGrantDetails(
-		get(grants.TeamAccessGrants).data?.accessGrants.nodes ?? [],
+		recipients.flatMap(({ recipientID, grants }) => [
+			...(recipientID ? [recipientID] : []),
+			...grants.nodes.map(({ roleID }) => roleID)
+		]),
 		get(roles.TeamAccessRoles).data?.accessRoles.nodes ?? [],
 		event
 	);
@@ -55,7 +64,7 @@ export async function load(event) {
 		})),
 		...permissions,
 		...roles,
-		...grants,
+		...subjects,
 		grantDetails: grantDetails.details,
 		grantDetailErrors: grantDetails.errors
 	};

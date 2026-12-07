@@ -5,7 +5,7 @@
 	import RoleAssignmentEditor from '../../RoleAssignmentEditor.svelte';
 	import { assignmentCondition } from '../../assignment';
 	import { grantPath } from '../../teamGrant';
-	import { editedExpiry } from './terms';
+	import { editedExpiry } from '../../grantTerms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: Pick<PageProps, 'data' | 'form'> = $props();

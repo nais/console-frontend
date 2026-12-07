@@ -1,0 +1,10 @@
+query TeamAccessSubjectGrants($id: ID!, $after: Cursor!) @cache(policy: NetworkOnly) {
+	node(id: $id) {
+		... on AccessGrantSubject {
+			id
+			grants(after: $after) {
+				...AccessGrantListPage @mask_disable
+			}
+		}
+	}
+}

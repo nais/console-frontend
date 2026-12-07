@@ -1,18 +1,17 @@
 import {
 	load_TeamAccessNode,
-	type TeamAccessGrants$result,
 	type TeamAccessNode$result,
 	type TeamAccessRoles$result
 } from '$houdini';
 import { get } from 'svelte/store';
-import type { LoadEvent } from '@sveltejs/kit';
+import type { LoadEvent, RequestEvent } from '@sveltejs/kit';
 
 export type GrantDetails = Record<string, TeamAccessNode$result['node']>;
 
 export async function loadGrantDetails(
-	grants: TeamAccessGrants$result['accessGrants']['nodes'],
+	ids: Iterable<string>,
 	roles: TeamAccessRoles$result['accessRoles']['nodes'],
-	event?: LoadEvent
+	event?: LoadEvent | RequestEvent
 ) {
 	const details: GrantDetails = {};
 	const errors: { message: string }[] = [];
@@ -26,11 +25,8 @@ export async function loadGrantDetails(
 			manualGrantAllowed: role.manualGrantAllowed
 		};
 	}
-	const ids = new Set(
-		grants.flatMap((grant) => [grant.roleID, ...(grant.recipientID ? [grant.recipientID] : [])])
-	);
 	const results = await Promise.all(
-		[...ids]
+		[...new Set(ids)]
 			.filter((id) => !details[id])
 			.map(async (id) => {
 				const query = await load_TeamAccessNode({

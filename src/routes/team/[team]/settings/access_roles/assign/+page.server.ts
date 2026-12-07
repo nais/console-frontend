@@ -240,7 +240,8 @@ export const actions = {
 			}
 			const saved = result.data?.setAccessGrants;
 			if (
-				!saved?.grants.revision ||
+				!saved?.recipient ||
+				!saved.grants.revision ||
 				!('id' in saved.recipient) ||
 				saved.recipient.id !== fields.recipientID
 			) {

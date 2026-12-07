@@ -7,6 +7,7 @@ query TeamGrant($id: ID!, $team: Slug!) @cache(policy: NetworkOnly) {
 			teamSlug
 			roleID
 			recipientID
+			audience
 			repositoryName
 			managed
 			condition

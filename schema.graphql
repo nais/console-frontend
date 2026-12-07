@@ -26,9 +26,12 @@ enum AccessAvailability {
 }
 
 """
-An assignment of an access role to a user, service account, or repository.
+An assignment of an access role to an individual identity or a group of users.
 """
 type AccessGrant implements Node {
+  """The group receiving the grant, if it was issued to a group."""
+  audience: AccessGrantAudience
+
   """The condition that restricts the grant, if set."""
   condition: String
 
@@ -109,6 +112,24 @@ type AccessGrantActivityLogEntryData {
   recipientIdentity: String!
 }
 
+"""A group of signed-in users that can receive an access grant."""
+enum AccessGrantAudience {
+  """
+  All signed-in users. Does not include service accounts or repository identities.
+  """
+  ALL_USERS
+
+  """
+  Users listed as regular members of the selected team. Does not include owners or Viewers. Only available at team scope.
+  """
+  TEAM_MEMBERS
+
+  """
+  Users listed as owners of the selected team. Only available at team scope.
+  """
+  TEAM_OWNERS
+}
+
 """A page of access grants."""
 type AccessGrantConnection {
   """The grants and their cursors on this page."""
@@ -121,7 +142,7 @@ type AccessGrantConnection {
   pageInfo: PageInfo!
 
   """
-  The revision to send when saving grants for this recipient and scope. Null on lists for multiple recipients.
+  The revision to send when saving grants for this recipient and scope. Null on lists for multiple recipients or when including history.
   """
   revision: String
 }
@@ -137,6 +158,11 @@ type AccessGrantEdge {
 
 """Selects which access grants to list."""
 input AccessGrantFilter {
+  """
+  List grants issued to this group. Omit to list grants for all recipients in the selected scope.
+  """
+  audience: AccessGrantAudience
+
   """Include revoked and expired grants. Defaults to false."""
   includeHistorical: Boolean
 
@@ -180,6 +206,59 @@ input AccessGrantSelectionInput {
   The access role to grant. To change the role of an existing grant, omit that grant and add a new one.
   """
   roleID: ID!
+}
+
+"""A recipient with one or more active grants issued directly on a team."""
+type AccessGrantSubject implements Node {
+  """The group of users receiving the grants, if applicable."""
+  audience: AccessGrantAudience
+
+  """The recipient's active grants on this team, most recent first."""
+  grants(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return grants before this cursor."""
+    before: Cursor
+
+    """Return the first grants in the list."""
+    first: Int
+
+    """Return the last grants in the list."""
+    last: Int
+  ): AccessGrantConnection!
+
+  """The global identifier of this recipient's grant group on this team."""
+  id: ID!
+
+  """
+  The identifier of the user or service account receiving the grants, if applicable.
+  """
+  recipientID: ID
+
+  """The repository name if the grants were issued to a repository."""
+  repositoryName: String
+}
+
+"""A page of recipients with active grants on a team."""
+type AccessGrantSubjectConnection {
+  """The recipients and their cursors on this page."""
+  edges: [AccessGrantSubjectEdge!]!
+
+  """The recipients on this page."""
+  nodes: [AccessGrantSubject!]!
+
+  """Pagination information."""
+  pageInfo: PageInfo!
+}
+
+"""A recipient and its cursor."""
+type AccessGrantSubjectEdge {
+  """The cursor for this recipient."""
+  cursor: Cursor!
+
+  """The recipient."""
+  node: AccessGrantSubject!
 }
 
 """A permission that can be used in a role or an access check."""
@@ -376,6 +455,11 @@ enum ActivityLogActivityType {
 
   """Deletion of a standalone Postgres backup was requested."""
   POSTGRES_BACKUP_DELETION_REQUESTED
+
+  """
+  Temporary download URLs were generated for a standalone Postgres backup.
+  """
+  POSTGRES_BACKUP_DOWNLOAD_CREATED
 
   """A Postgres was created"""
   POSTGRES_CREATED
@@ -2651,6 +2735,36 @@ type CreatePostgresAccessPayload {
 
   """Name of the newly created PostgresAccess resource."""
   name: String!
+}
+
+"""
+Identifies the standalone Postgres backup to generate temporary download URLs for.
+"""
+input CreatePostgresBackupDownloadInput {
+  """Environment containing the backup."""
+  environmentName: String!
+
+  """Name of the backup."""
+  name: String!
+
+  """Team that owns the backup."""
+  teamSlug: Slug!
+}
+
+"""
+Temporary signed download URLs and integrity metadata for a standalone Postgres backup.
+"""
+type CreatePostgresBackupDownloadPayload {
+  """The backup the download URLs belong to."""
+  backup: PostgresBackup!
+
+  """When the generated download URLs expire."""
+  expiresAt: Time!
+
+  """
+  Files that make up the backup archive, including base backup files, required WAL files, and nais-backup.json.
+  """
+  files: [PostgresBackupDownloadFile!]!
 }
 
 """Input for requesting a standalone Postgres backup."""
@@ -5577,6 +5691,11 @@ type Mutation {
   """
   createPostgresBackup(input: CreatePostgresBackupInput!): CreatePostgresBackupPayload!
 
+  """
+  Generate temporary signed download URLs for the files in a completed standalone Postgres backup.
+  """
+  createPostgresBackupDownload(input: CreatePostgresBackupDownloadInput!): CreatePostgresBackupDownloadPayload!
+
   """Create a new secret."""
   createSecret(input: CreateSecretInput!): CreateSecretPayload!
 
@@ -6801,6 +6920,27 @@ type PostgresBackupConnection {
 
   """Pagination information."""
   pageInfo: PageInfo!
+}
+
+"""
+A temporary signed download URL and integrity metadata for one file in a standalone Postgres backup.
+"""
+type PostgresBackupDownloadFile {
+  """
+  Path of the file relative to the backup archive root, e.g. `<serverName>/base/<backupID>/data.tar.gz`. Preserve this layout when restoring.
+  """
+  key: String!
+
+  """Hex-encoded SHA-256 checksum of the file."""
+  sha256: String!
+
+  """Verified file size in bytes."""
+  sizeBytes: Int!
+
+  """
+  Temporary HTTPS GET URL for downloading the file directly from object storage.
+  """
+  url: String!
 }
 
 """A standalone Postgres backup and its pagination cursor."""
@@ -9630,6 +9770,9 @@ interface ServiceMaintenanceUpdate {
 
 """The desired active editable grants for one recipient at one scope."""
 input SetAccessGrantsInput {
+  """The group receiving the grants. Supply either this or recipientID."""
+  audience: AccessGrantAudience
+
   """
   The revision from the recipient's grants at this scope. Read all pages before replacing the grants.
   """
@@ -9640,8 +9783,10 @@ input SetAccessGrantsInput {
   """
   grants: [AccessGrantSelectionInput!]!
 
-  """The user or service account receiving the grants."""
-  recipientID: ID!
+  """
+  The user or service account receiving the grants. Supply either this or audience.
+  """
+  recipientID: ID
 
   """The audit reason, required if any active editable grant is omitted."""
   revokeReason: String
@@ -9656,6 +9801,9 @@ input SetAccessGrantsInput {
 The recipient and active grants after replacing the editable grants at the selected scope.
 """
 type SetAccessGrantsPayload {
+  """The group receiving the grants, if applicable."""
+  audience: AccessGrantAudience
+
   """
   The recipient's active grants issued at the selected scope, including managed grants.
   """
@@ -9673,8 +9821,8 @@ type SetAccessGrantsPayload {
     last: Int
   ): AccessGrantConnection!
 
-  """The recipient of the grants."""
-  recipient: AccessGrantRecipient!
+  """The user or service account receiving the grants, if applicable."""
+  recipient: AccessGrantRecipient
 }
 
 input SetTeamMemberRoleInput {
@@ -10024,6 +10172,23 @@ Learn more about what Nais teams are and what they can be used for in the [offic
 External resources (e.g. entraIDGroupID, gitHubTeamSlug) are managed by the platform.
 """
 type Team implements ActivityLogger & Node {
+  """
+  Recipients with active grants issued directly on this team, ordered by most recent grant.
+  """
+  accessGrantSubjects(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return recipients before this cursor."""
+    before: Cursor
+
+    """Return the first recipients in the list."""
+    first: Int
+
+    """Return the last recipients in the list."""
+    last: Int
+  ): AccessGrantSubjectConnection!
+
   """Activity log associated with the team."""
   activityLog(
     """Get items after this cursor."""
@@ -10509,7 +10674,9 @@ type Team implements ActivityLogger & Node {
     orderBy: ValkeyOrder
   ): ValkeyConnection!
 
-  """Whether or not the viewer is a member of the team."""
+  """
+  Whether the signed-in user is on the team roster, including as a Viewer.
+  """
   viewerIsMember: Boolean!
 
   """Whether or not the viewer is an owner of the team."""
@@ -11396,11 +11563,20 @@ type TeamMemberRemovedActivityLogEntryData {
 
 """Team member roles."""
 enum TeamMemberRole {
-  """Member, full access including elevation."""
+  """
+  Regular team member. Receives the team’s member grants and syncs to external groups.
+  """
   MEMBER
 
-  """Team owner, full access to the team including member management."""
+  """
+  Team owner. Receives the team’s owner grants and syncs to external groups.
+  """
   OWNER
+
+  """
+  Read-only membership. Viewers do not receive team owner or member grants and do not sync to external groups.
+  """
+  VIEWER
 }
 
 type TeamMemberSetRoleActivityLogEntry implements ActivityLogEntry & Node {
@@ -13467,10 +13643,8 @@ type ViewerAccessStatus {
   """Permission identifier that was evaluated."""
   permission: String!
 
-  """
-  Whether legacy authorization is still active. When true, this result previews the new policy and does not reflect legacy access.
-  """
-  preview: Boolean!
+  """Always false. Access checks use the active authorization policy."""
+  preview: Boolean! @deprecated(reason: "Access checks always use the active policy; use allowed and decision instead.")
 }
 
 """Advisory information shared by findings for the same vulnerability."""

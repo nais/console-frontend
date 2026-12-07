@@ -1,5 +1,5 @@
 import { formatLocalInput } from '#lib/utils/localDateTime.js';
-import { assignmentExpiry, newRoleAssignment, type RoleAssignment } from '../../assignment';
+import { assignmentExpiry, newRoleAssignment, type RoleAssignment } from './assignment';
 
 type GrantTerms = { roleID: string; condition: string | null; expiresAt: Date | null };
 

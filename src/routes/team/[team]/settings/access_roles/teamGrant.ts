@@ -3,8 +3,14 @@ import { AccessGrantScope } from '$houdini/graphql/enums';
 import { error, type LoadEvent, type RequestEvent } from '@sveltejs/kit';
 import { grantManagementPermission, hasApproval, isManualTeamRole } from './conditions';
 
+export const accessRolesPath = (team: string) =>
+	`/team/${encodeURIComponent(team)}/settings/access_roles`;
+
 export const grantPath = (team: string, grantID: string) =>
-	`/team/${encodeURIComponent(team)}/settings/access_roles/${encodeURIComponent(grantID)}`;
+	`${accessRolesPath(team)}/${encodeURIComponent(grantID)}`;
+
+export const recipientRolesPath = (team: string, recipientID: string) =>
+	`${accessRolesPath(team)}/recipients/${encodeURIComponent(recipientID)}/edit`;
 
 export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: string, id: string) {
 	const access = await new TeamAccessPermissionsStore().fetch({

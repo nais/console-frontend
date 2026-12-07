@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { actions } from './+page.server';
-import { grantAssignment } from './terms';
+import { grantAssignment } from '../../grantTerms';
 
 const mocks = vi.hoisted(() => ({ detail: vi.fn(), snapshot: vi.fn(), mutate: vi.fn() }));
 vi.mock('$houdini', () => ({ graphql: () => ({ mutate: mocks.mutate }) }));

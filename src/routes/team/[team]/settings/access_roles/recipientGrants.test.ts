@@ -2,12 +2,16 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { RecipientAccessGrants$result } from '$houdini';
 import {
 	loadRecipientGrants,
+	loadTeamRecipientGrants,
 	manualGrantSelections,
 	type RecipientGrantSnapshot
 } from './recipientGrants';
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), fetchAudience: vi.fn() }));
 vi.mock('$houdini', () => ({
+	AudienceAccessGrantsStore: class {
+		fetch = mocks.fetchAudience;
+	},
 	RecipientAccessGrantsStore: class {
 		fetch = mocks.fetch;
 	}
@@ -91,6 +95,40 @@ test('discards all accumulated pages and reloads when the revision changes', asy
 		undefined,
 		'next'
 	]);
+});
+
+test('reads all grants in the selected team and audience with a consistent revision', async () => {
+	const audiencePage = (
+		revision: string,
+		nodes: RecipientGrantSnapshot['grants'],
+		next: string | null = null
+	) => ({
+		data: {
+			accessGrants: {
+				revision,
+				nodes,
+				pageInfo: { hasNextPage: next !== null, endCursor: next }
+			}
+		}
+	});
+	const managed = { ...grant('managed'), managed: true };
+	const editable = grant('editable');
+	mocks.fetchAudience
+		.mockResolvedValueOnce(audiencePage('old', [grant('discard')], 'next'))
+		.mockResolvedValueOnce(audiencePage('current', [editable]))
+		.mockResolvedValueOnce(audiencePage('current', [managed], 'next'))
+		.mockResolvedValueOnce(audiencePage('current', [editable]));
+
+	const snapshot = await loadTeamRecipientGrants({ audience: 'TEAM_MEMBERS' }, 'example');
+	expect(snapshot).toEqual({ revision: 'current', grants: [managed, editable] });
+	expect(mocks.fetch).not.toHaveBeenCalled();
+	expect(mocks.fetchAudience.mock.calls.map(([request]) => request)).toEqual(
+		[undefined, 'next', undefined, 'next'].map((after) => ({
+			policy: 'NetworkOnly',
+			blocking: true,
+			variables: { team: 'example', audience: 'TEAM_MEMBERS', ...(after ? { after } : {}) }
+		}))
+	);
 });
 
 test('retains existing IDs and explicit terms while excluding managed grants', async () => {
