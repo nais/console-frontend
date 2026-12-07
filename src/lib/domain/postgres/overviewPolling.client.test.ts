@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'svelte';
 import { flushSync, mount, unmount } from 'svelte';
 import { writable, readable } from 'svelte/store';
-import Overview from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
+import Overview from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
 
 vi.mock('$app/state', () => ({
 	page: { params: { team: 'test', env: 'dev', postgres: 'database' } }

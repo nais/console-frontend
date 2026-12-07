@@ -3,7 +3,7 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import Insights from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/insights/+page.svelte';
+import Insights from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/insights/+page.svelte';
 
 const fixture = vi.hoisted(() => ({
 	url: new URL('https://console.example.com/team/test/dev/postgres/database/insights'),

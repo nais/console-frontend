@@ -1,6 +1,6 @@
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import SettingsLayout from '../../../routes/team/[team]/settings/+layout.svelte';
+import SettingsLayout from '../../../routes/(console)/team/[team]/settings/+layout.svelte';
 
 vi.mock('$app/state', () => ({
 	page: {

@@ -2,8 +2,8 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamLogs from './TeamLogs.svelte';
-import Logs from '../../../routes/team/[team]/[env]/app/[app]/logs/Logs.svelte';
-import JobLogs from '../../../routes/team/[team]/[env]/job/[job]/logs/JobLogs.svelte';
+import Logs from '../../../routes/(console)/team/[team]/[env]/app/[app]/logs/Logs.svelte';
+import JobLogs from '../../../routes/(console)/team/[team]/[env]/job/[job]/logs/JobLogs.svelte';
 
 const page = vi.hoisted(() => ({
 	url: new URL('https://console.example.com/logs'),

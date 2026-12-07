@@ -3,7 +3,7 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import Overview from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
+import Overview from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
 
 type Configuration = { parameters: { name: string; value: string }[] } | null;
 type WorkloadUsage = NonNullable<

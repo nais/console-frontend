@@ -4,7 +4,7 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import PostgresPage from '../../../routes/team/[team]/postgres/+page.svelte';
+import PostgresPage from '../../../routes/(console)/team/[team]/postgres/+page.svelte';
 
 const fixture = vi.hoisted(() => ({
 	nodes: [] as {

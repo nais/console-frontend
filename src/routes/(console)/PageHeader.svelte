@@ -30,7 +30,7 @@
 		PersonGroupIcon
 	} from '#lib/icons/index.js';
 	import { onDestroy, tick, type Snippet } from 'svelte';
-	import Logo from '../Logo.svelte';
+	import Logo from '../../Logo.svelte';
 
 	interface Team {
 		readonly id: string;

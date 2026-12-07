@@ -4,7 +4,7 @@ import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
 import LogExplorer from '#lib/domain/logs/LogExplorer.svelte';
-import Logs from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/logs/+page.svelte';
+import Logs from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/logs/+page.svelte';
 
 const fixture = vi.hoisted(() => ({
 	postgres: { id: 'opaque-postgres-id' } as { id: string } | null,

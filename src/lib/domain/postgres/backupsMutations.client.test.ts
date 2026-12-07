@@ -2,8 +2,8 @@ import type { ComponentProps } from 'svelte';
 import type { AfterNavigate } from '@sveltejs/kit';
 import { flushSync, mount, unmount } from 'svelte';
 import { readable, writable } from 'svelte/store';
-import BackupsPage from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.svelte';
-import TeamPostgresPage from '../../../routes/team/[team]/postgres/+page.svelte';
+import BackupsPage from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.svelte';
+import TeamPostgresPage from '../../../routes/(console)/team/[team]/postgres/+page.svelte';
 
 const { afterNavigate, goto, mutate, page } = vi.hoisted(() => ({
 	afterNavigate: vi.fn<(callback: (navigation: AfterNavigate) => void) => void>(),

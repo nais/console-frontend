@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { buildSchema, isInterfaceType, Kind, parse, validate, visit } from 'graphql';
-import attentionArtifact from '../../.houdini/artifacts/HomeAttention';
-import activityArtifact from '../../.houdini/artifacts/HomeActivity';
+import attentionArtifact from '../../../.houdini/artifacts/HomeAttention';
+import activityArtifact from '../../../.houdini/artifacts/HomeActivity';
 import {
 	filterHomeTeams,
 	homeActivityHref,

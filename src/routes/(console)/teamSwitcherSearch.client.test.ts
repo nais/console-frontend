@@ -1,7 +1,7 @@
 import type { TeamSwitcherSearch$input, TeamSwitcherSearch$result } from '$houdini';
 import { expect, it, vi } from 'vitest';
-import artifact from '../../.houdini/artifacts/TeamSwitcherSearch';
-import client from '../client';
+import artifact from '../../../.houdini/artifacts/TeamSwitcherSearch';
+import client from '../../client';
 
 vi.mock('$app/env', () => ({ browser: true, dev: false }));
 vi.mock('$app/environment', () => ({ browser: true, building: false }));

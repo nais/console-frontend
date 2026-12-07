@@ -3,7 +3,7 @@ import type { ComponentProps } from 'svelte';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
 import { PostgresOverviewStore } from '$houdini';
-import Overview from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
+import Overview from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/+page.svelte';
 
 const fixture = vi.hoisted(() => ({ overview: {} }));
 

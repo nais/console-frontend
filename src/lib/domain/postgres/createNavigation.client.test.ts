@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { readable } from 'svelte/store';
 import { parseLocalDateTime } from './recovery.js';
-import CreatePage from '../../../routes/team/[team]/postgres/create/+page.svelte';
+import CreatePage from '../../../routes/(console)/team/[team]/postgres/create/+page.svelte';
 
 const { goto, enhanced, page } = vi.hoisted(() => ({
 	goto: vi.fn(),

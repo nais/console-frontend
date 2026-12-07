@@ -54,7 +54,7 @@ vi.mock('#lib/stores/appVersion.js', async () => {
 vi.mock('./PageHeader.svelte', async () => ({
 	default: (await import('#lib/shadcn/ui/Page.svelte')).default
 }));
-vi.mock('./Naisdevice.svelte', async () => ({
+vi.mock('../Naisdevice.svelte', async () => ({
 	default: (await import('@nais/ui')).Heading,
 	isNaisdevice: () => false
 }));

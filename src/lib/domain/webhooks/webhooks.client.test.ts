@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebhookDeliveryLog from './WebhookDeliveryLog.svelte';
 import WebhookEvents from './WebhookEvents.svelte';
 import WebhookForm from './WebhookForm.svelte';
-import EditWebhookPage from '../../../routes/team/[team]/settings/webhooks/[webhookId]/edit/+page.svelte';
+import EditWebhookPage from '../../../routes/(console)/team/[team]/settings/webhooks/[webhookId]/edit/+page.svelte';
 
 vi.mock('$app/forms', () => ({ enhance: () => undefined }));
 vi.mock('$app/state', () => ({ page: { url: new URL('https://console.example.com/') } }));

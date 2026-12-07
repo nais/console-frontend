@@ -3,8 +3,8 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import Queries from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.svelte';
-import PostgresLayout from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/+layout.svelte';
+import Queries from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.svelte';
+import PostgresLayout from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/+layout.svelte';
 
 const fixture = vi.hoisted(() => ({
 	insights: {},
