@@ -17,7 +17,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Valkey Instances',
-					href: `/team/[team]/valkey`
+					href: `/(console)/team/[team]/valkey`
 				}
 			]
 		})),

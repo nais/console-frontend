@@ -30,7 +30,7 @@
 	const maxlength = 3000;
 
 	if (page.route.id !== null) {
-		uri = replacer(page.route.id, page.params);
+		uri = replacer(page.route.id, page.params) || '/';
 	}
 
 	const FEEDBACK_TYPE: { value: FeedbackType | ''; text: string }[] = [

@@ -165,7 +165,7 @@
 					events={$JobWorkloadEvents.data?.team.environment?.job?.events}
 					fetching={$JobWorkloadEvents.fetching}
 					failed={Boolean($JobWorkloadEvents.errors?.length)}
-					viewAllRoute="/team/[team]/[env]/job/[job]/events"
+					viewAllRoute="/(console)/team/[team]/[env]/job/[job]/events"
 				/>
 				<Persistence workload={job} />
 				{#if jobName && environment}

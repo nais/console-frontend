@@ -6,7 +6,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Cloud SQL Instances',
-					href: '/team/[team]/cloudsql'
+					href: '/(console)/team/[team]/cloudsql'
 				}
 			]
 		}))

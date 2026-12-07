@@ -16,9 +16,9 @@ export async function load(event) {
 			title: 'Edit webhook',
 			pageHeaderTitle: 'Team Settings',
 			breadcrumbs: [
-				{ label: 'Team Settings', href: '/team/[team]/settings' },
-				{ label: 'Webhooks', href: '/team/[team]/settings/webhooks' },
-				{ label: name, href: '/team/[team]/settings/webhooks/[webhookId]' }
+				{ label: 'Team Settings', href: '/(console)/team/[team]/settings' },
+				{ label: 'Webhooks', href: '/(console)/team/[team]/settings/webhooks' },
+				{ label: name, href: '/(console)/team/[team]/settings/webhooks/[webhookId]' }
 			]
 		})),
 		...(await load_WebhookEventTypes({ event }))

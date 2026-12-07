@@ -17,7 +17,7 @@ export async function load(event: Parameters<PageLoad>[0]) {
 		identifier,
 		...(await addPageMeta(event, {
 			title: identifier,
-			breadcrumbs: [{ label: 'Vulnerabilities', href: '/team/[team]/vulnerabilities' }]
+			breadcrumbs: [{ label: 'Vulnerabilities', href: '/(console)/team/[team]/vulnerabilities' }]
 		})),
 		...(await load_TeamV0sCve({
 			event,

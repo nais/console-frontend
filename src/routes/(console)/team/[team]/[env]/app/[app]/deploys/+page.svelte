@@ -61,7 +61,7 @@
 </script>
 
 <DeploymentHistoryNotice
-	activityLogHref={resolve('/team/[team]/[env]/app/[app]/activity-log', params)}
+	activityLogHref={resolve('/(console)/team/[team]/[env]/app/[app]/activity-log', params)}
 	scope="this app"
 />
 

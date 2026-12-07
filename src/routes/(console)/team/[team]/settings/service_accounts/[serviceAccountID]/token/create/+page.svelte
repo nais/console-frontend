@@ -12,7 +12,7 @@
 	const serviceAccount = $derived($ServiceAccountDetail.data?.serviceAccount);
 
 	const basePath = $derived(
-		resolve('/team/[team]/settings/service_accounts/[serviceAccountID]', {
+		resolve('/(console)/team/[team]/settings/service_accounts/[serviceAccountID]', {
 			team: page.params.team!,
 			serviceAccountID: page.params.serviceAccountID!
 		})

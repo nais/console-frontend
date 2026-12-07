@@ -29,44 +29,53 @@
 	});
 	let tabs = $derived([
 		{
-			value: '/team/[team]/[env]/postgres/[postgres]/(single)',
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)',
 			label: 'Overview',
-			href: resolve('/team/[team]/[env]/postgres/[postgres]/(single)', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/postgres/[postgres]/(single)',
+				page.params as never
+			)
 		},
 		...(data.viewerIsMember
 			? [
 					{
-						value: '/team/[team]/[env]/postgres/[postgres]/(single)/backups',
+						value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/backups',
 						label: 'Backups',
 						href: resolve(
-							'/team/[team]/[env]/postgres/[postgres]/(single)/backups',
+							'/(console)/team/[team]/[env]/postgres/[postgres]/(single)/backups',
 							page.params as never
 						)
 					}
 				]
 			: []),
 		{
-			value: '/team/[team]/[env]/postgres/[postgres]/(single)/insights',
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/insights',
 			label: 'Insights',
 			href: `${resolve(
-				'/team/[team]/[env]/postgres/[postgres]/(single)/insights',
+				'/(console)/team/[team]/[env]/postgres/[postgres]/(single)/insights',
 				page.params as never
 			)}${metricsSearch}`
 		},
 		{
-			value: '/team/[team]/[env]/postgres/[postgres]/(single)/queries',
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries',
 			label: 'Queries',
-			href: `${resolve('/team/[team]/[env]/postgres/[postgres]/(single)/queries', page.params as never)}${metricsSearch}`
+			href: `${resolve('/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries', page.params as never)}${metricsSearch}`
 		},
 		{
-			value: '/team/[team]/[env]/postgres/[postgres]/(single)/logs',
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/logs',
 			label: 'Logs',
-			href: resolve('/team/[team]/[env]/postgres/[postgres]/(single)/logs', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/postgres/[postgres]/(single)/logs',
+				page.params as never
+			)
 		},
 		{
-			value: '/team/[team]/[env]/postgres/[postgres]/(single)/cost',
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/cost',
 			label: 'Cost',
-			href: resolve('/team/[team]/[env]/postgres/[postgres]/(single)/cost', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/postgres/[postgres]/(single)/cost',
+				page.params as never
+			)
 		}
 	]);
 </script>
@@ -87,7 +96,10 @@
 			{/snippet}
 			<ActionMenuItem
 				icon={PencilWritingIcon}
-				href={resolve('/team/[team]/[env]/postgres/[postgres]/edit', page.params as never)}
+				href={resolve(
+					'/(console)/team/[team]/[env]/postgres/[postgres]/edit',
+					page.params as never
+				)}
 			>
 				Edit
 			</ActionMenuItem>
@@ -101,7 +113,10 @@
 			<ActionMenuItem
 				icon={TrashIcon}
 				variant="danger"
-				href={resolve('/team/[team]/[env]/postgres/[postgres]/delete', page.params as never)}
+				href={resolve(
+					'/(console)/team/[team]/[env]/postgres/[postgres]/delete',
+					page.params as never
+				)}
 			>
 				Delete
 			</ActionMenuItem>

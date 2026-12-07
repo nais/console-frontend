@@ -11,11 +11,11 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Service Accounts',
-					href: '/admin/service_accounts'
+					href: '/(console)/admin/service_accounts'
 				},
 				{
 					label: name,
-					href: '/admin/service_accounts/[serviceAccountID]'
+					href: '/(console)/admin/service_accounts/[serviceAccountID]'
 				}
 			]
 		}))

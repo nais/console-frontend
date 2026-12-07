@@ -7,14 +7,17 @@
 	let { children }: LayoutProps = $props();
 	const tabs = $derived([
 		{
-			value: '/team/[team]/[env]/kafka/[kafka]/(single)',
+			value: '/(console)/team/[team]/[env]/kafka/[kafka]/(single)',
 			label: 'Overview',
-			href: resolve('/team/[team]/[env]/kafka/[kafka]/(single)', page.params as never)
+			href: resolve('/(console)/team/[team]/[env]/kafka/[kafka]/(single)', page.params as never)
 		},
 		{
-			value: '/team/[team]/[env]/kafka/[kafka]/(single)/insights',
+			value: '/(console)/team/[team]/[env]/kafka/[kafka]/(single)/insights',
 			label: 'Insights',
-			href: resolve('/team/[team]/[env]/kafka/[kafka]/(single)/insights', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/kafka/[kafka]/(single)/insights',
+				page.params as never
+			)
 		}
 	]);
 </script>

@@ -1,26 +1,19 @@
 <script lang="ts">
-	import { browser } from '$app/env';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page, updated } from '$app/state';
 	import { graphql, TeamSwitcherSearchStore } from '$houdini';
 	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
 	import { localizeLayerChart } from '#lib/chart/util.js';
-	import '#lib/font.css';
-	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
-	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
-	import { holidayPreview } from '#lib/stores/holidayPreview.svelte.js';
 	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ProgressBar from '#lib/ui/ProgressBar.svelte';
-	import { Alert, BodyShort, Button, Heading, Loader, Page, Theme } from '#lib/shadcn/ui/index.js';
+	import { Alert, BodyShort, Button, Heading, Loader } from '#lib/shadcn/ui/index.js';
 	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
 	import { onMount } from 'svelte';
-	import '../styles/app.css';
-	import '../styles/colors.css';
 	import type { LayoutProps } from './$types';
-	import Login from './Login.svelte';
-	import Naisdevice, { isNaisdevice } from './Naisdevice.svelte';
+	import Login from '../Login.svelte';
+	import Naisdevice, { isNaisdevice } from '../Naisdevice.svelte';
 	import PageHeader from './PageHeader.svelte';
 
 	let { data, children }: LayoutProps = $props();
@@ -36,19 +29,6 @@
 	);
 
 	localizeLayerChart();
-
-	onMount(() => holidayMotion.restore());
-
-	$effect(() => {
-		themeSwitch.theme = data.theme;
-	});
-
-	$effect(() => {
-		if (browser) {
-			document.documentElement.dataset.theme = themeSwitch.theme;
-			document.documentElement.classList.toggle('dark', themeSwitch.theme === 'dark');
-		}
-	});
 
 	let user = $derived($UserInfo.data?.me?.__typename === 'User' ? $UserInfo.data.me : undefined);
 	let reconcilerErrors = $derived(hasReconcilerErrors($AdminReconcilerStatus?.data));
@@ -128,7 +108,6 @@
 	});
 
 	afterNavigate(({ to }) => {
-		holidayPreview.sync(page.url.searchParams.get('holiday'));
 		loading = false;
 		void checkForUpdate().then((hasUpdate) => {
 			if (hasUpdate && page.status >= 400 && to?.url.href === page.url.href) {
@@ -155,99 +134,80 @@
 	</title>
 </svelte:head>
 
-<Theme theme={browser ? themeSwitch.theme : data.theme}>
-	<Page contentBlockPadding="none">
-		<div class="full-wrapper">
-			{#if loading}
-				<ProgressBar />
-			{/if}
+{#if loading}
+	<ProgressBar />
+{/if}
 
-			{#if !$isAuthenticated || isUnauthenticated($UserInfo.errors)}
-				<!-- logged out. We check both to support both  -->
-				<Login {userAgent} />
-			{:else}
-				<PageHeader
-					{user}
-					{reconcilerErrors}
-					features={$UserInfo.data?.features}
-					loadMoreTeams={() => UserInfo.loadNextPage()}
-					teamsFetching={$UserInfo.fetching}
-					teamErrors={$UserInfo.errors}
-					{searchTeams}
-				>
-					<div role="status" aria-live="polite">
-						{#if (updated.current || $appVersionUpdated) && !updateDismissed && !isNaisdevice()}
-							<div class="update-status">
-								<Alert
-									variant="info"
-									size="small"
-									contentMaxWidth={false}
-									closeButton
-									closeButtonIconText="Dismiss update notification"
-									onclose={() => (updateDismissed = true)}
-								>
-									<div class="update-notice">
-										<span>New version available</span>
-										<Button
-											variant="secondary"
-											size="small"
-											disabled={!!navigating.to}
-											onclick={() => window.location.reload()}
-										>
-											{#snippet icon()}<ArrowCirclepathIcon aria-hidden="true" />{/snippet}
-											Update
-										</Button>
-									</div>
-								</Alert>
-							</div>
-						{/if}
-					</div>
-
-					{#if user?.isAdmin}
-						{#if reconcilerStatusError}
-							<Alert variant="error">{reconcilerStatusError}</Alert>
-						{/if}
-						<GraphErrors errors={$AdminReconcilerStatus?.errors} />
-					{/if}
-
-					<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>
-						{#if navigating.to?.url.pathname.startsWith('/vulnerabilities') && !page.url.pathname.startsWith('/vulnerabilities')}
-							<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
-						{/if}
-						{@render children?.()}
-
-						{#snippet failed(error, reset)}
-							{void error}
-							<div class="boundary-error">
-								<Alert variant="error">
-									<Heading size="xsmall" as="h2">Something went wrong</Heading>
-									<BodyShort>An unexpected error occurred while rendering the page.</BodyShort>
-									<Button variant="secondary" size="small" onclick={reset}>Try again</Button>
-								</Alert>
-							</div>
-						{/snippet}
-					</svelte:boundary>
-
-					<Naisdevice />
-				</PageHeader>
+{#if !$isAuthenticated || isUnauthenticated($UserInfo.errors)}
+	<Login {userAgent} />
+{:else}
+	<PageHeader
+		{user}
+		{reconcilerErrors}
+		features={$UserInfo.data?.features}
+		loadMoreTeams={() => UserInfo.loadNextPage()}
+		teamsFetching={$UserInfo.fetching}
+		teamErrors={$UserInfo.errors}
+		{searchTeams}
+	>
+		<div role="status" aria-live="polite">
+			{#if (updated.current || $appVersionUpdated) && !updateDismissed && !isNaisdevice()}
+				<div class="update-status">
+					<Alert
+						variant="info"
+						size="small"
+						contentMaxWidth={false}
+						closeButton
+						closeButtonIconText="Dismiss update notification"
+						onclose={() => (updateDismissed = true)}
+					>
+						<div class="update-notice">
+							<span>New version available</span>
+							<Button
+								variant="secondary"
+								size="small"
+								disabled={!!navigating.to}
+								onclick={() => window.location.reload()}
+							>
+								{#snippet icon()}<ArrowCirclepathIcon aria-hidden="true" />{/snippet}
+								Update
+							</Button>
+						</div>
+					</Alert>
+				</div>
 			{/if}
 		</div>
-	</Page>
-</Theme>
+
+		{#if user?.isAdmin}
+			{#if reconcilerStatusError}
+				<Alert variant="error">{reconcilerStatusError}</Alert>
+			{/if}
+			<GraphErrors errors={$AdminReconcilerStatus?.errors} />
+		{/if}
+
+		<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>
+			{#if navigating.to?.url.pathname.startsWith('/vulnerabilities') && !page.url.pathname.startsWith('/vulnerabilities')}
+				<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
+			{/if}
+			{@render children?.()}
+
+			{#snippet failed(error, reset)}
+				{void error}
+				<div class="boundary-error">
+					<Alert variant="error">
+						<Heading size="xsmall" as="h2">Something went wrong</Heading>
+						<BodyShort>An unexpected error occurred while rendering the page.</BodyShort>
+						<Button variant="secondary" size="small" onclick={reset}>Try again</Button>
+					</Alert>
+				</div>
+			{/snippet}
+		</svelte:boundary>
+
+		<Naisdevice />
+	</PageHeader>
+{/if}
 
 <style>
-	:global(.page) {
-		margin: 0 auto 0 auto;
-		width: 100%;
-		max-width: var(--page-max-width);
-	}
-
-	.full-wrapper {
-		min-height: 100vh;
-		background-color: var(--background);
-		color: var(--foreground);
-	}
-
 	.update-status {
 		position: fixed;
 		bottom: var(--nais-space-8);

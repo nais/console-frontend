@@ -13,7 +13,7 @@ const { overview, metadata, page } = vi.hoisted(() => ({
 }));
 vi.mock('$houdini', () => ({ load_TenantV0sOverview: overview }));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: metadata }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace('/(single)', '') }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace(/\/\(\w+\)/g, '') }));
 vi.mock('$app/state', () => ({ page }));
 
 test.each([null, '', ' \t ', new File(['not a CVE'], 'cve.txt')])(

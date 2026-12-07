@@ -22,7 +22,7 @@
 {#if usesCount > 0}
 	<Alert variant="warning">
 		This Valkey instance is currently <a
-			href={resolve('/team/[team]/[env]/valkey/[valkey]', {
+			href={resolve('/(console)/team/[team]/[env]/valkey/[valkey]', {
 				team: data.teamSlug,
 				env: page.params.env ?? '',
 				valkey: page.params.valkey ?? ''

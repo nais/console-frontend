@@ -10,9 +10,12 @@ import {
 	type HomeIssue
 } from './homeOverview';
 
-const schema = buildSchema(readFileSync(new URL('../../schema.graphql', import.meta.url), 'utf8'), {
-	assumeValid: true
-});
+const schema = buildSchema(
+	readFileSync(new URL('../../../schema.graphql', import.meta.url), 'utf8'),
+	{
+		assumeValid: true
+	}
+);
 
 describe('home queries', () => {
 	test.each(['homeAttention.gql', 'homeActivity.gql', 'homeTeamSummaries.gql', 'query.gql'])(

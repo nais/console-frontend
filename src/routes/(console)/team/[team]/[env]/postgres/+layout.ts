@@ -6,7 +6,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Postgres',
-					href: '/team/[team]/postgres'
+					href: '/(console)/team/[team]/postgres'
 				}
 			]
 		}))

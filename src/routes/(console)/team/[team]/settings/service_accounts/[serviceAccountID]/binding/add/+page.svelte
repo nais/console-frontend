@@ -134,7 +134,7 @@
 				as="a"
 				size="small"
 				variant="secondary"
-				href={resolve('/team/[team]/settings/service_accounts/[serviceAccountID]', {
+				href={resolve('/(console)/team/[team]/settings/service_accounts/[serviceAccountID]', {
 					team: page.params.team!,
 					serviceAccountID: page.params.serviceAccountID!
 				})}

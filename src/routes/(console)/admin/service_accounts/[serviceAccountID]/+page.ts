@@ -13,7 +13,7 @@ export async function load(event: Parameters<PageLoad>[0]) {
 			breadcrumbs: [
 				{
 					label: 'Service Accounts',
-					href: '/admin/service_accounts'
+					href: '/(console)/admin/service_accounts'
 				}
 			]
 		}))

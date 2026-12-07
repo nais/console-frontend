@@ -29,9 +29,6 @@ export async function load(event) {
 		isAdmin,
 		AdminReconcilerStatus,
 		reconcilerStatusError,
-		// Ensure the meta is always available to avoid undefined errors
-		meta: {},
-		...event.data,
 		...userInfo
 	};
 }

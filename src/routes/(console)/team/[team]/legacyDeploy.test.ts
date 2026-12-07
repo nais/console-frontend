@@ -32,7 +32,7 @@ const queries = vi.hoisted(() => ({
 vi.mock('$houdini', () => queries);
 vi.mock('$app/paths', () => ({
 	resolve: (route: string, params: Record<string, string>) =>
-		route.replace(/\[(\w+)\]/g, (_, key) => params[key])
+		route.replace(/\/\(\w+\)/g, '').replace(/\[(\w+)\]/g, (_, key) => params[key])
 }));
 vi.mock('#lib/utils/pageMeta.js', () => ({
 	addPageMeta: vi.fn().mockResolvedValue({})

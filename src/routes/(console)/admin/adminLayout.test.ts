@@ -14,7 +14,7 @@ vi.mock('$app/state', () => ({
 	page: {
 		url: new URL('http://localhost/admin'),
 		params: {},
-		route: { id: '/admin' },
+		route: { id: '/(console)/admin' },
 		data: { meta: { title: 'Administration' } }
 	}
 }));

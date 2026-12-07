@@ -6,7 +6,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'BigQuery Datasets',
-					href: '/team/[team]/bigquery'
+					href: '/(console)/team/[team]/bigquery'
 				}
 			]
 		}))

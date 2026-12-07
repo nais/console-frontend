@@ -6,7 +6,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Kafka Topics',
-					href: '/team/[team]/kafka'
+					href: '/(console)/team/[team]/kafka'
 				}
 			]
 		}))

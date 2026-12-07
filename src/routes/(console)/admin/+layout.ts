@@ -22,7 +22,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Admin',
-					href: '/admin'
+					href: '/(console)/admin'
 				}
 			]
 		}))

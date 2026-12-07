@@ -17,14 +17,7 @@ vi.mock('$houdini', async (importOriginal) => ({
 }));
 
 const event = {
-	data: {
-		tenantName: 'test',
-		githubOrganization: 'test',
-		theme: 'light',
-		holidaySeason: false,
-		holidayThemeDisabled: false,
-		userAgent: ''
-	},
+	data: null,
 	url: new URL('http://localhost/'),
 	fetch: globalThis.fetch
 } as Parameters<typeof load>[0];

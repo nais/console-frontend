@@ -1,5 +1,5 @@
 <script>
-	import ErrorPage from '../../+error.svelte';
+	import ErrorPage from '../../../+error.svelte';
 </script>
 
 <ErrorPage />

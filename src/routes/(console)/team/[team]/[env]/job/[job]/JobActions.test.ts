@@ -3,7 +3,7 @@ import { buildSchema, graphql, GraphQLSchema, parse, validate } from 'graphql';
 import { readFileSync } from 'node:fs';
 
 const apiSchema = buildSchema(
-	readFileSync(new URL('../../../../../../../schema.graphql', import.meta.url), 'utf8'),
+	readFileSync(new URL('../../../../../../../../schema.graphql', import.meta.url), 'utf8'),
 	{ assumeValid: true }
 );
 const schema = new GraphQLSchema({

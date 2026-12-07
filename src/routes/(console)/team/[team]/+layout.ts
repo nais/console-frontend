@@ -30,12 +30,12 @@ export async function load(event) {
 
 	const meta = await addPageMeta(event, {
 		breadcrumbs:
-			event.route.id === '/team/[team]'
+			event.route.id === '/(console)/team/[team]'
 				? undefined
 				: [
 						{
 							label: event.params.team,
-							href: '/team/[team]'
+							href: '/(console)/team/[team]'
 						}
 					]
 	});

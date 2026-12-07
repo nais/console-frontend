@@ -7,14 +7,17 @@
 	let { children }: LayoutProps = $props();
 	const tabs = $derived([
 		{
-			value: '/team/[team]/[env]/valkey/[valkey]/(single)',
+			value: '/(console)/team/[team]/[env]/valkey/[valkey]/(single)',
 			label: 'Overview',
-			href: resolve('/team/[team]/[env]/valkey/[valkey]/(single)', page.params as never)
+			href: resolve('/(console)/team/[team]/[env]/valkey/[valkey]/(single)', page.params as never)
 		},
 		{
-			value: '/team/[team]/[env]/valkey/[valkey]/(single)/insights',
+			value: '/(console)/team/[team]/[env]/valkey/[valkey]/(single)/insights',
 			label: 'Insights',
-			href: resolve('/team/[team]/[env]/valkey/[valkey]/(single)/insights', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/valkey/[valkey]/(single)/insights',
+				page.params as never
+			)
 		}
 	]);
 </script>

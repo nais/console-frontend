@@ -432,7 +432,7 @@
 			<BodyShort spacing>
 				Are you sure you need to create a deploy key? <br />
 				If you deploy through GitHub,
-				<a href={resolve('/team/[team]/repositories', { team: teamSlug })}>
+				<a href={resolve('/(console)/team/[team]/repositories', { team: teamSlug })}>
 					add a repository instead
 				</a>.
 			</BodyShort>

@@ -140,7 +140,7 @@
 					events={$AppWorkloadEvents.data?.team.environment?.application?.events}
 					fetching={$AppWorkloadEvents.fetching}
 					failed={Boolean($AppWorkloadEvents.errors?.length)}
-					viewAllRoute="/team/[team]/[env]/app/[app]/events"
+					viewAllRoute="/(console)/team/[team]/[env]/app/[app]/events"
 				/>
 				<Persistence workload={app} />
 				{#if environment}

@@ -29,7 +29,7 @@
 </script>
 
 <DeploymentHistoryNotice
-	activityLogHref={resolve('/team/[team]/activity-log', { team: data.teamSlug })}
+	activityLogHref={resolve('/(console)/team/[team]/activity-log', { team: data.teamSlug })}
 />
 
 <GraphErrors errors={$Deployments.errors} />

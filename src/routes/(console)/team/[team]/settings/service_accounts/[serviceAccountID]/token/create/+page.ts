@@ -17,15 +17,15 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Settings',
-					href: '/team/[team]/settings'
+					href: '/(console)/team/[team]/settings'
 				},
 				{
 					label: 'Service Accounts',
-					href: '/team/[team]/settings/service_accounts'
+					href: '/(console)/team/[team]/settings/service_accounts'
 				},
 				{
 					label: name,
-					href: '/team/[team]/settings/service_accounts/[serviceAccountID]'
+					href: '/(console)/team/[team]/settings/service_accounts/[serviceAccountID]'
 				}
 			]
 		}))

@@ -11,7 +11,7 @@ const { page, environment } = vi.hoisted(() => ({
 		url: new URL('http://localhost/team/nais/applications'),
 		params: {},
 		data: { tenantName: 'nav', holidaySeason: false },
-		route: { id: '/team/[team]/applications' }
+		route: { id: '/(console)/team/[team]/applications' }
 	}
 }));
 

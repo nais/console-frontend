@@ -9,32 +9,32 @@
 
 	const activeTab = $derived.by(() => {
 		const routeId = page.route.id ?? '';
-		if (routeId.startsWith('/team/[team]/settings/service_accounts')) {
-			return '/team/[team]/settings/service_accounts';
+		if (routeId.startsWith('/(console)/team/[team]/settings/service_accounts')) {
+			return '/(console)/team/[team]/settings/service_accounts';
 		}
-		if (routeId.startsWith('/team/[team]/settings/webhooks')) {
-			return '/team/[team]/settings/webhooks';
+		if (routeId.startsWith('/(console)/team/[team]/settings/webhooks')) {
+			return '/(console)/team/[team]/settings/webhooks';
 		}
-		return '/team/[team]/settings';
+		return '/(console)/team/[team]/settings';
 	});
 	const tabs = $derived([
 		{
-			value: '/team/[team]/settings',
+			value: '/(console)/team/[team]/settings',
 			label: 'Overview',
-			href: resolve('/team/[team]/settings', page.params as never)
+			href: resolve('/(console)/team/[team]/settings', page.params as never)
 		},
 		{
-			value: '/team/[team]/settings/service_accounts',
+			value: '/(console)/team/[team]/settings/service_accounts',
 			label: 'Service Accounts',
-			href: resolve('/team/[team]/settings/service_accounts', page.params as never)
+			href: resolve('/(console)/team/[team]/settings/service_accounts', page.params as never)
 		},
 		...(canViewWebhooks(data)
 			? [
 					{
-						value: '/team/[team]/settings/webhooks',
+						value: '/(console)/team/[team]/settings/webhooks',
 						label: 'Webhooks',
 						badge: 'Preview',
-						href: resolve('/team/[team]/settings/webhooks', page.params as never)
+						href: resolve('/(console)/team/[team]/settings/webhooks', page.params as never)
 					}
 				]
 			: [])

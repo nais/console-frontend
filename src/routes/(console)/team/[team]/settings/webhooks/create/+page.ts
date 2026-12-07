@@ -13,8 +13,8 @@ export async function load(event) {
 			title: 'Create webhook',
 			pageHeaderTitle: 'Team Settings',
 			breadcrumbs: [
-				{ label: 'Team Settings', href: '/team/[team]/settings' },
-				{ label: 'Webhooks', href: '/team/[team]/settings/webhooks' }
+				{ label: 'Team Settings', href: '/(console)/team/[team]/settings' },
+				{ label: 'Webhooks', href: '/(console)/team/[team]/settings/webhooks' }
 			]
 		})),
 		...(await load_WebhookEventTypes({ event }))

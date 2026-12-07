@@ -10,7 +10,7 @@
 	let { TenantV0sOverview } = $derived(data);
 
 	const knownExploitedHref = $derived(
-		`${resolve('/vulnerabilities/(single)/teams')}${page.url.searchParams.get('myTeams') === 'true' ? '?myTeams=true' : ''}`
+		`${resolve('/(console)/vulnerabilities/(single)/teams')}${page.url.searchParams.get('myTeams') === 'true' ? '?myTeams=true' : ''}`
 	);
 </script>
 

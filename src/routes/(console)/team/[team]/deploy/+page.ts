@@ -7,7 +7,7 @@ const rows = 25;
 
 export async function load(event) {
 	if ((await event.parent()).legacyDeployDisabled) {
-		redirect(307, resolve('/team/[team]', event.params));
+		redirect(307, resolve('/(console)/team/[team]', event.params));
 	}
 
 	const after = event.url.searchParams.get('after') || '';

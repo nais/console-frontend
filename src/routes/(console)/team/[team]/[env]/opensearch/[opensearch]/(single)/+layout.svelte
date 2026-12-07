@@ -11,15 +11,18 @@
 	let { children }: Props = $props();
 	const tabs = $derived([
 		{
-			value: '/team/[team]/[env]/opensearch/[opensearch]/(single)',
+			value: '/(console)/team/[team]/[env]/opensearch/[opensearch]/(single)',
 			label: 'Overview',
-			href: resolve('/team/[team]/[env]/opensearch/[opensearch]/(single)', page.params as never)
+			href: resolve(
+				'/(console)/team/[team]/[env]/opensearch/[opensearch]/(single)',
+				page.params as never
+			)
 		},
 		{
-			value: '/team/[team]/[env]/opensearch/[opensearch]/(single)/insights',
+			value: '/(console)/team/[team]/[env]/opensearch/[opensearch]/(single)/insights',
 			label: 'Insights',
 			href: resolve(
-				'/team/[team]/[env]/opensearch/[opensearch]/(single)/insights',
+				'/(console)/team/[team]/[env]/opensearch/[opensearch]/(single)/insights',
 				page.params as never
 			)
 		}

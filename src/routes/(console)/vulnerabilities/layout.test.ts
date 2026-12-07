@@ -6,13 +6,13 @@ import Layout from './+layout.svelte';
 const { page, navigating } = vi.hoisted(() => ({
 	page: {
 		params: { cve: 'CVE-2018-14719' },
-		route: { id: '/vulnerabilities/[cve]' },
+		route: { id: '/(console)/vulnerabilities/[cve]' },
 		url: new URL('https://console.example.com/vulnerabilities/CVE-2018-14719?myTeams=true')
 	},
 	navigating: { to: null as { url: URL } | null }
 }));
 vi.mock('$app/state', () => ({ page, navigating }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace('/(single)', '') }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace(/\/\(\w+\)/g, '') }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
 
 test.each([

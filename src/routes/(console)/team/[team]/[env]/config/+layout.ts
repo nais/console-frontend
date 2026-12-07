@@ -6,7 +6,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Configs',
-					href: '/team/[team]/configs'
+					href: '/(console)/team/[team]/configs'
 				}
 			]
 		}))

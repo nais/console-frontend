@@ -9,27 +9,29 @@
 
 	const myTeams = $derived(page.url.searchParams.get('myTeams') === 'true');
 	const scopeQuery = $derived(myTeams ? '?myTeams=true' : '');
-	const overviewHref = $derived(`${resolve('/vulnerabilities/(single)')}${scopeQuery}`);
-	const cveListHref = $derived(`${resolve('/vulnerabilities/(single)/cves')}${scopeQuery}`);
+	const overviewHref = $derived(`${resolve('/(console)/vulnerabilities/(single)')}${scopeQuery}`);
+	const cveListHref = $derived(
+		`${resolve('/(console)/vulnerabilities/(single)/cves')}${scopeQuery}`
+	);
 	const tabs = $derived([
 		{
-			value: '/vulnerabilities/(single)',
+			value: '/(console)/vulnerabilities/(single)',
 			label: 'Overview',
 			href: overviewHref
 		},
 		{
-			value: '/vulnerabilities/(single)/teams',
+			value: '/(console)/vulnerabilities/(single)/teams',
 			label: 'Teams',
-			href: `${resolve('/vulnerabilities/(single)/teams')}${scopeQuery}`
+			href: `${resolve('/(console)/vulnerabilities/(single)/teams')}${scopeQuery}`
 		},
 		{
-			value: '/vulnerabilities/(single)/cves',
+			value: '/(console)/vulnerabilities/(single)/cves',
 			label: 'CVEs',
 			href: cveListHref
 		}
 	]);
 	const activeTab = $derived(
-		page.params.cve ? '/vulnerabilities/(single)/cves' : (page.route.id ?? '')
+		page.params.cve ? '/(console)/vulnerabilities/(single)/cves' : (page.route.id ?? '')
 	);
 	const pending = $derived(navigating.to?.url.pathname.startsWith('/vulnerabilities') ?? false);
 </script>

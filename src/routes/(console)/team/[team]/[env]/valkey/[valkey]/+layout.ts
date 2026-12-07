@@ -1,7 +1,7 @@
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
 export async function load(event) {
-	if (event.route.id === '/team/[team]/[env]/valkey/[valkey]/(single)') {
+	if (event.route.id === '/(console)/team/[team]/[env]/valkey/[valkey]/(single)') {
 		return {};
 	}
 	return {
@@ -9,7 +9,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: event.params.valkey,
-					href: '/team/[team]/[env]/valkey/[valkey]/(single)'
+					href: '/(console)/team/[team]/[env]/valkey/[valkey]/(single)'
 				}
 			]
 		}))

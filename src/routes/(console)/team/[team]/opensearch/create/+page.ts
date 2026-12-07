@@ -17,7 +17,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'OpenSearch Instances',
-					href: `/team/[team]/opensearch`
+					href: `/(console)/team/[team]/opensearch`
 				}
 			]
 		})),

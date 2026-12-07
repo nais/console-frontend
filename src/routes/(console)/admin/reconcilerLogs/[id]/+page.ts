@@ -19,7 +19,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: 'Reconcilers',
-					href: '/admin/reconcilers'
+					href: '/(console)/admin/reconcilers'
 				}
 			]
 		})),

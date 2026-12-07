@@ -11,7 +11,7 @@ export async function load(event) {
 		}
 	});
 
-	if (event.route.id === '/team/[team]/[env]/app/[app]') {
+	if (event.route.id === '/(console)/team/[team]/[env]/app/[app]') {
 		return {
 			...appLayout,
 			...(await addPageMeta(event, {
@@ -26,7 +26,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: event.params.app,
-					href: '/team/[team]/[env]/app/[app]'
+					href: '/(console)/team/[team]/[env]/app/[app]'
 				}
 			]
 		}))

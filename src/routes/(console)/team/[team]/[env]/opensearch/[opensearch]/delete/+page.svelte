@@ -22,7 +22,7 @@
 {#if usesCount > 0}
 	<Alert variant="warning">
 		This OpenSearch instance is currently <a
-			href={resolve('/team/[team]/[env]/opensearch/[opensearch]', {
+			href={resolve('/(console)/team/[team]/[env]/opensearch/[opensearch]', {
 				team: data.teamSlug,
 				env: page.params.env ?? '',
 				opensearch: page.params.opensearch ?? ''

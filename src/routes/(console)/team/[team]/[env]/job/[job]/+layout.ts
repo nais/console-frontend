@@ -11,7 +11,7 @@ export async function load(event) {
 		}
 	});
 
-	if (event.route.id === '/team/[team]/[env]/job/[job]') {
+	if (event.route.id === '/(console)/team/[team]/[env]/job/[job]') {
 		return {
 			...jobLayout,
 			...(await addPageMeta(event, {
@@ -26,7 +26,7 @@ export async function load(event) {
 			breadcrumbs: [
 				{
 					label: event.params.job,
-					href: '/team/[team]/[env]/job/[job]'
+					href: '/(console)/team/[team]/[env]/job/[job]'
 				}
 			]
 		}))

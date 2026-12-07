@@ -14,27 +14,27 @@
 	const nav = [
 		{
 			tab: 'Users',
-			routeId: '/admin',
+			routeId: '/(console)/admin',
 			withSubRoutes: false
 		},
 		{
 			tab: 'Teams',
-			routeId: '/admin/teams',
+			routeId: '/(console)/admin/teams',
 			withSubRoutes: false
 		},
 		{
 			tab: 'User synchronization log',
-			routeId: '/admin/userSyncLog',
+			routeId: '/(console)/admin/userSyncLog',
 			withSubRoutes: false
 		},
 		{
 			tab: 'Reconcilers',
-			routeId: '/admin/reconcilers',
+			routeId: '/(console)/admin/reconcilers',
 			withSubRoutes: false
 		},
 		{
 			tab: 'Service accounts',
-			routeId: '/admin/service_accounts',
+			routeId: '/(console)/admin/service_accounts',
 			withSubRoutes: true
 		}
 	];
@@ -64,7 +64,7 @@
 				label: tab,
 				href: replacer(routeId, {}),
 				error:
-					routeId === '/admin/reconcilers' && reconcilerErrors
+					routeId === '/(console)/admin/reconcilers' && reconcilerErrors
 						? 'Reconcilers have errors'
 						: undefined
 			}))}

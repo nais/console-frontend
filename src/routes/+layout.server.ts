@@ -16,6 +16,7 @@ export async function load(event) {
 	const holidayPreview = dev && event.url.searchParams.get('holiday') === '1';
 
 	return {
+		meta: {},
 		legacyDeployDisabled: LEGACY_DEPLOY_DISABLED === 'true',
 		tenantName: event.locals.tenantName,
 		githubOrganization: event.locals.githubOrganization,

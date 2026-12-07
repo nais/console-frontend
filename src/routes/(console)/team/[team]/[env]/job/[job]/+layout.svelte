@@ -13,44 +13,47 @@
 	let tabs = $derived(
 		[
 			{
-				value: '/team/[team]/[env]/job/[job]',
+				value: '/(console)/team/[team]/[env]/job/[job]',
 				label: 'Overview',
-				href: resolve('/team/[team]/[env]/job/[job]', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/vulnerabilities',
+				value: '/(console)/team/[team]/[env]/job/[job]/vulnerabilities',
 				label: 'Vulnerabilities',
-				href: resolve('/team/[team]/[env]/job/[job]/vulnerabilities', page.params as never)
+				href: resolve(
+					'/(console)/team/[team]/[env]/job/[job]/vulnerabilities',
+					page.params as never
+				)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/network',
+				value: '/(console)/team/[team]/[env]/job/[job]/network',
 				label: 'Network',
-				href: resolve('/team/[team]/[env]/job/[job]/network', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/network', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/deploys',
+				value: '/(console)/team/[team]/[env]/job/[job]/deploys',
 				label: 'Deployments',
-				href: resolve('/team/[team]/[env]/job/[job]/deploys', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/deploys', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/issues',
+				value: '/(console)/team/[team]/[env]/job/[job]/issues',
 				label: 'Issues',
-				href: resolve('/team/[team]/[env]/job/[job]/issues', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/issues', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/logs',
+				value: '/(console)/team/[team]/[env]/job/[job]/logs',
 				label: 'Logs',
-				href: resolve('/team/[team]/[env]/job/[job]/logs', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/logs', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/events',
+				value: '/(console)/team/[team]/[env]/job/[job]/events',
 				label: 'Events',
-				href: resolve('/team/[team]/[env]/job/[job]/events', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/events', page.params as never)
 			},
 			{
-				value: '/team/[team]/[env]/job/[job]/activity-log',
+				value: '/(console)/team/[team]/[env]/job/[job]/activity-log',
 				label: 'Activity Log',
-				href: resolve('/team/[team]/[env]/job/[job]/activity-log', page.params as never)
+				href: resolve('/(console)/team/[team]/[env]/job/[job]/activity-log', page.params as never)
 			}
 		].filter((tab) => !data.legacyDeployDisabled || tab.label !== 'Deployments')
 	);

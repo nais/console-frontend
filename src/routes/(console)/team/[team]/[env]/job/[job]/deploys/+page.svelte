@@ -61,7 +61,7 @@
 </script>
 
 <DeploymentHistoryNotice
-	activityLogHref={resolve('/team/[team]/[env]/job/[job]/activity-log', params)}
+	activityLogHref={resolve('/(console)/team/[team]/[env]/job/[job]/activity-log', params)}
 	scope="this job"
 />
 

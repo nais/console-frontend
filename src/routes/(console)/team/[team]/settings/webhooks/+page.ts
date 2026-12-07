@@ -22,7 +22,7 @@ export async function load(event) {
 		...(await addPageMeta(event, {
 			title: 'Webhooks',
 			pageHeaderTitle: 'Team Settings',
-			breadcrumbs: [{ label: 'Team Settings', href: '/team/[team]/settings' }]
+			breadcrumbs: [{ label: 'Team Settings', href: '/(console)/team/[team]/settings' }]
 		})),
 		...webhooks,
 		...activity
