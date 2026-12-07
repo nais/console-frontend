@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { graphql } from '$houdini';
-	import type { AddTeamMemberInput } from '$houdini/graphql/inputs';
+	import { PlusIcon } from '#lib/icons/index.js';
 	import {
 		Alert,
 		Button,
@@ -10,7 +9,8 @@
 		Select,
 		TextField
 	} from '#lib/shadcn/ui/index.js';
-	import { PlusIcon } from '#lib/icons/index.js';
+	import { graphql } from '$houdini';
+	import type { AddTeamMemberInput } from '$houdini/graphql/inputs';
 
 	interface Props {
 		open: boolean;
@@ -22,7 +22,7 @@
 
 	const store = graphql(`
 		query AddMemberQuery($team: Slug!) {
-			users(first: 10000) {
+			users(first: 10000, filter: { sources: TENANT }) {
 				nodes {
 					id
 					email
