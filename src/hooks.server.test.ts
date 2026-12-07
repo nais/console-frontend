@@ -13,6 +13,7 @@ vi.mock('$app/env/private', () => ({
 	GRAPHQL_ENDPOINT: 'http://api.example.com/graphql',
 	TENANT_NAME: 'tenant'
 }));
+vi.mock('$app/env', () => ({ dev: false }));
 vi.mock('#lib/logger.js', () => ({ logger }));
 
 import { handle, handleFetch } from './hooks.server';
@@ -29,12 +30,28 @@ function handleFetchEvent(url: string, cookie?: string) {
 	} as unknown as Parameters<typeof handleFetch>[0];
 }
 
-function handleEvent(status = 200, headers?: HeadersInit, path = '/team/nais?tab=apps') {
+function handleEvent(
+	status = 200,
+	headers?: HeadersInit,
+	path = '/team/nais?tab=apps',
+	options: {
+		route?: string;
+		method?: string;
+		cookie?: string;
+		isDataRequest?: boolean;
+	} = {}
+) {
 	const url = new URL(`https://console.example.com${path}`);
+	const requestHeaders = new Headers({ 'user-agent': 'test-agent' });
+	if (options.cookie) requestHeaders.set('cookie', options.cookie);
 	const event = {
+		fetch: vi.fn<typeof fetch>(),
 		locals: {},
+		route: { id: options.route ?? null },
+		isDataRequest: options.isDataRequest ?? false,
 		request: new Request(url, {
-			headers: { 'user-agent': 'test-agent' }
+			method: options.method,
+			headers: requestHeaders
 		}),
 		url
 	};
@@ -104,6 +121,66 @@ describe('handle', () => {
 
 		expect(response.status).toBe(200);
 		expect(input.resolve).toHaveBeenCalledOnce();
+	});
+
+	it('redirects signed-out deep links before resolving the Console route', async () => {
+		const input = handleEvent(200, undefined, '/team/nais?tab=apps', {
+			route: '/(console)/team/[team]'
+		});
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(303);
+		const location = new URL(response.headers.get('Location') ?? '', input.event.url);
+		expect(location.pathname).toBe('/login');
+		expect(location.searchParams.get('returnTo')).toBe('/team/nais?tab=apps');
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).not.toHaveBeenCalled();
+	});
+
+	it('redirects an expired session during data navigation without running protected loads', async () => {
+		const input = handleEvent(200, undefined, '/', {
+			route: '/(console)',
+			cookie: 'session=expired',
+			isDataRequest: true
+		});
+		vi.mocked(input.event.fetch).mockResolvedValue(
+			Response.json({ errors: [{ message: 'Unauthorized' }] })
+		);
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(303);
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).toHaveBeenCalledOnce();
+	});
+
+	it('resolves protected routes only after verifying a human user', async () => {
+		const input = handleEvent(200, undefined, '/', { route: '/(console)', cookie: 'session=abc' });
+		vi.mocked(input.event.fetch).mockResolvedValue(
+			Response.json({ data: { me: { __typename: 'User', id: 'user-id' } } })
+		);
+
+		expect((await handle(input)).status).toBe(200);
+		expect(input.event.locals.user).toEqual({ id: 'user-id' });
+		expect(input.resolve).toHaveBeenCalledOnce();
+	});
+
+	it('rejects a protected mutation without running the endpoint', async () => {
+		const input = handleEvent(200, undefined, '/api/send-feedback', {
+			route: '/(console)/api/send-feedback',
+			method: 'POST'
+		});
+		expect((await handle(input)).status).toBe(401);
+		expect(input.resolve).not.toHaveBeenCalled();
+	});
+
+	it.each(['/login', '/isReady'])('resolves %s without auth', async (route) => {
+		const input = handleEvent(200, undefined, route, { route });
+		expect((await handle(input)).status).toBe(200);
+		expect(input.resolve).toHaveBeenCalledOnce();
+		expect(input.event.fetch).not.toHaveBeenCalled();
 	});
 
 	it('sets locals and security headers while removing Link', async () => {

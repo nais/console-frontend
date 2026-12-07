@@ -1,5 +1,6 @@
 import { render } from 'svelte/server';
 import { vi } from 'vitest';
+import { loginReturnPath } from '#lib/loginReturn.js';
 import Login from './Login.svelte';
 
 const { page } = vi.hoisted(() => ({
@@ -15,7 +16,7 @@ vi.mock('./Naisdevice.svelte', () => ({ isNaisdevice: () => false }));
 
 test.each([false, true])('decorates login only during the holiday season (%s)', async (holiday) => {
 	page.data.holidaySeason = holiday;
-	const { body } = await render(Login, { props: { userAgent: 'test-browser' } });
+	const { body } = await render(Login, { props: { userAgent: 'test-browser', returnTo: '/' } });
 
 	expect(body.includes('holiday-lights')).toBe(holiday);
 	expect(body.includes('holiday-snow')).toBe(holiday);
@@ -29,7 +30,7 @@ test('lets users enable the Christmas theme again from the undecorated login pag
 	page.data.holidaySeason = true;
 	page.data.holidayThemeDisabled = true;
 	try {
-		const { body } = await render(Login, { props: { userAgent: 'test-browser' } });
+		const { body } = await render(Login, { props: { userAgent: 'test-browser', returnTo: '/' } });
 
 		expect(body).toContain('Enable Christmas theme');
 		expect(body).not.toContain('holiday-lights');
@@ -38,3 +39,18 @@ test('lets users enable the Christmas theme again from the undecorated login pag
 		page.data.holidayThemeDisabled = false;
 	}
 });
+
+test('links OAuth back to the requested Console page and shows its login error', async () => {
+	const returnTo = '/team/nais?error=unknown-user#jobs';
+	const { body } = await render(Login, { props: { userAgent: 'test-browser', returnTo } });
+
+	expect(body).toContain('Error during login: Unknown user.');
+	expect(body).toContain(`href="/oauth2/login?redirect_uri=${encodeURIComponent(returnTo)}"`);
+});
+
+test.each(['https://external.example/', '//external.example/', '/%2fexternal.example/', '/login'])(
+	'uses the home page instead of an unsafe OAuth return destination (%s)',
+	(value) => {
+		expect(loginReturnPath(value, 'https://console.example.com')).toBe('/');
+	}
+);

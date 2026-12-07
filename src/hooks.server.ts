@@ -1,5 +1,7 @@
 import { GITHUB_ORGANIZATION, GRAPHQL_ENDPOINT, TENANT_NAME } from '$app/env/private';
 import { logger } from '#lib/logger.js';
+import { loginHref } from '#lib/loginReturn.js';
+import { readConsoleUser } from '#lib/server/consoleSession.js';
 import type { Handle, HandleFetch } from '@sveltejs/kit';
 
 export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
@@ -32,17 +34,46 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	return fetch(request);
 };
 
+function isConsoleRoute(routeId: string | null) {
+	return routeId === '/(console)' || routeId?.startsWith('/(console)/');
+}
+
+async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
+	if (event.url.pathname.startsWith('//')) {
+		return new Response('Invalid request path', { status: 400 });
+	}
+
+	const routeId = event.route.id;
+	if (isConsoleRoute(routeId)) {
+		try {
+			event.locals.user = await readConsoleUser(event);
+		} catch (error) {
+			logger.error({ err: error }, 'Unable to verify the Console session');
+			return new Response('Unable to verify the session. Try again shortly.', { status: 503 });
+		}
+
+		if (!event.locals.user) {
+			const { method } = event.request;
+			if (
+				!routeId?.startsWith('/(console)/api/') &&
+				(event.isDataRequest || method === 'GET' || method === 'HEAD')
+			) {
+				return new Response(null, { status: 303, headers: { Location: loginHref(event.url) } });
+			}
+			return Response.json({ message: 'Unauthorized' }, { status: 401 });
+		}
+	}
+
+	return resolve(event, { filterSerializedResponseHeaders: () => true });
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const startTime = Date.now();
 
 	event.locals.tenantName = TENANT_NAME || '';
 	event.locals.githubOrganization = GITHUB_ORGANIZATION || '';
 
-	const originalResponse = event.url.pathname.startsWith('//')
-		? new Response('Invalid request path', { status: 400 })
-		: await resolve(event, {
-				filterSerializedResponseHeaders: () => true
-			});
+	const originalResponse = await routeRequest({ event, resolve });
 
 	// Some responses (e.g. static assets) come back with immutable headers,
 	// so mutating them in place throws "TypeError: immutable". Rebuild the
@@ -58,6 +89,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.delete('Link');
 	}
 
+	if (isConsoleRoute(event.route.id) || event.route.id === '/login') {
+		response.headers.set('Cache-Control', 'private, no-store');
+	}
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');

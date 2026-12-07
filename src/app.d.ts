@@ -12,6 +12,7 @@ declare global {
 		interface Locals {
 			tenantName: string;
 			githubOrganization: string;
+			user?: { id: string } | null;
 		}
 		interface PageData {
 			meta: {

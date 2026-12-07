@@ -4,6 +4,7 @@
 	import { graphql, TeamSwitcherSearchStore } from '$houdini';
 	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
 	import { localizeLayerChart } from '#lib/chart/util.js';
+	import { loginHref } from '#lib/loginReturn.js';
 	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
 	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -12,12 +13,11 @@
 	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
 	import { onMount } from 'svelte';
 	import type { LayoutProps } from './$types';
-	import Login from '../Login.svelte';
 	import Naisdevice, { isNaisdevice } from '../Naisdevice.svelte';
 	import PageHeader from './PageHeader.svelte';
 
 	let { data, children }: LayoutProps = $props();
-	let { UserInfo, userAgent, AdminReconcilerStatus } = $derived(data);
+	let { UserInfo, AdminReconcilerStatus } = $derived(data);
 	let reconcilerRefreshResult = $state.raw<{
 		load: LayoutProps['data'];
 		error: string | null;
@@ -27,8 +27,15 @@
 			? reconcilerRefreshResult.error
 			: data.reconcilerStatusError
 	);
+	const loginRedirect = $derived(
+		!$isAuthenticated || isUnauthenticated($UserInfo.errors) ? loginHref(page.url) : null
+	);
 
 	localizeLayerChart();
+
+	$effect(() => {
+		if (loginRedirect) window.location.replace(loginRedirect);
+	});
 
 	let user = $derived($UserInfo.data?.me?.__typename === 'User' ? $UserInfo.data.me : undefined);
 	let reconcilerErrors = $derived(hasReconcilerErrors($AdminReconcilerStatus?.data));
@@ -138,74 +145,70 @@
 	<ProgressBar />
 {/if}
 
-{#if !$isAuthenticated || isUnauthenticated($UserInfo.errors)}
-	<Login {userAgent} />
-{:else}
-	<PageHeader
-		{user}
-		{reconcilerErrors}
-		features={$UserInfo.data?.features}
-		loadMoreTeams={() => UserInfo.loadNextPage()}
-		teamsFetching={$UserInfo.fetching}
-		teamErrors={$UserInfo.errors}
-		{searchTeams}
-	>
-		<div role="status" aria-live="polite">
-			{#if (updated.current || $appVersionUpdated) && !updateDismissed && !isNaisdevice()}
-				<div class="update-status">
-					<Alert
-						variant="info"
-						size="small"
-						contentMaxWidth={false}
-						closeButton
-						closeButtonIconText="Dismiss update notification"
-						onclose={() => (updateDismissed = true)}
-					>
-						<div class="update-notice">
-							<span>New version available</span>
-							<Button
-								variant="secondary"
-								size="small"
-								disabled={!!navigating.to}
-								onclick={() => window.location.reload()}
-							>
-								{#snippet icon()}<ArrowCirclepathIcon aria-hidden="true" />{/snippet}
-								Update
-							</Button>
-						</div>
-					</Alert>
-				</div>
-			{/if}
-		</div>
-
-		{#if user?.isAdmin}
-			{#if reconcilerStatusError}
-				<Alert variant="error">{reconcilerStatusError}</Alert>
-			{/if}
-			<GraphErrors errors={$AdminReconcilerStatus?.errors} />
+<PageHeader
+	{user}
+	{reconcilerErrors}
+	features={$UserInfo.data?.features}
+	loadMoreTeams={() => UserInfo.loadNextPage()}
+	teamsFetching={$UserInfo.fetching}
+	teamErrors={$UserInfo.errors}
+	{searchTeams}
+>
+	<div role="status" aria-live="polite">
+		{#if (updated.current || $appVersionUpdated) && !updateDismissed && !isNaisdevice()}
+			<div class="update-status">
+				<Alert
+					variant="info"
+					size="small"
+					contentMaxWidth={false}
+					closeButton
+					closeButtonIconText="Dismiss update notification"
+					onclose={() => (updateDismissed = true)}
+				>
+					<div class="update-notice">
+						<span>New version available</span>
+						<Button
+							variant="secondary"
+							size="small"
+							disabled={!!navigating.to}
+							onclick={() => window.location.reload()}
+						>
+							{#snippet icon()}<ArrowCirclepathIcon aria-hidden="true" />{/snippet}
+							Update
+						</Button>
+					</div>
+				</Alert>
+			</div>
 		{/if}
+	</div>
 
-		<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>
-			{#if navigating.to?.url.pathname.startsWith('/vulnerabilities') && !page.url.pathname.startsWith('/vulnerabilities')}
-				<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
-			{/if}
-			{@render children?.()}
+	{#if user?.isAdmin}
+		{#if reconcilerStatusError}
+			<Alert variant="error">{reconcilerStatusError}</Alert>
+		{/if}
+		<GraphErrors errors={$AdminReconcilerStatus?.errors} />
+	{/if}
 
-			{#snippet failed(error, reset)}
-				{void error}
-				<div class="boundary-error">
-					<Alert variant="error">
-						<Heading size="xsmall" as="h2">Something went wrong</Heading>
-						<BodyShort>An unexpected error occurred while rendering the page.</BodyShort>
-						<Button variant="secondary" size="small" onclick={reset}>Try again</Button>
-					</Alert>
-				</div>
-			{/snippet}
-		</svelte:boundary>
+	<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>
+		{#if navigating.to?.url.pathname.startsWith('/vulnerabilities') && !page.url.pathname.startsWith('/vulnerabilities')}
+			<div role="status" aria-label="Loading vulnerabilities"><Loader size="medium" /></div>
+		{/if}
+		{@render children?.()}
 
-		<Naisdevice />
-	</PageHeader>
-{/if}
+		{#snippet failed(error, reset)}
+			{void error}
+			<div class="boundary-error">
+				<Alert variant="error">
+					<Heading size="xsmall" as="h2">Something went wrong</Heading>
+					<BodyShort>An unexpected error occurred while rendering the page.</BodyShort>
+					<Button variant="secondary" size="small" onclick={reset}>Try again</Button>
+				</Alert>
+			</div>
+		{/snippet}
+	</svelte:boundary>
+
+	<Naisdevice />
+</PageHeader>
 
 <style>
 	.update-status {
