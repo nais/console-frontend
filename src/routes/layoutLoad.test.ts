@@ -19,6 +19,7 @@ vi.mock('$houdini', async (importOriginal) => ({
 const event = {
 	data: {
 		tenantName: 'test',
+		hasSession: true,
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason: false,
@@ -40,6 +41,14 @@ function userInfo(isAdmin: boolean, typename = 'User') {
 		readable({ ...get(store), data: { me: { __typename: typename, isAdmin } } })
 	);
 }
+
+test('does not fetch protected layout data for a signed-out render', async () => {
+	const result = await load({ ...event, data: { ...event.data, hasSession: false } });
+
+	expect(load_UserInfo).not.toHaveBeenCalled();
+	expect(load_AdminReconcilerStatus).not.toHaveBeenCalled();
+	expect(get(result.UserInfo).data).toBeNull();
+});
 
 test.each([
 	[false, 'User'],

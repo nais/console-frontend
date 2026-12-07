@@ -14,7 +14,8 @@
 		return encodeURIComponent(url.pathname + url.search + url.hash);
 	};
 
-	let { userAgent }: { userAgent: string } = $props();
+	let { url, userAgent }: { url: URL; userAgent: string } = $props();
+	const connected = $derived(isNaisdevice(url));
 	const holidaySeason = $derived(holidayPreview.isActive(page.data.holidaySeason));
 	const holidayThemeEnabled = $derived(holidayTheme.isEnabled(page.data.holidayThemeDisabled));
 	const showHolidayTheme = $derived(holidaySeason && holidayThemeEnabled);
@@ -41,7 +42,7 @@
 
 <div class="wrapper">
 	<div class="login">
-		{#if isNaisdevice()}
+		{#if connected}
 			<div class="naisdevice-banner">
 				<CheckmarkCircleIcon />
 				<span>Naisdevice successfully connected.</span>
@@ -52,8 +53,8 @@
 			<Logo height=".8em" holiday={showHolidayTheme} />
 			Nais Console
 		</Heading>
-		{#if page.url.searchParams?.get('error')}
-			{const error = $derived(page.url.searchParams.get('error'))}
+		{#if url.searchParams.get('error')}
+			{const error = $derived(url.searchParams.get('error'))}
 			<Alert variant="error">
 				{#if error == 'unknown-user'}
 					Error during login: Unknown user.<br />
@@ -67,7 +68,12 @@
 
 		<p>Welcome to Nais Console. Please log in with your Google Workspace account to continue.</p>
 
-		<Button as="a" href="/oauth2/login?redirect_uri={redirectPath(page.url)}" variant="primary">
+		<Button
+			as="a"
+			href="/oauth2/login?redirect_uri={redirectPath(url)}"
+			variant="primary"
+			data-sveltekit-reload
+		>
 			Log in to Nais Console
 		</Button>
 
@@ -91,7 +97,7 @@
 			{/if}
 		{/if}
 
-		{#if isNaisdevice() && chromiumBasedOnMac}
+		{#if connected && chromiumBasedOnMac}
 			<p class="help">
 				If anything Chrome-related tried to open a page before logging into naisdevice, your browser
 				will not notice that naisdevice is now connected until you have deleted the open sockets.

@@ -1,3 +1,4 @@
+import { browser } from '$app/env';
 import type { ClientPlugin } from '$houdini';
 import { writable } from 'svelte/store';
 
@@ -19,9 +20,9 @@ export const handleMissingLogin = (...ignoredNames: string[]): ClientPlugin => {
 	return () => {
 		return {
 			afterNetwork(ctx, { value, resolve }) {
-				if (!ignoredNames.includes(ctx.name) && isUnauthenticated(value.errors)) {
+				if (browser && !ignoredNames.includes(ctx.name) && isUnauthenticated(value.errors)) {
 					isAuthenticated.set(false);
-				} else if (ctx.name == 'UserInfo' && value.data) {
+				} else if (browser && ctx.name == 'UserInfo' && value.data) {
 					if (value.data.me) {
 						isAuthenticated.set(true);
 					}

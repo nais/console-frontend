@@ -13,6 +13,7 @@ vi.mock('$app/env/private', () => ({
 	GRAPHQL_ENDPOINT: 'http://api.example.com/graphql',
 	TENANT_NAME: 'tenant'
 }));
+vi.mock('$app/env', () => ({ dev: false }));
 vi.mock('#lib/logger.js', () => ({ logger }));
 
 import { handle, handleFetch } from './hooks.server';
@@ -29,12 +30,32 @@ function handleFetchEvent(url: string, cookie?: string) {
 	} as unknown as Parameters<typeof handleFetch>[0];
 }
 
-function handleEvent(status = 200, headers?: HeadersInit, path = '/team/nais?tab=apps') {
+function handleEvent(
+	status = 200,
+	headers?: HeadersInit,
+	path = '/team/nais?tab=apps',
+	options: {
+		route?: string;
+		method?: string;
+		cookie?: string;
+		isDataRequest?: boolean;
+		isSubRequest?: boolean;
+		originalPath?: string;
+	} = {}
+) {
 	const url = new URL(`https://console.example.com${path}`);
+	const requestHeaders = new Headers({ 'user-agent': 'test-agent' });
+	if (options.cookie) requestHeaders.set('cookie', options.cookie);
+	if (options.originalPath) requestHeaders.set('x-console-original-path', options.originalPath);
 	const event = {
+		fetch: vi.fn<typeof fetch>(),
 		locals: {},
+		route: { id: options.route ?? null },
+		isDataRequest: options.isDataRequest ?? false,
+		isSubRequest: options.isSubRequest ?? false,
 		request: new Request(url, {
-			headers: { 'user-agent': 'test-agent' }
+			method: options.method,
+			headers: requestHeaders
 		}),
 		url
 	};
@@ -104,6 +125,94 @@ describe('handle', () => {
 
 		expect(response.status).toBe(200);
 		expect(input.resolve).toHaveBeenCalledOnce();
+	});
+
+	it('serves same-URL login without resolving a protected page or querying the API without credentials', async () => {
+		const input = handleEvent(200, undefined, '/team/nais?tab=apps', { route: '/team/[team]' });
+		vi.mocked(input.event.fetch).mockResolvedValue(new Response('login document'));
+
+		const response = await handle(input);
+
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).toHaveBeenCalledExactlyOnceWith(
+			'/__signed-out',
+			expect.objectContaining({
+				headers: expect.objectContaining({ 'x-console-original-path': '/team/nais?tab=apps' })
+			})
+		);
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+		expect(await response.text()).toBe('login document');
+	});
+
+	it('only resolves a protected request after the API verifies a human user', async () => {
+		const input = handleEvent(200, undefined, '/', { route: '/', cookie: 'session=present' });
+		vi.mocked(input.event.fetch).mockResolvedValue(
+			Response.json({ data: { me: { __typename: 'User', id: 'user-id' } } })
+		);
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(200);
+		expect(input.event.locals.user).toEqual({ id: 'user-id' });
+		expect(input.event.fetch).toHaveBeenCalledExactlyOnceWith(
+			'http://api.example.com/graphql',
+			expect.objectContaining({ method: 'POST', redirect: 'error' })
+		);
+		expect(input.resolve).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['expired session', () => Response.json({ errors: [{ message: 'Unauthorized' }] })],
+		['service account', () => Response.json({ data: { me: { __typename: 'ServiceAccount' } } })]
+	])('rejects a protected data navigation with an %s', async (_description, viewerResponse) => {
+		const input = handleEvent(200, undefined, '/', {
+			route: '/',
+			cookie: 'session=present',
+			isDataRequest: true
+		});
+		vi.mocked(input.event.fetch).mockResolvedValue(viewerResponse());
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(401);
+		expect(await response.json()).toMatchObject({ authRequired: true });
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).toHaveBeenCalledOnce();
+	});
+
+	it('rejects a signed-out form submission without running an action', async () => {
+		const input = handleEvent(200, undefined, '/', { route: '/', method: 'POST' });
+
+		expect((await handle(input)).status).toBe(401);
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).not.toHaveBeenCalled();
+	});
+
+	it('does not treat an API failure as a signed-out session', async () => {
+		const input = handleEvent(200, undefined, '/', { route: '/', cookie: 'session=present' });
+		vi.mocked(input.event.fetch).mockRejectedValue(new Error('API unavailable'));
+
+		expect((await handle(input)).status).toBe(503);
+		expect(input.resolve).not.toHaveBeenCalled();
+		expect(input.event.fetch).toHaveBeenCalledOnce();
+	});
+
+	it('resolves health checks without a session', async () => {
+		const input = handleEvent(200, undefined, '/isReady', { route: '/isReady' });
+
+		expect((await handle(input)).status).toBe(200);
+		expect(input.resolve).toHaveBeenCalledOnce();
+		expect(input.event.fetch).not.toHaveBeenCalled();
+	});
+
+	it('does not expose the internal login render route, even with its request header', async () => {
+		const input = handleEvent(200, undefined, '/__signed-out', {
+			route: '/__signed-out',
+			originalPath: '/team/nais'
+		});
+
+		expect((await handle(input)).status).toBe(404);
+		expect(input.resolve).not.toHaveBeenCalled();
 	});
 
 	it('sets locals and security headers while removing Link', async () => {

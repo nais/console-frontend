@@ -3,7 +3,7 @@
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page, updated } from '$app/state';
 	import { graphql, TeamSwitcherSearchStore } from '$houdini';
-	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
+	import { isAuthenticated } from '#lib/authentication.js';
 	import { localizeLayerChart } from '#lib/chart/util.js';
 	import '#lib/font.css';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
@@ -19,12 +19,11 @@
 	import '../styles/app.css';
 	import '../styles/colors.css';
 	import type { LayoutProps } from './$types';
-	import Login from './Login.svelte';
 	import Naisdevice, { isNaisdevice } from './Naisdevice.svelte';
 	import PageHeader from './PageHeader.svelte';
 
 	let { data, children }: LayoutProps = $props();
-	let { UserInfo, userAgent, AdminReconcilerStatus } = $derived(data);
+	let { UserInfo, AdminReconcilerStatus } = $derived(data);
 	let reconcilerRefreshResult = $state.raw<{
 		load: LayoutProps['data'];
 		error: string | null;
@@ -38,6 +37,12 @@
 	localizeLayerChart();
 
 	onMount(() => holidayMotion.restore());
+
+	onMount(() =>
+		isAuthenticated.subscribe((authenticated) => {
+			if (!authenticated && data.hasSession) window.location.reload();
+		})
+	);
 
 	$effect(() => {
 		themeSwitch.theme = data.theme;
@@ -128,6 +133,10 @@
 	});
 
 	afterNavigate(({ to }) => {
+		if (page.error?.authRequired && to?.url) {
+			window.location.replace(to.url);
+			return;
+		}
 		holidayPreview.sync(page.url.searchParams.get('holiday'));
 		loading = false;
 		void checkForUpdate().then((hasUpdate) => {
@@ -162,9 +171,8 @@
 				<ProgressBar />
 			{/if}
 
-			{#if !$isAuthenticated || isUnauthenticated($UserInfo.errors)}
-				<!-- logged out. We check both to support both  -->
-				<Login {userAgent} />
+			{#if !data.hasSession}
+				{@render children?.()}
 			{:else}
 				<PageHeader
 					{user}

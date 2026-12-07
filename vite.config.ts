@@ -40,7 +40,9 @@ export default defineConfig((mode) => {
 			sveltekit({
 				adapter: adapter(),
 				paths: {
-					assets
+					assets,
+					// The login document can be served at any URL depth.
+					relative: false
 				},
 				alias: {
 					$houdini: '.houdini/'

@@ -58,6 +58,8 @@ function pageData({
 }: HomePageOptions = {}): PageProps['data'] {
 	return {
 		tenantName: 'test',
+		hasSession: true,
+		loginPath: null,
 		legacyDeployDisabled: false,
 		isAdmin: false,
 		AdminReconcilerStatus: null,

@@ -6,6 +6,7 @@ import { fromStore, get, readable, writable } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LayoutProps } from './$types';
 import Layout from './+layout.svelte';
+import SignedOut from './__signed-out/+page.svelte';
 
 const { pageState, navigationState } = vi.hoisted(() => ({
 	pageState: {
@@ -88,6 +89,8 @@ function data(
 	const userInfo = new UserInfoStore();
 	return {
 		legacyDeployDisabled: false,
+		hasSession: true,
+		loginPath: null,
 		UserInfo: Object.assign(
 			userInfo,
 			readable({
@@ -124,6 +127,23 @@ function renderLayout(initialData: LayoutProps['data']) {
 	flushSync();
 	return current;
 }
+
+it('preserves the browser-only fragment in the signed-out deep link after mounting', () => {
+	const loginPath = '/team/nais?tab=apps';
+	pageState.url = new URL(`${loginPath}#workloads`, pageState.url);
+	component = mount(SignedOut, {
+		target: document.body,
+		props: {
+			data: { ...data(new AdminReconcilerStatusStore()), hasSession: false, loginPath },
+			params: {}
+		}
+	});
+	flushSync();
+
+	expect(document.querySelector('a[href^="/oauth2/login"]')?.getAttribute('href')).toBe(
+		`/oauth2/login?redirect_uri=${encodeURIComponent(`${loginPath}#workloads`)}`
+	);
+});
 
 it.each([
 	{ from: '/team/nais', to: '/vulnerabilities', loading: true },

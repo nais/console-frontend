@@ -8,10 +8,13 @@ declare global {
 	namespace App {
 		interface Error {
 			docPath?: string;
+			authRequired?: boolean;
 		}
 		interface Locals {
 			tenantName: string;
 			githubOrganization: string;
+			user?: { id: string } | null;
+			loginPath?: string;
 		}
 		interface PageData {
 			meta: {

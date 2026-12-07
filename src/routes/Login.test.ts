@@ -15,7 +15,7 @@ vi.mock('./Naisdevice.svelte', () => ({ isNaisdevice: () => false }));
 
 test.each([false, true])('decorates login only during the holiday season (%s)', async (holiday) => {
 	page.data.holidaySeason = holiday;
-	const { body } = await render(Login, { props: { userAgent: 'test-browser' } });
+	const { body } = await render(Login, { props: { url: page.url, userAgent: 'test-browser' } });
 
 	expect(body.includes('holiday-lights')).toBe(holiday);
 	expect(body.includes('holiday-snow')).toBe(holiday);
@@ -29,7 +29,7 @@ test('lets users enable the Christmas theme again from the undecorated login pag
 	page.data.holidaySeason = true;
 	page.data.holidayThemeDisabled = true;
 	try {
-		const { body } = await render(Login, { props: { userAgent: 'test-browser' } });
+		const { body } = await render(Login, { props: { url: page.url, userAgent: 'test-browser' } });
 
 		expect(body).toContain('Enable Christmas theme');
 		expect(body).not.toContain('holiday-lights');
@@ -37,4 +37,14 @@ test('lets users enable the Christmas theme again from the undecorated login pag
 	} finally {
 		page.data.holidayThemeDisabled = false;
 	}
+});
+
+test('uses the original path, query and fragment instead of the login render route', async () => {
+	const url = new URL('http://localhost/team/nais?error=unknown-user#jobs');
+	const { body } = await render(Login, { props: { url, userAgent: 'test-browser' } });
+
+	expect(body).toContain('Error during login: Unknown user.');
+	expect(body).toContain(
+		`href="/oauth2/login?redirect_uri=${encodeURIComponent('/team/nais?error=unknown-user#jobs')}"`
+	);
 });

@@ -23,6 +23,8 @@ function data(totalCount: number): LayoutProps['data'] {
 	const store = new AdminReconcilerStatusStore();
 	return {
 		legacyDeployDisabled: false,
+		hasSession: true,
+		loginPath: null,
 		tenantName: 'test',
 		githubOrganization: 'test',
 		theme: 'light',

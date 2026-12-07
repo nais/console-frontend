@@ -13,9 +13,12 @@ export async function load(event) {
 	}
 	const today = new Date();
 	const month = today.getUTCMonth();
-	const holidayPreview = dev && event.url.searchParams.get('holiday') === '1';
+	const url = event.locals.loginPath ? new URL(event.locals.loginPath, event.url) : event.url;
+	const holidayPreview = dev && url.searchParams.get('holiday') === '1';
 
 	return {
+		hasSession: Boolean(event.locals.user),
+		loginPath: event.locals.loginPath ?? null,
 		legacyDeployDisabled: LEGACY_DEPLOY_DISABLED === 'true',
 		tenantName: event.locals.tenantName,
 		githubOrganization: event.locals.githubOrganization,

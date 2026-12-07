@@ -62,6 +62,8 @@ function renderPage() {
 			params: {},
 			data: {
 				V0sCveList: store,
+				hasSession: true,
+				loginPath: null,
 				UserInfo: new UserInfoStore(),
 				AdminReconcilerStatus: null,
 				reconcilerStatusError: null,

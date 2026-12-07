@@ -1,8 +1,23 @@
-import { load_AdminReconcilerStatus, load_UserInfo, AdminReconcilerStatusStore } from '$houdini';
+import {
+	load_AdminReconcilerStatus,
+	load_UserInfo,
+	AdminReconcilerStatusStore,
+	UserInfoStore
+} from '$houdini';
 import { loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
 import { get } from 'svelte/store';
 
 export async function load(event) {
+	if (!event.data?.hasSession) {
+		return {
+			...event.data,
+			meta: {},
+			isAdmin: false,
+			UserInfo: new UserInfoStore(),
+			AdminReconcilerStatus: null,
+			reconcilerStatusError: null
+		};
+	}
 	const userInfo = await load_UserInfo({ event, blocking: true });
 
 	let isAdmin = false;
