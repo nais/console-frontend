@@ -1,6 +1,8 @@
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { writable } from 'svelte/store';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import {
 	TeamAccessGrantSubjectsStore,
 	TeamAccessPermissionsStore,
@@ -9,6 +11,7 @@ import {
 	type TeamAccessPermissions$result
 } from '$houdini';
 import AccessPage from './+page.svelte';
+import { grantSubjectFilters } from './grantSubjectFilters';
 
 vi.mock('$app/state', () => ({
 	page: { params: { team: 'example' }, url: new URL('http://localhost'), data: {}, state: {} }
@@ -29,12 +32,22 @@ vi.mock('$houdini', () => ({
 }));
 type PageData = ComponentProps<typeof AccessPage>['data'];
 let component: ReturnType<typeof AccessPage> | undefined;
+beforeEach(() => {
+	vi.stubGlobal('matchMedia', () => ({
+		matches: true,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn()
+	}));
+});
 afterEach(async () => {
 	if (component) await unmount(component);
 	component = undefined;
 	document.body.replaceChildren();
 	fetchSubjectGrants.mockReset();
 	loadAccessNode.mockReset();
+	vi.mocked(goto).mockReset();
+	vi.unstubAllGlobals();
+	page.url.search = '';
 });
 
 type Subject = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['nodes'][number];
@@ -96,7 +109,11 @@ const roleDetails = Object.fromEntries(
 	])
 );
 
-async function renderPage(allowed: boolean, subjects: Subject[] = [repo]) {
+async function renderPage(
+	allowed: boolean,
+	subjects: Subject[] = [repo],
+	connection: Partial<TeamAccessGrantSubjects$result['team']['accessGrantSubjects']> = {}
+) {
 	const permissions: TeamAccessPermissions$result = {
 		me: { __typename: 'User', id: 'caller-id' },
 		viewerAccess: [
@@ -111,6 +128,8 @@ async function renderPage(allowed: boolean, subjects: Subject[] = [repo]) {
 	};
 	const data: Partial<PageData> = {
 		teamSlug: 'example',
+		filters: grantSubjectFilters(page.url.searchParams, Date.parse('2027-01-01T10:00:00Z')),
+		roleSearch: page.url.searchParams.get('roleSearch') ?? '',
 		grantDetails: {
 			...roleDetails,
 			'user-id': {
@@ -139,7 +158,11 @@ async function renderPage(allowed: boolean, subjects: Subject[] = [repo]) {
 			writable({
 				data: {
 					team: {
-						accessGrantSubjects: { nodes: subjects, pageInfo: { totalCount: subjects.length } }
+						accessGrantSubjects: {
+							nodes: subjects,
+							pageInfo: { totalCount: subjects.length },
+							...connection
+						}
 					}
 				},
 				errors: null
@@ -158,7 +181,7 @@ test.each([true, false])(
 	'shows a separate assignment action with manage approval=%s, never an inline form',
 	async (allowed) => {
 		await renderPage(allowed, [user, members, repo]);
-		expect(document.querySelector('form')).toBeNull();
+		expect(document.querySelector('form:not([role="search"])')).toBeNull();
 		const action = [...document.querySelectorAll('a')].find(
 			(link) => link.textContent?.trim() === 'Assign roles'
 		)!;
@@ -209,6 +232,83 @@ test('shows condition and expiry indicators only on the affected roles', async (
 		'Application editor (Expires)'
 	]);
 	expect([...roles].some((role) => role.querySelector('.sr-only'))).toBe(false);
+});
+
+test('highlights only roles with a single matching grant and keeps the other roles visible', async () => {
+	page.url.search = '?source=manual&conditional=true&expiring=true';
+	const condition = 'resource.environment == "dev"';
+	const expiresAt = new Date('2027-01-15T10:00:00Z');
+	await renderPage(true, [
+		{
+			...user,
+			grants: grantPage([
+				{ ...grant, condition },
+				{ ...grant, id: 'editor-expiry', expiresAt },
+				{ ...grant, id: 'managed-match', condition, expiresAt, managed: true },
+				{ ...grant, id: 'viewer-match', roleID: 'secret-role-id', condition, expiresAt }
+			])
+		}
+	]);
+
+	const roles = [...document.querySelectorAll('[aria-label="Roles for Ada Example"] li')];
+	expect(roles).toHaveLength(2);
+	expect(roles[0].textContent).toContain('Valkey editor');
+	expect(roles[0].textContent).not.toContain('Matches filters');
+	expect(roles[1].textContent).toContain('Secret viewer');
+	expect(roles[1].textContent).toContain('Matches filters');
+});
+
+test('shows recipient facet counts, keeps a selected role visible, and resets stale cursors', async () => {
+	page.url.search = '?after=recipients&roleAfter=options&role=role-id&roleSearch=secret';
+	await renderPage(true, [], {
+		facets: {
+			recipientTypes: [{ value: 'USER', count: 2 }],
+			managed: [{ value: false, count: 3 }],
+			selectedRole: { roleID: 'role-id', name: 'Valkey editor', count: 0 },
+			roles: {
+				nodes: [{ roleID: 'secret-role-id', name: 'Secret viewer', count: 4 }],
+				pageInfo: {
+					hasNextPage: false,
+					hasPreviousPage: true,
+					startCursor: 'options-start',
+					endCursor: 'options-end'
+				}
+			}
+		}
+	});
+
+	const field = (label: string) =>
+		[...document.querySelectorAll('label')].find((item) => item.textContent?.trim() === label)
+			?.control as HTMLSelectElement;
+	expect(document.body.textContent).toContain('No recipients match these filters.');
+	expect(field('Role').selectedOptions[0].textContent).toBe('Valkey editor (0)');
+	expect(field('Role').textContent).toContain('Secret viewer (4)');
+	expect(field('Grant source').textContent).toContain('Manually assigned (3)');
+	const types = field('Recipient type');
+	expect(types.textContent).toContain('Users (2)');
+	types.value = 'USER';
+	types.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(goto).toHaveBeenCalledOnce();
+	const params = new URLSearchParams(vi.mocked(goto).mock.calls[0][0].toString().slice(1));
+	expect(Object.fromEntries(params)).toEqual({
+		role: 'role-id',
+		roleSearch: 'secret',
+		recipientType: 'USER'
+	});
+
+	await tick();
+	const roleSearch = [...document.querySelectorAll('label')].find(
+		(label) => label.textContent?.trim() === 'Search roles'
+	)?.control as HTMLInputElement;
+	roleSearch.value = 'editor';
+	roleSearch.dispatchEvent(new Event('input', { bubbles: true }));
+	roleSearch.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	const roleParams = new URLSearchParams(vi.mocked(goto).mock.calls[1][0].toString().slice(1));
+	expect(Object.fromEntries(roleParams)).toEqual({
+		after: 'recipients',
+		role: 'role-id',
+		roleSearch: 'editor'
+	});
 });
 
 test('summarizes repeated grants as one role and indicates when only some grants are restricted', async () => {

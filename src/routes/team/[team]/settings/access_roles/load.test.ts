@@ -1,5 +1,6 @@
 import { get, readable } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { marshalInputs } from 'houdini/runtime/scalars';
 import {
 	TeamAccessGrantSubjectsStore,
 	TeamAccessNodeStore,
@@ -16,6 +17,8 @@ import {
 	load_TeamAccessTeamServiceAccounts,
 	type TeamAccessPermissions$result
 } from '$houdini';
+import artifact from '$houdini/artifacts/TeamAccessGrantSubjects';
+import houdiniConfig from '../../../../../../houdini.config.js';
 import { load } from './+page';
 import { load as loadAssignment } from './assign/+page';
 import { loadGrantDetails } from './grantDetails';
@@ -137,13 +140,68 @@ test('loads only this team with bounded recipient pagination', async () => {
 	await load(input);
 	expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
 		event: input,
-		variables: { team: 'example', before: 'cursor', last: 20 },
+		variables: { team: 'example', before: 'cursor', last: 20, roleAfter: '', firstRoles: 20 },
 		blocking: true
 	});
 	expect(load_TeamAccessRoles).toHaveBeenCalledExactlyOnceWith({
 		event: input,
 		variables: { team: 'example' },
 		blocking: true
+	});
+});
+
+test('applies recipient and grant filters to the server query independently of role option search', async () => {
+	vi.useFakeTimers();
+	vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
+	try {
+		const input = event(
+			'?q=+Ada+&recipientType=USER&role=role-id&source=manual&conditional=true&expiring=true&roleSearch=editor&roleAfter=options-cursor'
+		);
+		const result = await load(input);
+		expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
+			event: input,
+			variables: {
+				team: 'example',
+				after: '',
+				first: 20,
+				filter: {
+					search: 'Ada',
+					recipientType: 'USER',
+					roleID: 'role-id',
+					managed: false,
+					conditional: true,
+					expiresBefore: new Date('2027-01-31T10:00:00Z')
+				},
+				roleFilter: { search: 'editor' },
+				roleAfter: 'options-cursor',
+				firstRoles: 20
+			},
+			blocking: true
+		});
+		expect(result.filters.expiresBefore).toEqual(new Date('2027-01-31T10:00:00Z'));
+		expect(
+			marshalInputs({
+				artifact,
+				input: vi.mocked(load_TeamAccessGrantSubjects).mock.calls[0][0]?.variables,
+				config: { scalars: houdiniConfig.scalars }
+			})
+		).toMatchObject({ filter: { expiresBefore: '2027-01-31T10:00:00.000Z' } });
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+test('marshals grant filters without an expiry cutoff', async () => {
+	await load(event('?recipientType=USER&source=manual'));
+	const variables = vi.mocked(load_TeamAccessGrantSubjects).mock.calls[0][0]?.variables;
+	const marshaled = marshalInputs({
+		artifact,
+		input: variables,
+		config: { scalars: houdiniConfig.scalars }
+	});
+	expect(marshaled).toStrictEqual({
+		...variables,
+		filter: { recipientType: 'USER', managed: false }
 	});
 });
 

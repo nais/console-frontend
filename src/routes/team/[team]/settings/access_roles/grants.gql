@@ -1,13 +1,24 @@
 query TeamAccessGrantSubjects(
 	$team: Slug!
+	$filter: AccessGrantSubjectFilter
 	$first: Int
 	$last: Int
 	$after: Cursor
 	$before: Cursor
+	$roleFilter: AccessGrantRoleFacetFilter
+	$firstRoles: Int
+	$lastRoles: Int
+	$roleAfter: Cursor
+	$roleBefore: Cursor
 ) @cache(policy: NetworkOnly) {
 	team(slug: $team) {
-		accessGrantSubjects(first: $first, last: $last, after: $after, before: $before)
-			@paginate(mode: SinglePage) {
+		accessGrantSubjects(
+			filter: $filter
+			first: $first
+			last: $last
+			after: $after
+			before: $before
+		) @paginate(mode: SinglePage) {
 			nodes {
 				id
 				recipientID
@@ -25,6 +36,40 @@ query TeamAccessGrantSubjects(
 				endCursor
 				pageStart
 				pageEnd
+			}
+			facets {
+				recipientTypes {
+					value
+					count
+				}
+				managed {
+					value
+					count
+				}
+				selectedRole {
+					roleID
+					name
+					count
+				}
+				roles(
+					filter: $roleFilter
+					first: $firstRoles
+					last: $lastRoles
+					after: $roleAfter
+					before: $roleBefore
+				) {
+					nodes {
+						roleID
+						name
+						count
+					}
+					pageInfo {
+						hasNextPage
+						hasPreviousPage
+						startCursor
+						endCursor
+					}
+				}
 			}
 		}
 	}

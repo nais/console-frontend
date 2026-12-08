@@ -8,6 +8,11 @@ import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 import { hasApproval } from './conditions';
 import { loadGrantDetails } from './grantDetails';
+import {
+	grantSubjectFilterInput,
+	grantSubjectFilters,
+	hasGrantFilters
+} from './grantSubjectFilters';
 
 export async function load(event) {
 	const parent = await event.parent();
@@ -28,8 +33,13 @@ export async function load(event) {
 		error(403, 'You do not have access to view role assignments for this team.');
 	}
 
-	const before = event.url.searchParams.get('before') || '';
-	const after = event.url.searchParams.get('after') || '';
+	const { searchParams } = event.url;
+	const filters = grantSubjectFilters(searchParams);
+	const roleSearch = searchParams.get('roleSearch')?.trim() ?? '';
+	const before = searchParams.get('before') || '';
+	const after = searchParams.get('after') || '';
+	const roleBefore = searchParams.get('roleBefore') || '';
+	const roleAfter = searchParams.get('roleAfter') || '';
 	const [roles, subjects] = await Promise.all([
 		load_TeamAccessRoles({
 			event,
@@ -40,7 +50,10 @@ export async function load(event) {
 			event,
 			variables: {
 				team: event.params.team,
-				...(before ? { before, last: 20 } : { after, first: 20 })
+				...(hasGrantFilters(filters) ? { filter: grantSubjectFilterInput(filters) } : {}),
+				...(before ? { before, last: 20 } : { after, first: 20 }),
+				...(roleSearch ? { roleFilter: { search: roleSearch } } : {}),
+				...(roleBefore ? { roleBefore, lastRoles: 20 } : { roleAfter, firstRoles: 20 })
 			},
 			blocking: true
 		})
@@ -65,6 +78,8 @@ export async function load(event) {
 		...permissions,
 		...roles,
 		...subjects,
+		filters,
+		roleSearch,
 		grantDetails: grantDetails.details,
 		grantDetailErrors: grantDetails.errors
 	};

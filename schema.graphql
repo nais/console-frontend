@@ -178,6 +178,45 @@ input AccessGrantFilter {
 """A user or service account that receives access grants."""
 union AccessGrantRecipient = ServiceAccount | User
 
+"""A role that can be used to filter grant recipients."""
+type AccessGrantRoleFacet {
+  """Number of matching recipients."""
+  count: Int!
+
+  """The name of the role."""
+  name: String!
+
+  """The identifier of the role."""
+  roleID: ID!
+}
+
+"""A page of role options for filtering grant recipients."""
+type AccessGrantRoleFacetConnection {
+  """The roles and their cursors."""
+  edges: [AccessGrantRoleFacetEdge!]!
+
+  """The roles on this page."""
+  nodes: [AccessGrantRoleFacet!]!
+
+  """Pagination information."""
+  pageInfo: PageInfo!
+}
+
+"""A role option and its cursor."""
+type AccessGrantRoleFacetEdge {
+  """The cursor for the role option."""
+  cursor: Cursor!
+
+  """The role option."""
+  node: AccessGrantRoleFacet!
+}
+
+"""Selects which role options to list."""
+input AccessGrantRoleFacetFilter {
+  """Match a role name, ignoring case."""
+  search: String
+}
+
 """The scope at which an access grant is issued."""
 enum AccessGrantScope {
   """A grant for a single team."""
@@ -245,6 +284,11 @@ type AccessGrantSubjectConnection {
   """The recipients and their cursors on this page."""
   edges: [AccessGrantSubjectEdge!]!
 
+  """
+  Distinct recipient counts across all pages. Each facet ignores its own filter.
+  """
+  facets: AccessGrantSubjectFacets!
+
   """The recipients on this page."""
   nodes: [AccessGrantSubject!]!
 
@@ -259,6 +303,87 @@ type AccessGrantSubjectEdge {
 
   """The recipient."""
   node: AccessGrantSubject!
+}
+
+"""Filter options and recipient counts for active team grants."""
+type AccessGrantSubjectFacets {
+  """Counts by whether the grant is managed."""
+  managed: [BooleanFacetItem!]!
+
+  """Counts by recipient type."""
+  recipientTypes: [AccessGrantSubjectTypeFacet!]!
+
+  """Role options, ordered by name."""
+  roles(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return roles before this cursor."""
+    before: Cursor
+
+    """Filter the role options by name."""
+    filter: AccessGrantRoleFacetFilter
+
+    """Return the first roles in the list."""
+    first: Int
+
+    """Return the last roles in the list."""
+    last: Int
+  ): AccessGrantRoleFacetConnection!
+
+  """
+  The selected role and its count, even if it is not on the current page of role options.
+  """
+  selectedRole: AccessGrantRoleFacet
+}
+
+"""
+Select recipients with an active grant matching all supplied grant criteria.
+"""
+input AccessGrantSubjectFilter {
+  """True for grants with a condition, false for grants without one."""
+  conditional: Boolean
+
+  """Only include grants that expire on or before this instant."""
+  expiresBefore: Time
+
+  """True for managed grants, false for manually assigned grants."""
+  managed: Boolean
+
+  """Only include recipients of this type."""
+  recipientType: AccessGrantSubjectType
+
+  """Only include recipients with this role."""
+  roleID: ID
+
+  """
+  Match a recipient's name, email, group name, or repository name, ignoring case.
+  """
+  search: String
+}
+
+"""The type of recipient receiving an access grant."""
+enum AccessGrantSubjectType {
+  """A group such as team owners or team members."""
+  GROUP
+
+  """A repository."""
+  REPOSITORY
+
+  """A service account."""
+  SERVICE_ACCOUNT
+
+  """An individual user."""
+  USER
+}
+
+"""A count for one type of recipient."""
+type AccessGrantSubjectTypeFacet {
+  """Number of matching recipients."""
+  count: Int!
+
+  """The type of recipient."""
+  value: AccessGrantSubjectType!
 }
 
 """A permission that can be used in a role or an access check."""
@@ -9788,7 +9913,7 @@ input SetAccessGrantsInput {
   """
   recipientID: ID
 
-  """The audit reason, required if any active editable grant is omitted."""
+  """An optional audit reason for revoking omitted grants."""
   revokeReason: String
 
   """
@@ -10181,6 +10306,9 @@ type Team implements ActivityLogger & Node {
 
     """Return recipients before this cursor."""
     before: Cursor
+
+    """Filter recipients and the grants they hold directly on this team."""
+    filter: AccessGrantSubjectFilter
 
     """Return the first recipients in the list."""
     first: Int

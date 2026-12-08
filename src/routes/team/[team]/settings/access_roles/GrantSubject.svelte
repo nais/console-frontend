@@ -2,6 +2,7 @@
 	import { TeamAccessSubjectGrantsStore, type TeamAccessGrantSubjects$result } from '$houdini';
 	import {
 		BranchingIcon,
+		CheckmarkIcon,
 		ClockDashedIcon,
 		FunnelIcon,
 		PencilIcon,
@@ -17,6 +18,11 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { grantAudienceLabel } from './grantAudience';
 	import { loadGrantDetails, type GrantDetails } from './grantDetails';
+	import {
+		grantMatchesFilter,
+		hasGrantTermsFilter,
+		type GrantSubjectFilters
+	} from './grantSubjectFilters';
 	import { recipientRolesPath } from './teamGrant';
 
 	type Subject = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['nodes'][number];
@@ -24,10 +30,16 @@
 	let {
 		subject,
 		grantDetails,
+		filters,
 		teamSlug,
 		canEdit
-	}: { subject: Subject; grantDetails: GrantDetails; teamSlug: string; canEdit: boolean } =
-		$props();
+	}: {
+		subject: Subject;
+		grantDetails: GrantDetails;
+		filters: GrantSubjectFilters;
+		teamSlug: string;
+		canEdit: boolean;
+	} = $props();
 	const uid = $props.id();
 	const recipient = $derived(subject.recipientID ? grantDetails[subject.recipientID] : null);
 	const recipientKey = $derived(subject.recipientID ?? subject.audience);
@@ -64,6 +76,9 @@
 			return {
 				id,
 				name: role?.__typename === 'AccessRole' ? role.name : 'Role unavailable',
+				matches:
+					hasGrantTermsFilter(filters) &&
+					roleGrants.some((grant) => grantMatchesFilter(grant, filters)),
 				restrictions,
 				restrictionSummary: `${mixed ? 'Some grants: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
 				managed:
@@ -167,6 +182,7 @@
 				{#each roles as role (role.id)}
 					{#snippet indicators()}
 						<span class="role-indicators" aria-hidden="true">
+							{#if role.matches}<CheckmarkIcon size="1em" />{/if}
 							{#each role.restrictions as { icon: Icon, label } (label)}
 								<Icon size="1em" />
 							{/each}
@@ -175,14 +191,15 @@
 					<li>
 						<Tag
 							size="small"
-							variant={role.restrictions.length ? 'info' : 'neutral'}
-							icon={role.restrictions.length ? indicators : undefined}
+							variant={role.matches ? 'success' : role.restrictions.length ? 'info' : 'neutral'}
+							icon={role.matches || role.restrictions.length ? indicators : undefined}
 							title={role.managed}
 						>
 							<span class="role-name">
 								{role.name}{#if role.restrictionSummary}
 									<span class="role-restrictions">{` (${role.restrictionSummary})`}</span>
 								{/if}
+								{#if role.matches}<span class="sr-only"> (Matches filters)</span>{/if}
 								{#if role.managed}<span class="sr-only"> ({role.managed})</span>{/if}
 							</span>
 						</Tag>
