@@ -10326,7 +10326,7 @@ External resources (e.g. entraIDGroupID, gitHubTeamSlug) are managed by the plat
 """
 type Team implements ActivityLogger & Node {
   """
-  Recipients with active grants issued directly on this team, ordered by most recent grant.
+  Recipients with active grants issued directly on this team. Team owners and team members come first, in that order, followed by other recipients alphabetically.
   """
   accessGrantSubjects(
     """Continue after this cursor."""
