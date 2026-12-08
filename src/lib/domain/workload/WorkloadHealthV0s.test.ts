@@ -1,7 +1,7 @@
 import { buildSchema, graphql } from 'graphql';
 import { readFileSync } from 'node:fs';
-import { load as loadApp } from '../../../routes/team/[team]/[env]/app/[app]/+page';
-import { load as loadJob } from '../../../routes/team/[team]/[env]/job/[job]/+page';
+import { load as loadApp } from '../../../routes/(console)/team/[team]/[env]/app/[app]/+page';
+import { load as loadJob } from '../../../routes/(console)/team/[team]/[env]/job/[job]/+page';
 
 vi.mock('$houdini', () => ({
 	load_App: vi.fn(),

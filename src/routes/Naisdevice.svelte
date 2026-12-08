@@ -1,10 +1,9 @@
-<script module>
+<script module lang="ts">
 	import { page } from '$app/state';
-	export function isNaisdevice() {
+	export function isNaisdevice(url: URL = page.url) {
 		return (
 			// A bug in naisdevice sends people to `?naisdevice=1`, we handle it the same way as `connected` for a while
-			page.url.searchParams.get('naisdevice') == 'connected' ||
-			page.url.searchParams.get('naisdevice') == '1'
+			url.searchParams.get('naisdevice') == 'connected' || url.searchParams.get('naisdevice') == '1'
 		);
 	}
 </script>

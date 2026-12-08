@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import Logs from '../../../routes/team/[team]/[env]/app/[app]/logs/Logs.svelte';
-import JobLogs from '../../../routes/team/[team]/[env]/job/[job]/logs/JobLogs.svelte';
+import Logs from '../../../routes/(console)/team/[team]/[env]/app/[app]/logs/Logs.svelte';
+import JobLogs from '../../../routes/(console)/team/[team]/[env]/job/[job]/logs/JobLogs.svelte';
 import LogExplorer from './LogExplorer.svelte';
 import { Chart } from 'layerchart';
 

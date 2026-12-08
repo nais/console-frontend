@@ -43,9 +43,9 @@ vi.mock('$houdini', () => ({
 	}
 }));
 
-import { actions as createActions } from '../../../routes/team/[team]/postgres/create/+page.server';
-import { actions as updateActions } from '../../../routes/team/[team]/[env]/postgres/[postgres]/edit/+page.server';
-import { actions as deleteActions } from '../../../routes/team/[team]/[env]/postgres/[postgres]/delete/+page.server';
+import { actions as createActions } from '../../../routes/(console)/team/[team]/postgres/create/+page.server';
+import { actions as updateActions } from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/edit/+page.server';
+import { actions as deleteActions } from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/delete/+page.server';
 
 function request(fields: Record<string, string | string[]>) {
 	const body = new FormData();

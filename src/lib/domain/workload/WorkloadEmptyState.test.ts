@@ -3,8 +3,8 @@ import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
 import { ApplicationsStore, JobsStore } from '$houdini';
-import ApplicationsPage from '../../../routes/team/[team]/applications/+page.svelte';
-import JobsPage from '../../../routes/team/[team]/jobs/+page.svelte';
+import ApplicationsPage from '../../../routes/(console)/team/[team]/applications/+page.svelte';
+import JobsPage from '../../../routes/(console)/team/[team]/jobs/+page.svelte';
 
 const mockedPage = vi.hoisted(() => ({
 	url: new URL('https://console.example.com/team/test/applications')

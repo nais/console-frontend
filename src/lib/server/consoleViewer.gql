@@ -1,0 +1,11 @@
+query ConsoleViewer {
+	me {
+		__typename
+		... on User {
+			id
+		}
+		... on ServiceAccount {
+			__typename
+		}
+	}
+}

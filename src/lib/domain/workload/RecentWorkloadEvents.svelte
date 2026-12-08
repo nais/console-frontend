@@ -11,7 +11,9 @@
 		viewAllRoute,
 		...timeline
 	}: Omit<ComponentProps<typeof WorkloadEventTimeline>, 'compact'> & {
-		viewAllRoute: '/team/[team]/[env]/app/[app]/events' | '/team/[team]/[env]/job/[job]/events';
+		viewAllRoute:
+			| '/(console)/team/[team]/[env]/app/[app]/events'
+			| '/(console)/team/[team]/[env]/job/[job]/events';
 	} = $props();
 </script>
 

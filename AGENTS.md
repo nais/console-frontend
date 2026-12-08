@@ -674,3 +674,18 @@ This project has **elevation patterns** for accessing sensitive resources (e.g.,
 - Use elevation modals with justification
 - Handle expiration timers with `$effect()` (timers are browser-side effects, consistent with the runes guidance above)
 - Always validate RBAC even if elevation metadata is stale
+
+---
+
+## Learnings
+
+### Authentication and navigation
+
+- Require authentication in `src/hooks.server.ts` before resolving every matched route except the explicit public route IDs `/login`, `/isAlive`, and `/isReady`. Route groups organize layouts, not access control: a new `/reports` route outside `(console)` must still require authentication. Leave unmatched routes to SvelteKit's 404 handling without a session lookup.
+- Preserve the root server load's destination-URL dependency (`event.depends(event.url.href)`). Without it, SvelteKit can reuse server data and start universal GraphQL loads during client navigation without reaching the authentication hook; a layout-only authentication check is not sufficient.
+- Keep authentication failures distinct from upstream failures: page/data requests redirect to login, protected APIs and form submissions return 401, and authentication-service failures return 503. Keep protected responses non-cacheable and backend authorization authoritative; do not introduce shared session caching to avoid the viewer lookup.
+
+### Houdini SSR isolation
+
+- Preserve the server-only deduplication override in `src/client.ts`: Houdini's process-wide in-flight registry can cancel identical paginated queries across unrelated SSR requests. Clone observer artifacts rather than mutating generated artifacts, leave browser deduplication unchanged, and keep authentication-store mutations browser-only.
+- Before removing this override or changing the authentication/loading boundary, run `pnpm run test:browser --project=authentication` and the client deduplication tests. Verify concurrent users remain isolated and rejected navigation/preloading performs no protected GraphQL operations; mocked hook tests alone do not establish SvelteKit behavior.

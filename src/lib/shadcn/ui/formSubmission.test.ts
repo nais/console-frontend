@@ -3,9 +3,9 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable, writable } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import DeleteApp from '../../../routes/team/[team]/[env]/app/[app]/delete/+page.svelte';
-import DeleteJob from '../../../routes/team/[team]/[env]/job/[job]/delete/+page.svelte';
-import CreateTeam from '../../../routes/team/create/+page.svelte';
+import DeleteApp from '../../../routes/(console)/team/[team]/[env]/app/[app]/delete/+page.svelte';
+import DeleteJob from '../../../routes/(console)/team/[team]/[env]/job/[job]/delete/+page.svelte';
+import CreateTeam from '../../../routes/(console)/team/create/+page.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));

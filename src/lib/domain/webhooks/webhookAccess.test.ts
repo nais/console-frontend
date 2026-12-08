@@ -1,12 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { readable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { load as loadAccess } from '../../../routes/team/[team]/settings/webhooks/+layout.js';
-import { load as loadList } from '../../../routes/team/[team]/settings/webhooks/+page.js';
-import { load as loadSettings } from '../../../routes/team/[team]/settings/webhooks/[webhookId]/+layout.js';
-import { load as loadDetails } from '../../../routes/team/[team]/settings/webhooks/[webhookId]/+page.js';
-import { load as loadCreate } from '../../../routes/team/[team]/settings/webhooks/create/+page.js';
-import { load as loadEdit } from '../../../routes/team/[team]/settings/webhooks/[webhookId]/edit/+page.js';
+import { load as loadAccess } from '../../../routes/(console)/team/[team]/settings/webhooks/+layout.js';
+import { load as loadList } from '../../../routes/(console)/team/[team]/settings/webhooks/+page.js';
+import { load as loadSettings } from '../../../routes/(console)/team/[team]/settings/webhooks/[webhookId]/+layout.js';
+import { load as loadDetails } from '../../../routes/(console)/team/[team]/settings/webhooks/[webhookId]/+page.js';
+import { load as loadCreate } from '../../../routes/(console)/team/[team]/settings/webhooks/create/+page.js';
+import { load as loadEdit } from '../../../routes/(console)/team/[team]/settings/webhooks/[webhookId]/edit/+page.js';
 
 const mocks = vi.hoisted(() => ({
 	access: vi.fn(),

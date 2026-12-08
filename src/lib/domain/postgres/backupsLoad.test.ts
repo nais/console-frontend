@@ -1,5 +1,5 @@
 import { load_PostgresBackups } from '$houdini';
-import { load } from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.js';
+import { load } from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.js';
 
 vi.mock('$houdini', () => ({ load_PostgresBackups: vi.fn(async () => ({})) }));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: vi.fn(async () => ({})) }));

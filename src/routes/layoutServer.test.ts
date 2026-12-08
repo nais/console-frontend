@@ -11,7 +11,11 @@ vi.mock('$app/env/private', () => ({
 	}
 }));
 
-const event: Pick<Parameters<typeof load>[0], 'cookies' | 'locals' | 'request' | 'url'> = {
+const event: Pick<
+	Parameters<typeof load>[0],
+	'cookies' | 'locals' | 'request' | 'url' | 'depends'
+> = {
+	depends: vi.fn(),
 	cookies: {
 		get: () => 'dark',
 		getAll: () => [],

@@ -3,6 +3,8 @@ import { LEGACY_DEPLOY_DISABLED } from '$app/env/private';
 import { holidayThemeDisabledCookie } from '#lib/stores/holidayTheme.svelte.js';
 
 export async function load(event) {
+	event.depends(event.url.href);
+
 	if (!['', 'false', 'true'].includes(LEGACY_DEPLOY_DISABLED)) {
 		throw new Error('LEGACY_DEPLOY_DISABLED must be true or false');
 	}
@@ -16,6 +18,7 @@ export async function load(event) {
 	const holidayPreview = dev && event.url.searchParams.get('holiday') === '1';
 
 	return {
+		meta: {},
 		legacyDeployDisabled: LEGACY_DEPLOY_DISABLED === 'true',
 		tenantName: event.locals.tenantName,
 		githubOrganization: event.locals.githubOrganization,

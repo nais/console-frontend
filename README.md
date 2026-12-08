@@ -19,6 +19,10 @@ pnpm run test:browser # Run Playwright interaction tests
 ```
 
 Browser tests start an isolated Vite server on port 4175 and do not require the API proxy.
+The authentication project also builds and runs the real SvelteKit app on port 4176,
+with a controlled GraphQL/OAuth test double on ports 4176–4177. Run it separately with
+`pnpm run test:browser --project=authentication`. It checks SSR, hydration, navigation,
+preloading, login destinations, session failures and server-side GraphQL operation counts.
 ActionMenu uses Bits UI for menu behavior while the local wrappers own its styling and
 native link/action callbacks. Its browser tests cover keyboard navigation, focus,
 disabled items, radio groups, dialogs, themes and constrained viewports.
@@ -43,6 +47,39 @@ Typography, controls, and spacing use rem-based tokens.
 To run the home SSR/hydration network regression against an already-running console and API proxy,
 use `CONSOLE_E2E_URL=http://127.0.0.1:5173 pnpm run test:browser home-network`. This runs only the live
 home test, without starting the isolated fixture server, and requires a user with team memberships.
+
+### Authentication boundary
+
+The server hook requires a verified human user for every matched application route,
+except the explicit public route IDs `/login`, `/isAlive` and `/isReady`. Unknown routes
+retain SvelteKit's 404 handling without a session lookup. The `(console)` route group
+organizes the authenticated layouts; creating a route outside it does not make it public.
+Both application `/api` endpoints require authentication. `/graphql`, `/oauth2` and
+`/api/loki` belong to the upstream API/proxy, not the SvelteKit route allowlist.
+
+The hook checks the session before resolving protected routes. Unauthenticated page
+requests redirect to `/login` with a local `returnTo`; protected API requests and form
+submissions receive 401. Authentication API failures return 503 instead of redirecting.
+Protected responses and login pages use `private, no-store`.
+
+The root server load depends on the destination URL so pathname and query changes
+reach the hook before SvelteKit starts universal page loads, including data preloads.
+There is no shared session cache. A protected request with cookies performs one minimal
+`ConsoleViewer` lookup; cookieless production requests redirect without it. Public and
+unknown routes do not perform this lookup. Hydration reuses the SSR queries.
+The browser regression measures one further viewer lookup and one `UserInfo` query on
+an authenticated pathname navigation. SvelteKit may recheck a preloaded redirect when
+the link is clicked. Consolidating the viewer/profile queries is a possible follow-up;
+the additional sequential lookup is intentional defense in depth, not API authorization.
+
+Already-loaded content, in-flight operations and successfully cached preloads cannot
+provide instant session revocation. The upstream API must always enforce authentication
+and authorization. The deterministic browser tests use a test double; verify real
+OAuth cookies, callbacks and deep-link restoration in a deployed tenant before rollout.
+The Console Houdini client disables operation deduplication for SSR observers only:
+Houdini's process-wide in-flight registry otherwise cancels identical queries across
+unrelated requests. Browser deduplication is unchanged, and generated artifacts are
+not mutated. Revisit this override when Houdini isolates server-side deduplication.
 
 ### Legacy deploy
 

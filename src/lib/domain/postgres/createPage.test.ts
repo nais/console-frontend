@@ -2,8 +2,8 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import CreatePage from '../../../routes/team/[team]/postgres/create/+page.svelte';
-import { load } from '../../../routes/team/[team]/postgres/create/+page.js';
+import CreatePage from '../../../routes/(console)/team/[team]/postgres/create/+page.svelte';
+import { load } from '../../../routes/(console)/team/[team]/postgres/create/+page.js';
 
 const { loadEnvironments, loadOptions, loadSources, loadSource, loadBackups, loadBackup } =
 	vi.hoisted(() => ({

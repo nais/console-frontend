@@ -3,7 +3,7 @@
 	import ErrorSummary from '../../src/lib/shadcn/ui/ErrorSummary.svelte';
 	import AddToFavorites from '../../src/lib/ui/AddToFavorites.svelte';
 	import ErrorIndicator from '../../src/lib/ui/ErrorIndicator.svelte';
-	import StateIndicator from '../../src/routes/team/[team]/[env]/postgres/[postgres]/(single)/StateIndicator.svelte';
+	import StateIndicator from '../../src/routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/StateIndicator.svelte';
 	import {
 		Button,
 		Heading,

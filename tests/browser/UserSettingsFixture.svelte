@@ -1,5 +1,5 @@
 <script lang="ts">
-	import UserSettingsMenu from '../../src/routes/UserSettingsMenu.svelte';
+	import UserSettingsMenu from '../../src/routes/(console)/UserSettingsMenu.svelte';
 	import { themeSwitch } from '../../src/lib/stores/theme.svelte.js';
 	import {
 		BodyShort,

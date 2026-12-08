@@ -1,16 +1,17 @@
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import SettingsLayout from '../../../routes/team/[team]/settings/+layout.svelte';
+import SettingsLayout from '../../../routes/(console)/team/[team]/settings/+layout.svelte';
 
 vi.mock('$app/state', () => ({
 	page: {
-		route: { id: '/team/[team]/settings' },
+		route: { id: '/(console)/team/[team]/settings' },
 		params: { team: 'my-team' },
 		url: new URL('https://console.example.com/team/my-team/settings')
 	}
 }));
 vi.mock('$app/paths', () => ({
-	resolve: (route: string, params: { team: string }) => route.replace('[team]', params.team)
+	resolve: (route: string, params: { team: string }) =>
+		route.replace(/\/\(\w+\)/g, '').replace('[team]', params.team)
 }));
 
 let component: ReturnType<typeof mount> | undefined;

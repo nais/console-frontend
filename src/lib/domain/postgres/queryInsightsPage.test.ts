@@ -3,15 +3,15 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import Queries from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.svelte';
-import PostgresLayout from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/+layout.svelte';
+import Queries from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.svelte';
+import PostgresLayout from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/+layout.svelte';
 
 const fixture = vi.hoisted(() => ({
 	insights: {},
 	statistics: {},
 	navigating: { to: null as object | null },
 	page: {
-		route: { id: '/team/[team]/[env]/postgres/[postgres]/(single)/queries' },
+		route: { id: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries' },
 		params: { team: 'test', env: 'dev', postgres: 'database' },
 		url: new URL('https://console.test/?interval=6h&database=app'),
 		data: { interval: '6h' }
@@ -26,7 +26,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({
 	resolve: (route: string) =>
 		route
-			.replace('/(single)', '')
+			.replace(/\/\(\w+\)/g, '')
 			.replace('[team]', 'test')
 			.replace('[env]', 'dev')
 			.replace('[postgres]', 'database')
@@ -124,7 +124,7 @@ function renderLayout() {
 
 beforeEach(() => {
 	fixture.navigating.to = null;
-	fixture.page.route.id = '/team/[team]/[env]/postgres/[postgres]/(single)/queries';
+	fixture.page.route.id = '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries';
 	fixture.page.url = new URL('https://console.test/?interval=6h&database=app');
 	fixture.page.data.interval = '6h';
 });
@@ -277,7 +277,7 @@ describe('Postgres Queries page', () => {
 	])(
 		'preserves the effective $interval interval from $route with "$search"',
 		async ({ route, search, interval }) => {
-			fixture.page.route.id = `/team/[team]/[env]/postgres/[postgres]/(single)/${route}`;
+			fixture.page.route.id = `/(console)/team/[team]/[env]/postgres/[postgres]/(single)/${route}`;
 			fixture.page.url = new URL(`https://console.test/${search}`);
 			fixture.page.data.interval = interval;
 

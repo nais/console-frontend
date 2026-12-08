@@ -1,5 +1,7 @@
 import type { HomeActivity$input, HomeActivity$result } from '$houdini';
 import { vi } from 'vitest';
+import { get } from 'svelte/store';
+import { isAuthenticated } from '#lib/authentication.js';
 import artifact from '../.houdini/artifacts/HomeActivity';
 import client from './client';
 
@@ -32,4 +34,22 @@ test('keeps GraphQL URLs and headers identical on SSR and hydration', async () =
 	);
 	expect(result.errors).toBeNull();
 	expect(result.data).toEqual({ activityLog: { nodes: [] } });
+});
+
+test('does not change shared authentication state when an SSR query is unauthorized', async () => {
+	const network = vi
+		.fn<typeof fetch>()
+		.mockResolvedValue(Response.json({ data: null, errors: [{ message: 'Unauthorized' }] }));
+	const store = client.observe<HomeActivity$result, HomeActivity$input>({
+		artifact,
+		enableCache: false
+	});
+
+	await store.send({
+		fetch: network,
+		variables: { from: new Date('2026-10-29T10:00:00Z') },
+		policy: 'NetworkOnly'
+	});
+
+	expect(get(isAuthenticated)).toBe(true);
 });

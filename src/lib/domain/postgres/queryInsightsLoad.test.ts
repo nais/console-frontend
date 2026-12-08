@@ -1,7 +1,7 @@
 import { load_PostgresInsights, load_PostgresQueryStatistics } from '$houdini';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import { load } from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.js';
+import { load } from '../../../routes/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries/+page.js';
 
 const fixture = vi.hoisted(() => ({
 	postgres: null as object | null,
