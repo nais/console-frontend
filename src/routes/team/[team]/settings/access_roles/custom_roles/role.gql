@@ -1,0 +1,13 @@
+query TeamCustomRole($id: ID!) @cache(policy: NetworkOnly) {
+	node(id: $id) {
+		... on AccessRole {
+			__typename
+			id
+			name
+			description
+			ownerTeamSlug
+			predefined
+			permissions
+		}
+	}
+}

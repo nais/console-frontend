@@ -5900,7 +5900,9 @@ type Mutation {
   """
   createWebhook(input: CreateWebhookInput!): CreateWebhookPayload!
 
-  """Delete a custom access role that does not have active grants."""
+  """
+  Delete a custom access role. Returns a ROLE_IN_USE error if any active grants reference it.
+  """
   deleteAccessRole(input: DeleteAccessRoleInput!): DeleteAccessRolePayload!
 
   """Delete an application."""

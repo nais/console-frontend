@@ -13,6 +13,7 @@
 	import GrantSubject from './GrantSubject.svelte';
 	import GrantSubjectFilters from './GrantSubjectFilters.svelte';
 	import { hasGrantFilters } from './grantSubjectFilters';
+	import { customRolesPath } from './teamGrant';
 
 	let { data }: PageProps = $props();
 	let filtersOpen = $state(false);
@@ -50,6 +51,9 @@
 		<div>
 			<Collection title="Team grant recipients" count={subjects?.pageInfo.totalCount}>
 				{#snippet actions()}
+					<Button as="a" href={customRolesPath(data.teamSlug)} variant="tertiary" size="small">
+						Custom roles
+					</Button>
 					<Button
 						as="a"
 						href={canAssign ? `/team/${data.teamSlug}/settings/access_roles/assign` : undefined}

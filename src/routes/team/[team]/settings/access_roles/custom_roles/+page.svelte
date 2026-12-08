@@ -1,0 +1,166 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { PlusIcon } from '#lib/icons/index.js';
+	import {
+		Alert,
+		BodyLong,
+		Button,
+		Heading,
+		Table,
+		Tbody,
+		Td,
+		Th,
+		Thead,
+		Tr
+	} from '#lib/shadcn/ui/index.js';
+	import type { PageProps } from './$types';
+	import { accessRolesPath, customRolesPath } from '../teamGrant';
+	import CustomRoleForm from './CustomRoleForm.svelte';
+
+	let { data, form }: PageProps = $props();
+	const uid = $props.id();
+	const team = $derived(data.teamSlug);
+	const grants = $derived(accessRolesPath(team));
+	const catalogue = $derived(customRolesPath(team));
+	const roleLink = (id: string) => `${catalogue}?${new URLSearchParams({ role: id })}`;
+	const roleGrants = (id: string) => `${grants}?${new URLSearchParams({ role: id })}`;
+	let deleting = $state(false);
+</script>
+
+<section aria-labelledby={`${uid}-title`} class="custom-roles">
+	<p>
+		<a href={data.mode === 'list' ? grants : catalogue}>
+			{data.mode === 'list' ? 'Back to role assignments' : 'Back to custom roles'}
+		</a>
+	</p>
+
+	{#if data.mode === 'list'}
+		<div class="section-header">
+			<div>
+				<Heading as="h2" size="medium" id={`${uid}-title`}>Custom roles</Heading>
+				<BodyLong>
+					Define which permissions a role includes. To give someone a role, use role assignments.
+				</BodyLong>
+			</div>
+			<Button as="a" href={roleLink('new')} icon={PlusIcon}>Create custom role</Button>
+		</div>
+		{#if data.roles.length}
+			<div class="table-scroll">
+				<Table aria-labelledby={`${uid}-title`}>
+					<Thead>
+						<Tr>
+							<Th scope="col">Role</Th>
+							<Th scope="col">Description</Th>
+							<Th scope="col" align="right">Permissions</Th>
+						</Tr>
+					</Thead>
+					<Tbody>
+						{#each data.roles as role (role.id)}
+							<Tr>
+								<Th scope="row"><a href={roleLink(role.id)}>{role.name}</a></Th>
+								<Td>{role.description || 'No description'}</Td>
+								<Td align="right">{role.permissions.length}</Td>
+							</Tr>
+						{/each}
+					</Tbody>
+				</Table>
+			</div>
+		{:else}
+			<BodyLong>No custom roles have been created for this team.</BodyLong>
+		{/if}
+	{:else if data.mode === 'delete'}
+		<Heading as="h2" size="medium" id={`${uid}-title`}>Delete custom role</Heading>
+		<BodyLong>
+			Delete <strong>{data.role.name}</strong>? This permanently removes the role from the team's
+			catalogue. A role with active grants cannot be deleted. Expired and revoked grants stay in
+			grant history.
+		</BodyLong>
+		{#if form?.message}
+			<Alert variant="error">{form.message}</Alert>
+		{/if}
+		<p><a href={roleGrants(data.role.id)}>View grants using this role</a></p>
+		<form
+			method="POST"
+			class="actions"
+			use:enhance={({ cancel }) => {
+				if (deleting) return cancel();
+				deleting = true;
+				return async ({ update }) => {
+					try {
+						await update();
+					} finally {
+						deleting = false;
+					}
+				};
+			}}
+		>
+			<Button as="a" href={roleLink(data.role.id)} variant="tertiary">Cancel</Button>
+			<Button type="submit" variant="danger" loading={deleting} disabled={deleting}>
+				Delete role
+			</Button>
+		</form>
+	{:else}
+		<div class="section-header">
+			<div>
+				<Heading as="h2" size="medium" id={`${uid}-title`}>
+					{data.mode === 'create' ? 'Create custom role' : data.role.name}
+				</Heading>
+				<BodyLong>
+					{data.mode === 'create'
+						? 'Choose the permissions this role should give. Creating a role does not assign it to anyone.'
+						: 'Permission changes apply to everyone who already has this role.'}
+				</BodyLong>
+			</div>
+			{#if data.mode === 'edit' && data.canDelete}
+				<Button as="a" href={`${roleLink(data.role.id)}&delete=1`} variant="tertiary">
+					Delete role
+				</Button>
+			{/if}
+		</div>
+		{#if data.mode === 'edit'}
+			<p><a href={roleGrants(data.role.id)}>View grants using this role</a></p>
+		{/if}
+		{#if data.mode === 'edit' && !data.canUpdate}
+			<BodyLong>{data.role.description || 'No description'}</BodyLong>
+			<Heading as="h3" size="small">Permissions</Heading>
+			<ul>
+				{#each data.role.permissions as permission (permission)}
+					<li><code>{permission}</code></li>
+				{/each}
+			</ul>
+		{:else}
+			{#key data.mode === 'create' ? 'new' : data.role.id}
+				<CustomRoleForm
+					role={data.mode === 'edit' ? data.role : undefined}
+					permissions={data.permissions}
+					cancelHref={catalogue}
+					{form}
+				/>
+			{/key}
+		{/if}
+	{/if}
+</section>
+
+<style>
+	.custom-roles {
+		display: grid;
+		gap: var(--nais-space-16);
+		overflow-wrap: anywhere;
+	}
+
+	.custom-roles > p {
+		margin: 0;
+	}
+
+	.section-header,
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--nais-space-12);
+	}
+
+	.section-header {
+		justify-content: space-between;
+	}
+</style>

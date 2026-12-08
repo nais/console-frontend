@@ -1,0 +1,17 @@
+query TeamCustomRolePermissionCatalogue($after: Cursor) {
+	accessPermissions(first: 50, after: $after) {
+		edges {
+			node {
+				name
+				description
+				targetKind
+				teamScope
+				customRoleAllowed
+			}
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+}

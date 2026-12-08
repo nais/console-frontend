@@ -6,6 +6,8 @@ import { grantManagementPermission, hasApproval, isManualTeamRole } from './cond
 export const accessRolesPath = (team: string) =>
 	`/team/${encodeURIComponent(team)}/settings/access_roles`;
 
+export const customRolesPath = (team: string) => `${accessRolesPath(team)}/custom_roles`;
+
 export const grantPath = (team: string, grantID: string) =>
 	`${accessRolesPath(team)}/${encodeURIComponent(grantID)}`;
 

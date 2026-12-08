@@ -1,0 +1,18 @@
+query TeamCustomRoleCatalogue($team: Slug!, $after: Cursor) @cache(policy: NetworkOnly) {
+	accessRoles(filter: { teamSlug: $team }, first: 50, after: $after) {
+		edges {
+			node {
+				id
+				name
+				description
+				ownerTeamSlug
+				predefined
+				permissions
+			}
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+}

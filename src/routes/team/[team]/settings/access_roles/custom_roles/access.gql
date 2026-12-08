@@ -1,0 +1,12 @@
+query TeamCustomRoleAccess($team: Slug!, $name: String!) @cache(policy: NetworkOnly) {
+	viewerAccess(
+		checks: [
+			{ permission: "iam.roles.update", teamSlug: $team, resourceName: $name }
+			{ permission: "iam.roles.delete", teamSlug: $team, resourceName: $name }
+		]
+	) {
+		permission
+		allowed
+		decision
+	}
+}

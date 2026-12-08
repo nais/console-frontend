@@ -513,6 +513,13 @@ test('keeps the collection header, assignment action and empty state when there 
 	const heading = document.querySelector('h2');
 	expect(heading?.textContent?.trim()).toBe('Team grant recipients');
 	expect(heading?.parentElement?.textContent).toContain('0');
-	expect(document.querySelector('header a')?.textContent?.trim()).toBe('Assign roles');
+	const links = new Map(
+		[...document.querySelectorAll('header a')].map((link) => [
+			link.textContent?.trim(),
+			link.getAttribute('href')
+		])
+	);
+	expect(links.get('Assign roles')).toBe('/team/example/settings/access_roles/assign');
+	expect(links.get('Custom roles')).toBe('/team/example/settings/access_roles/custom_roles');
 	expect(document.body.textContent).toContain('No current grants have been issued on this team.');
 });
