@@ -2,6 +2,8 @@
 	import { TeamAccessSubjectGrantsStore, type TeamAccessGrantSubjects$result } from '$houdini';
 	import {
 		BranchingIcon,
+		ClockDashedIcon,
+		FunnelIcon,
 		PencilIcon,
 		PersonGroupIcon,
 		RobotIcon,
@@ -19,7 +21,6 @@
 
 	type Subject = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['nodes'][number];
 	type Grant = Subject['grants']['nodes'][number];
-	const previewLimit = 3;
 	let {
 		subject,
 		grantDetails,
@@ -30,10 +31,7 @@
 	const uid = $props.id();
 	const recipient = $derived(subject.recipientID ? grantDetails[subject.recipientID] : null);
 	const recipientKey = $derived(subject.recipientID ?? subject.audience);
-	const identity = $derived(
-		recipientIdentity(recipient, subject.repositoryName, grantAudienceLabel(subject.audience))
-	);
-	let expanded = $state(false);
+	const identity = $derived(recipientIdentity(recipient, subject.repositoryName, subject.audience));
 	let morePages = $state.raw<Subject['grants'][]>([]);
 	let additionalDetails = $state.raw<GrantDetails>({});
 	let errors = $state<{ message: string }[]>([]);
@@ -50,15 +48,24 @@
 		return Array.from(byRole, ([id, roleGrants]) => {
 			const role = grantDetails[id] ?? additionalDetails[id];
 			const restrictions = [
-				{ label: 'Conditional', count: roleGrants.filter(({ condition }) => condition).length },
-				{ label: 'Expires', count: roleGrants.filter(({ expiresAt }) => expiresAt).length }
+				{
+					label: 'Conditional',
+					icon: FunnelIcon,
+					count: roleGrants.filter(({ condition }) => condition).length
+				},
+				{
+					label: 'Expires',
+					icon: ClockDashedIcon,
+					count: roleGrants.filter(({ expiresAt }) => expiresAt).length
+				}
 			].filter(({ count }) => count > 0);
 			const mixed = restrictions.some(({ count }) => count < roleGrants.length);
 			const managed = roleGrants.filter((grant) => grant.managed).length;
 			return {
 				id,
 				name: role?.__typename === 'AccessRole' ? role.name : 'Role unavailable',
-				restrictions: `${mixed ? 'Some grants: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
+				restrictions,
+				restrictionSummary: `${mixed ? 'Some grants: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
 				managed:
 					managed === roleGrants.length
 						? 'Managed'
@@ -68,12 +75,10 @@
 			};
 		});
 	});
-	const hasMoreRoles = $derived(roles.length > previewLimit || pageInfo.hasNextPage);
-
 	function recipientIdentity(
 		recipient: GrantDetails[string] | null,
 		repositoryName: string | null,
-		audienceLabel: string | undefined
+		audience: Subject['audience']
 	) {
 		if (recipient?.__typename === 'User') {
 			return {
@@ -86,7 +91,16 @@
 		if (recipient?.__typename === 'ServiceAccount') {
 			return { icon: RobotIcon, label: `${recipient.name} (service account)` };
 		}
-		if (audienceLabel) return { icon: PersonGroupIcon, label: audienceLabel };
+		const audienceLabel = grantAudienceLabel(audience);
+		if (audienceLabel) {
+			const description =
+				audience === 'TEAM_OWNERS'
+					? 'All owners of this team'
+					: audience === 'TEAM_MEMBERS'
+						? 'All members of this team'
+						: undefined;
+			return { icon: PersonGroupIcon, label: audienceLabel, description };
+		}
 		if (repositoryName) return { icon: BranchingIcon, label: `${repositoryName} (repository)` };
 		return { icon: ShieldCheckmarkIcon, label: 'Recipient unavailable' };
 	}
@@ -150,12 +164,24 @@
 				id={`${uid}-roles`}
 				aria-label={`Roles for ${identity.label}`}
 			>
-				{#each expanded ? roles : roles.slice(0, previewLimit) as role (role.id)}
+				{#each roles as role (role.id)}
+					{#snippet indicators()}
+						<span class="role-indicators" aria-hidden="true">
+							{#each role.restrictions as { icon: Icon, label } (label)}
+								<Icon size="1em" />
+							{/each}
+						</span>
+					{/snippet}
 					<li>
-						<Tag size="small" title={role.managed}>
+						<Tag
+							size="small"
+							variant={role.restrictions.length ? 'info' : 'neutral'}
+							icon={role.restrictions.length ? indicators : undefined}
+							title={role.managed}
+						>
 							<span class="role-name">
-								{role.name}{#if role.restrictions}
-									<span class="role-restrictions">{` (${role.restrictions})`}</span>
+								{role.name}{#if role.restrictionSummary}
+									<span class="role-restrictions">{` (${role.restrictionSummary})`}</span>
 								{/if}
 								{#if role.managed}<span class="sr-only"> ({role.managed})</span>{/if}
 							</span>
@@ -163,19 +189,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if hasMoreRoles || expanded}
-				<Button
-					variant="tertiary"
-					size="small"
-					aria-controls={`${uid}-roles`}
-					ariaExpanded={expanded}
-					onclick={() => (expanded = !expanded)}
-				>
-					{expanded ? 'Show fewer roles' : 'Show more roles'}
-					<span class="sr-only"> for {identity.label}</span>
-				</Button>
-			{/if}
-			{#if expanded && pageInfo.hasNextPage}
+			{#if pageInfo.hasNextPage}
 				<Button
 					variant="secondary"
 					size="small"
@@ -187,7 +201,7 @@
 					<span class="sr-only"> for {identity.label}</span>
 				</Button>
 			{/if}
-			{#if expanded}<GraphErrors {errors} size="small" />{/if}
+			<GraphErrors {errors} size="small" />
 		</div>
 		{#if canEdit && recipientKey}
 			<div class="subject-action">
@@ -228,6 +242,11 @@
 	}
 	.role-name {
 		white-space: normal;
+	}
+	.role-indicators {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--nais-space-2);
 	}
 	.role-restrictions {
 		font-weight: normal;

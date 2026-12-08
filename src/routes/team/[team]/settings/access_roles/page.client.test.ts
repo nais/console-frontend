@@ -240,9 +240,9 @@ test('summarizes repeated grants as one role and indicates when only some grants
 
 test('labels audience grants even though they have no individual recipient', async () => {
 	const audiences = [
-		['TEAM_OWNERS', 'Team owners'],
-		['TEAM_MEMBERS', 'Team members'],
-		['ALL_USERS', 'All signed-in users']
+		['TEAM_OWNERS', 'Team owners', 'All owners of this team'],
+		['TEAM_MEMBERS', 'Team members', 'All members of this team'],
+		['ALL_USERS', 'All signed-in users', undefined]
 	] as const;
 	await renderPage(
 		true,
@@ -255,10 +255,12 @@ test('labels audience grants even though they have no individual recipient', asy
 		}))
 	);
 
-	const headings = [...document.querySelectorAll('h3')].map((heading) =>
-		heading.textContent?.trim()
+	const headings = [...document.querySelectorAll('h3')];
+	expect(headings.map((heading) => heading.textContent?.trim())).toEqual(
+		audiences.map(([, label]) => label)
 	);
-	expect(headings).toEqual(audiences.map(([, label]) => label));
+	const descriptions = headings.map((heading) => heading.nextElementSibling?.textContent?.trim());
+	expect(descriptions).toEqual(audiences.map(([, , description]) => description));
 	expect(document.body.textContent).not.toContain('Recipient unavailable');
 	const links = [...document.querySelectorAll('a')].filter((link) =>
 		link.textContent?.includes('Edit roles')
@@ -300,7 +302,7 @@ function button(text: string) {
 	)!;
 }
 
-test('shows only three roles until the recipient’s list is expanded', async () => {
+test('shows every loaded role without expanding the recipient', async () => {
 	await renderPage(true, [
 		{
 			...user,
@@ -314,18 +316,10 @@ test('shows only three roles until the recipient’s list is expanded', async ()
 		}
 	]);
 	const roles = document.querySelector('[aria-label="Roles for Ada Example"]')!;
-	const toggle = button('Show more roles');
-	expect(roles.querySelectorAll('li')).toHaveLength(3);
-	expect(roles.textContent).not.toContain('Application editor');
-	expect(toggle.getAttribute('aria-expanded')).toBe('false');
-	toggle.click();
-	await tick();
+	expect(roles.querySelectorAll('li')).toHaveLength(Object.keys(roleDetails).length);
 	expect(roles.textContent).toContain('Application editor');
-	expect(toggle.getAttribute('aria-expanded')).toBe('true');
-	toggle.click();
-	await tick();
-	expect(roles.textContent).not.toContain('Application editor');
-	expect(toggle.getAttribute('aria-expanded')).toBe('false');
+	expect(button('Show more roles')).toBeUndefined();
+	expect(button('Load more roles')).toBeUndefined();
 });
 
 test('loads another page of roles under the same recipient', async () => {
@@ -344,8 +338,6 @@ test('loads another page of roles under the same recipient', async () => {
 		})
 	});
 	await renderPage(true, [{ ...user, grants: grantPage([grant], 'role-cursor') }]);
-	button('Show more roles').click();
-	await tick();
 	const loadMore = button('Load more roles');
 	loadMore.click();
 	await vi.waitFor(() => {
