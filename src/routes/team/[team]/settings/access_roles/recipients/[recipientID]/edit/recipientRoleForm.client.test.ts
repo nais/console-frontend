@@ -28,7 +28,7 @@ test.each([
 		recipient: { __typename: 'Audience', id: 'TEAM_MEMBERS', name: 'Team members' }
 	}
 ] as const)(
-	'edits $recipient.name in one form and keeps managed roles read-only',
+	'stages additions and removals for $recipient.name and keeps managed grants read-only',
 	async ({ recipient }) => {
 		const editRole: TeamAccessRoles$result['accessRoles']['nodes'][number] = {
 			id: 'editor',
@@ -54,7 +54,7 @@ test.each([
 				data: {
 					teamSlug: 'example',
 					recipient,
-					environments: [],
+					environments: ['dev', 'prod'],
 					access: {
 						me: { __typename: 'User', id: 'manager' },
 						viewerAccess: [
@@ -102,27 +102,72 @@ test.each([
 		await tick();
 		const form = document.querySelector('form')!;
 		const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-		const button = (text: string) =>
-			[...form.querySelectorAll('button')].find((candidate) =>
-				candidate.textContent?.replaceAll(/\s+/g, ' ').trim().startsWith(text)
+		const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]')!;
+		const button = (container: ParentNode, text: string) =>
+			[...container.querySelectorAll('button')].find(
+				(candidate) => candidate.textContent?.trim() === text
 			)!;
+		const rowAction = (name: string) =>
+			form.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+		function selectValue(field: HTMLSelectElement, value: string) {
+			field.value = value;
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+		}
 		expect(form.querySelector('h2')?.textContent).toBe(recipient.name);
 		if (recipient.__typename === 'Audience') {
 			expect(form.textContent).toContain('Changes apply to everyone in this group');
-			expect(form.querySelector('select option[value="admin"]')).toBeNull();
 		}
-		expect(form.textContent).toContain('Managed role');
+		expect(form.querySelector('table')?.textContent).toContain('Managed role');
+		expect(rowAction('Edit Managed role')).toBeNull();
 		expect(new FormData(form).getAll('grantID')).toEqual(['editable']);
 		expect(submit.disabled).toBe(true);
 
-		form.querySelector<HTMLButtonElement>('button[aria-label="Remove Valkey editor"]')!.click();
+		rowAction('Edit Valkey editor').click();
 		await tick();
+		selectValue(dialog().querySelector('select[name="assignment.0.conditionMode"]')!, 'advanced');
+		await tick();
+		expect(button(dialog(), 'Apply to draft').disabled).toBe(true);
+		button(dialog(), 'Cancel').click();
+		await tick();
+		expect(new FormData(form).get('assignment.0.conditionMode')).toBe('none');
 		expect(submit.disabled).toBe(true);
-		const select = form.querySelector('select')!;
-		select.value = 'viewer';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+
+		rowAction('Edit Valkey editor').click();
 		await tick();
-		button('Add role').click();
+		selectValue(dialog().querySelector('select[name="assignment.0.conditionMode"]')!, 'guided');
+		await tick();
+		dialog().querySelector<HTMLInputElement>('input[value="dev"]')!.click();
+		await tick();
+		button(dialog(), 'Apply to draft').click();
+		await tick();
+		expect(new FormData(form).getAll('assignment.0.environments')).toEqual(['dev']);
+		expect(form.textContent).toContain('1 edited');
+
+		button(form, 'Add role').click();
+		await tick();
+		const picker = dialog().querySelector('select')!;
+		if (recipient.__typename === 'Audience') {
+			expect(picker.querySelector('option[value="admin"]')).toBeNull();
+		}
+		selectValue(picker, 'viewer');
+		await tick();
+		expect(new FormData(form).getAll('roleID')).toEqual(['editor']);
+		button(dialog(), 'Add to draft').click();
+		await tick();
+		expect(new FormData(form).getAll('roleID')).toEqual(['editor', 'viewer']);
+
+		rowAction('Remove Valkey editor').click();
+		await tick();
+		expect(form.textContent).toContain('Pending removal');
+		expect(submit.disabled).toBe(true);
+		rowAction('Undo removal of Valkey editor').click();
+		await tick();
+		expect(new FormData(form).getAll('grantID')).toEqual(['editable', '']);
+		expect(new FormData(form).getAll('assignment.0.environments')).toEqual(['dev']);
+		expect(new FormData(form).getAll('removeGrantID')).toEqual([]);
+		expect(submit.disabled).toBe(false);
+
+		rowAction('Remove Valkey editor').click();
 		await tick();
 		const reason = form.querySelector<HTMLInputElement>('input[name="revokeReason"]')!;
 		reason.value = 'Access changed';

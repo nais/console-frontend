@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { buildSchema, Kind, OverlappingFieldsCanBeMergedRule, parse, validate } from 'graphql';
+import {
+	buildSchema,
+	FieldsOnCorrectTypeRule,
+	Kind,
+	OverlappingFieldsCanBeMergedRule,
+	parse,
+	validate
+} from 'graphql';
 
 const component = readFileSync(
 	new URL('../list-items/ActivityLogListItem.svelte', import.meta.url),

@@ -29,6 +29,7 @@
 		condition,
 		expiry,
 		defaultOpen = false,
+		fieldsOnly = false,
 		disabled
 	}: {
 		assignment: RoleAssignment;
@@ -38,6 +39,7 @@
 		condition: ReturnType<typeof assignmentCondition>;
 		expiry: ReturnType<typeof assignmentExpiry>;
 		defaultOpen?: boolean;
+		fieldsOnly?: boolean;
 		disabled: boolean;
 	} = $props();
 
@@ -70,145 +72,151 @@
 	}
 </script>
 
-<section class="assignment" aria-labelledby={`${uid}-title`}>
-	<input type="hidden" name="roleID" value={assignment.roleID} />
-	<Heading as="h3" size="xsmall" id={`${uid}-title`}>{role.name}</Heading>
-	{#if role.description}<BodyShort>{role.description}</BodyShort>{/if}
-	<div class="assignment-summary">
-		<BodyShort>
-			{#if condition.error}
-				Scope incomplete
-			{:else if assignment.conditionMode === 'none'}
-				No restrictions within this team
-			{:else if assignment.conditionMode === 'advanced'}
-				CEL: <code>{condition.condition}</code>
-			{:else}
-				{#if assignment.environments.length}Environments: {assignment.environments.join(', ')}{/if}
-				{#if assignment.environments.length && assignment.labels.length}
-					·
-				{/if}
-				{#if assignment.labels.length}
-					Labels (all must match): {assignment.labels
-						.map((label) => `${label.key.trim()} = ${JSON.stringify(label.value)}`)
-						.join(', ')}
-				{/if}
-			{/if}
-		</BodyShort>
-		<BodyShort>
-			{#if expiryLabel}
-				Expires <time datetime={expiry.expiresAt?.toISOString()}>{expiryLabel}</time>
-			{:else if assignment.expiryMode === 'never'}
-				Never expires
-			{:else}
-				Expiry incomplete
-			{/if}
-		</BodyShort>
-	</div>
-
-	<ReadMore header={`Configure ${role.name}`} {defaultOpen}>
-		<div class="assignment-fields">
-			<Select
-				label="Where it applies"
-				name={assignmentField(index, 'conditionMode')}
-				value={assignment.conditionMode}
-				onchange={(event) => changeConditionMode(event.currentTarget.value)}
-				{disabled}
-			>
-				<option value="none">No restrictions</option>
-				<option value="guided">Environments and labels</option>
-				<option value="advanced">Advanced CEL condition</option>
-			</Select>
-			{#if assignment.conditionMode === 'guided'}
-				{#if environments.length}
-					<CheckboxGroup
-						legend="Environments"
-						description="Leave all unchecked to match any environment."
-						bind:value={assignment.environments}
-						{disabled}
-					>
-						{#each environments as environment (environment)}
-							<Checkbox name={assignmentField(index, 'environments')} value={environment}
-								>{environment}</Checkbox
-							>
-						{/each}
-					</CheckboxGroup>
-				{/if}
-				{#each assignment.labels as label, labelIndex (label)}
-					<div class="label-row">
-						<TextField
-							label={`Label key ${labelIndex + 1}`}
-							name={assignmentField(index, 'labelKey')}
-							bind:value={label.key}
-							{disabled}
-						/>
-						<TextField
-							label={`Label value ${labelIndex + 1}`}
-							name={assignmentField(index, 'labelValue')}
-							bind:value={label.value}
-							{disabled}
-						/>
-						<Button
-							type="button"
-							variant="tertiary"
-							icon={TrashIcon}
-							ariaLabel={`Remove label match ${labelIndex + 1}`}
-							{disabled}
-							onclick={() => assignment.labels.splice(labelIndex, 1)}
-						/>
-					</div>
-				{/each}
-				<Button
-					type="button"
-					variant="secondary"
-					icon={PlusIcon}
+{#snippet fields()}
+	<div class="assignment-fields">
+		<Select
+			label="Where it applies"
+			name={assignmentField(index, 'conditionMode')}
+			value={assignment.conditionMode}
+			onchange={(event) => changeConditionMode(event.currentTarget.value)}
+			{disabled}
+		>
+			<option value="none">No restrictions</option>
+			<option value="guided">Environments and labels</option>
+			<option value="advanced">Advanced CEL condition</option>
+		</Select>
+		{#if assignment.conditionMode === 'guided'}
+			{#if environments.length}
+				<CheckboxGroup
+					legend="Environments"
+					description="Leave all unchecked to match any environment."
+					bind:value={assignment.environments}
 					{disabled}
-					onclick={() => assignment.labels.push({ key: '', value: '' })}
 				>
-					Add label match
-				</Button>
-				{#if condition.error}<ErrorMessage>{condition.error}</ErrorMessage>{/if}
-			{:else if assignment.conditionMode === 'advanced'}
-				<CelConditionEditor
-					name={assignmentField(index, 'advancedCondition')}
-					bind:value={assignment.advancedCondition}
-					{environments}
-					error={condition.error ?? undefined}
-					{disabled}
-				/>
+					{#each environments as environment (environment)}
+						<Checkbox name={assignmentField(index, 'environments')} value={environment}>
+							{environment}
+						</Checkbox>
+					{/each}
+				</CheckboxGroup>
 			{/if}
-			<Select
-				label="When it expires"
-				name={assignmentField(index, 'expiryMode')}
-				value={assignment.expiryMode}
+			{#each assignment.labels as label, labelIndex (label)}
+				<div class="label-row">
+					<TextField
+						label={`Label key ${labelIndex + 1}`}
+						name={assignmentField(index, 'labelKey')}
+						bind:value={label.key}
+						{disabled}
+					/>
+					<TextField
+						label={`Label value ${labelIndex + 1}`}
+						name={assignmentField(index, 'labelValue')}
+						bind:value={label.value}
+						{disabled}
+					/>
+					<Button
+						type="button"
+						variant="tertiary"
+						icon={TrashIcon}
+						ariaLabel={`Remove label match ${labelIndex + 1}`}
+						{disabled}
+						onclick={() => assignment.labels.splice(labelIndex, 1)}
+					/>
+				</div>
+			{/each}
+			<Button
+				type="button"
+				variant="secondary"
+				icon={PlusIcon}
 				{disabled}
-				onchange={(event) => {
-					assignment.expiryMode = event.currentTarget.value === 'at' ? 'at' : 'never';
-					if (assignment.expiryMode === 'at' && !assignment.timeZone)
-						assignment.timeZone = browserTimeZone();
-				}}
+				onclick={() => assignment.labels.push({ key: '', value: '' })}
 			>
-				<option value="never">Never expires</option>
-				<option value="at">Set an expiry date and time</option>
-			</Select>
-			{#if assignment.expiryMode === 'at'}
-				<input
-					type="hidden"
-					name={assignmentField(index, 'timeZone')}
-					value={assignment.timeZone}
-				/>
-				<TextField
-					type="datetime-local"
-					label="Expiry date and time"
-					description={`Time zone: ${assignment.timeZone}`}
-					name={assignmentField(index, 'localExpiry')}
-					bind:value={assignment.localExpiry}
-					error={expiry.error ?? undefined}
-					{disabled}
-				/>
-			{/if}
+				Add label match
+			</Button>
+			{#if condition.error}<ErrorMessage>{condition.error}</ErrorMessage>{/if}
+		{:else if assignment.conditionMode === 'advanced'}
+			<CelConditionEditor
+				name={assignmentField(index, 'advancedCondition')}
+				bind:value={assignment.advancedCondition}
+				{environments}
+				error={condition.error ?? undefined}
+				{disabled}
+			/>
+		{/if}
+		<Select
+			label="When it expires"
+			name={assignmentField(index, 'expiryMode')}
+			value={assignment.expiryMode}
+			{disabled}
+			onchange={(event) => {
+				assignment.expiryMode = event.currentTarget.value === 'at' ? 'at' : 'never';
+				if (assignment.expiryMode === 'at' && !assignment.timeZone)
+					assignment.timeZone = browserTimeZone();
+			}}
+		>
+			<option value="never">Never expires</option>
+			<option value="at">Set an expiry date and time</option>
+		</Select>
+		{#if assignment.expiryMode === 'at'}
+			<input type="hidden" name={assignmentField(index, 'timeZone')} value={assignment.timeZone} />
+			<TextField
+				type="datetime-local"
+				label="Expiry date and time"
+				description={`Time zone: ${assignment.timeZone}`}
+				name={assignmentField(index, 'localExpiry')}
+				bind:value={assignment.localExpiry}
+				error={expiry.error ?? undefined}
+				{disabled}
+			/>
+		{/if}
+	</div>
+{/snippet}
+
+{#if fieldsOnly}
+	{#if role.description}<BodyShort>{role.description}</BodyShort>{/if}
+	{@render fields()}
+{:else}
+	<section class="assignment" aria-labelledby={`${uid}-title`}>
+		<input type="hidden" name="roleID" value={assignment.roleID} />
+		<Heading as="h3" size="xsmall" id={`${uid}-title`}>{role.name}</Heading>
+		{#if role.description}<BodyShort>{role.description}</BodyShort>{/if}
+		<div class="assignment-summary">
+			<BodyShort>
+				{#if condition.error}
+					Scope incomplete
+				{:else if assignment.conditionMode === 'none'}
+					No restrictions within this team
+				{:else if assignment.conditionMode === 'advanced'}
+					CEL: <code>{condition.condition}</code>
+				{:else}
+					{#if assignment.environments.length}Environments: {assignment.environments.join(
+							', '
+						)}{/if}
+					{#if assignment.environments.length && assignment.labels.length}
+						·
+					{/if}
+					{#if assignment.labels.length}
+						Labels (all must match): {assignment.labels
+							.map((label) => `${label.key.trim()} = ${JSON.stringify(label.value)}`)
+							.join(', ')}
+					{/if}
+				{/if}
+			</BodyShort>
+			<BodyShort>
+				{#if expiryLabel}
+					Expires <time datetime={expiry.expiresAt?.toISOString()}>{expiryLabel}</time>
+				{:else if assignment.expiryMode === 'never'}
+					Never expires
+				{:else}
+					Expiry incomplete
+				{/if}
+			</BodyShort>
 		</div>
-	</ReadMore>
-</section>
+		<ReadMore header={`Configure ${role.name}`} {defaultOpen}>
+			{@render fields()}
+		</ReadMore>
+	</section>
+{/if}
 
 <style>
 	.assignment {

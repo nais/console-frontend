@@ -234,15 +234,15 @@
 			{#if currentGrants?.loading}
 				<BodyShort role="status">Loading all current grants...</BodyShort>
 			{:else if currentGrants?.snapshot}
-				<BodyShort role="status"
-					>{currentGrants.snapshot.grants.filter((grant) => !grant.managed).length} existing manual grants
-					will be kept, including their conditions and expiry dates. Managed grants will not be changed.</BodyShort
-				>
+				<BodyShort role="status">
+					{currentGrants.snapshot.grants.filter((grant) => !grant.managed).length} existing manual grants
+					will be kept, including their conditions and expiry dates. Managed grants will not be changed.
+				</BodyShort>
 			{:else}
 				{#if currentGrants?.error}<Alert variant="error">{currentGrants.error}</Alert>{/if}
-				<Button type="button" variant="secondary" onclick={() => loadGrants(recipientID)}
-					>Reload current grants</Button
-				>
+				<Button type="button" variant="secondary" onclick={() => loadGrants(recipientID)}>
+					Reload current grants
+				</Button>
 			{/if}
 		{/if}
 	</section>
@@ -280,8 +280,10 @@
 				type="button"
 				variant="secondary"
 				onclick={loadMoreRoles}
-				disabled={$TeamAccessRoles.fetching || submitting}>Load more roles</Button
+				disabled={$TeamAccessRoles.fetching || submitting}
 			>
+				Load more roles
+			</Button>
 		{/if}
 	</section>
 	{#if assignments.length}
@@ -302,16 +304,18 @@
 				{/if}
 			{/each}
 			{#if selectedRoles.length !== assignments.length}
-				<Alert variant="warning"
-					>A selected role is no longer available. Clear the selection and choose roles again.</Alert
-				>
+				<Alert variant="warning">
+					A selected role is no longer available. Clear the selection and choose roles again.
+				</Alert>
 			{/if}
 			<Button
 				type="button"
 				variant="tertiary"
 				disabled={submitting}
-				onclick={() => (assignments = [])}>Clear selected roles</Button
+				onclick={() => (assignments = [])}
 			>
+				Clear selected roles
+			</Button>
 		</section>
 	{/if}
 	{#if !canManage}

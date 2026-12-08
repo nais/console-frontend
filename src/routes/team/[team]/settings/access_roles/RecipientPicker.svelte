@@ -249,8 +249,10 @@
 			variant="secondary"
 			disabled={disabled || userLoading}
 			loading={userLoading}
-			onclick={loadUsers}>Load more users</Button
+			onclick={loadUsers}
 		>
+			Load more users
+		</Button>
 	{/if}
 {:else}
 	<TextField
@@ -317,10 +319,12 @@
 					};
 				}
 				void loadAccounts(true);
-			}}>Load more service accounts</Button
+			}}
 		>
+			Load more service accounts
+		</Button>
 	{/if}
 {/if}
-{#if recipientID}<BodyShort role="status"
-		>Selected recipient: <strong>{recipient}</strong></BodyShort
-	>{/if}
+{#if recipientID}<BodyShort role="status">
+		Selected recipient: <strong>{recipient}</strong>
+	</BodyShort>{/if}
