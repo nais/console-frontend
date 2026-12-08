@@ -64,10 +64,10 @@ export async function load(event) {
 		})
 	]);
 	const recipients =
-		get(subjects.TeamAccessGrantSubjects).data?.team.accessGrantSubjects.nodes ?? [];
+		get(subjects.TeamAccessGrantSubjects).data?.team.accessGrantSubjects.edges ?? [];
 	const grantDetails = await loadGrantDetails(
-		recipients.flatMap(({ grants }) => grants.nodes.map(({ roleID }) => roleID)),
-		get(roles.TeamAccessRoles).data?.accessRoles.nodes ?? [],
+		recipients.flatMap(({ node: { grants } }) => grants.edges.map(({ node }) => node.roleID)),
+		get(roles.TeamAccessRoles).data?.accessRoles.edges ?? [],
 		event
 	);
 

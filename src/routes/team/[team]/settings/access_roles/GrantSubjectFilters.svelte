@@ -29,8 +29,8 @@
 	let failed = $state(false);
 	let retryKey = $state(0);
 
-	const roleOptions = $derived(facets?.roles.nodes ?? []);
-	const selectedRoles = $derived(facets?.selectedRoles.nodes ?? []);
+	const roleOptions = $derived(facets?.roles.edges.map(({ node }) => node) ?? []);
+	const selectedRoles = $derived(facets?.selectedRoles.edges.map(({ node }) => node) ?? []);
 	const roleChoices = $derived(
 		[
 			...selectedRoles.filter(({ roleID }) => !roleOptions.some((role) => role.roleID === roleID)),

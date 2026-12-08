@@ -35,13 +35,6 @@ const mutation = graphql(`
 			}
 			grants(first: 50) {
 				revision
-				nodes {
-					id
-					roleID
-					condition
-					expiresAt
-					managed
-				}
 			}
 		}
 	}

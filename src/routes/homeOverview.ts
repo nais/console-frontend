@@ -3,7 +3,9 @@ import { issueResource } from '#lib/domain/issues/issueResource.js';
 import type { Exhaustive } from '#lib/utils/houdini.js';
 
 export type HomeIssue = Exhaustive<HomeAttention$result['issues']['nodes'][number]>;
-export type HomeActivityEntry = Exhaustive<HomeActivity$result['activityLog']['nodes'][number]>;
+export type HomeActivityEntry = Exhaustive<
+	HomeActivity$result['activityLog']['edges'][number]['node']
+>;
 
 export function homeIssueResource(issue: HomeIssue) {
 	if ('workload' in issue) {

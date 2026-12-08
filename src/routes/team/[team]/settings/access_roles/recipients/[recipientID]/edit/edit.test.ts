@@ -95,7 +95,9 @@ beforeEach(() => {
 		TeamAccessRoles: readable({
 			data: {
 				team: { environments: [{ environment: { name: 'dev' } }] },
-				accessRoles: { nodes: [editRole, adminRole, newRole] }
+				accessRoles: {
+					edges: [editRole, adminRole, newRole].map((node) => ({ cursor: node.id, node }))
+				}
 			}
 		})
 	});

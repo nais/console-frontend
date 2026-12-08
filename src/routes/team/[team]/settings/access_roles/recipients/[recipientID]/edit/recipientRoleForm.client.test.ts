@@ -30,7 +30,7 @@ test.each([
 ] as const)(
 	'stages additions and removals for $recipient.name and keeps managed grants read-only',
 	async ({ recipient }) => {
-		const editRole: TeamAccessRoles$result['accessRoles']['nodes'][number] = {
+		const editRole: TeamAccessRoles$result['accessRoles']['edges'][number]['node'] = {
 			id: 'editor',
 			name: 'Valkey editor',
 			description: '',
@@ -89,7 +89,7 @@ test.each([
 						writable({
 							data: {
 								accessRoles: {
-									nodes: [editRole, viewer, managed],
+									edges: [editRole, viewer, managed].map((node) => ({ cursor: node.id, node })),
 									pageInfo: { hasNextPage: false }
 								}
 							}

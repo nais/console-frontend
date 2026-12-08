@@ -10,12 +10,12 @@ export type GrantDetails = Record<string, TeamAccessNode$result['node']>;
 
 export async function loadGrantDetails(
 	ids: Iterable<string>,
-	roles: TeamAccessRoles$result['accessRoles']['nodes'],
+	roles: TeamAccessRoles$result['accessRoles']['edges'],
 	event?: LoadEvent | RequestEvent
 ) {
 	const details: GrantDetails = {};
 	const errors: { message: string }[] = [];
-	for (const role of roles) {
+	for (const { node: role } of roles) {
 		details[role.id] = {
 			__typename: 'AccessRole',
 			id: role.id,

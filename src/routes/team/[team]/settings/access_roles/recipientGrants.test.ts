@@ -37,7 +37,7 @@ function page(
 				id: 'recipient',
 				accessGrants: {
 					revision,
-					nodes: grants,
+					edges: grants.map((node) => ({ node })),
 					pageInfo: { hasNextPage: next !== null, endCursor: next }
 				}
 			}
@@ -106,7 +106,7 @@ test('reads all grants in the selected team and audience with a consistent revis
 		data: {
 			accessGrants: {
 				revision,
-				nodes,
+				edges: nodes.map((node) => ({ node })),
 				pageInfo: { hasNextPage: next !== null, endCursor: next }
 			}
 		}
@@ -168,7 +168,7 @@ test.each([
 					id: 'recipient',
 					accessGrants: {
 						revision: 'revision',
-						nodes: [],
+						edges: [],
 						pageInfo: { hasNextPage: true, endCursor: null }
 					}
 				}

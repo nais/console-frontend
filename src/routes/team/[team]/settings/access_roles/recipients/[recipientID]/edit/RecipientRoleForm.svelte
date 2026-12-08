@@ -83,9 +83,9 @@
 	let catalogueErrors = $state.raw<{ message: string }[]>([]);
 	const readOnly = $derived(submitting || !!form?.stale);
 	const catalogue = $derived(
-		$TeamAccessRoles.data?.accessRoles.nodes.filter((role) =>
-			canEditRole(data.access, role, isAudience)
-		) ?? []
+		$TeamAccessRoles.data?.accessRoles.edges
+			.map(({ node }) => node)
+			.filter((role) => canEditRole(data.access, role, isAudience)) ?? []
 	);
 	const available = $derived(
 		catalogue.filter(

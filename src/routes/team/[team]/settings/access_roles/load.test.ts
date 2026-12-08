@@ -240,15 +240,18 @@ test('does not request recipient nodes separately from the grant subject list', 
 				data: {
 					team: {
 						accessGrantSubjects: {
-							nodes: [
+							edges: [
 								{
-									recipient: {
-										__typename: 'User',
-										id: 'user-id',
-										name: 'User',
-										email: 'user@example.com'
-									},
-									grants: { nodes: [] }
+									cursor: 'user-subject',
+									node: {
+										recipient: {
+											__typename: 'User',
+											id: 'user-id',
+											name: 'User',
+											email: 'user@example.com'
+										},
+										grants: { edges: [] }
+									}
 								}
 							]
 						}

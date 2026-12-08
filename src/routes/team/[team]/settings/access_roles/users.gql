@@ -2,10 +2,12 @@ query TeamAccessUsers($filter: UserFilter, $first: Int = 50, $after: Cursor)
 @cache(policy: NetworkOnly) {
 	users(first: $first, after: $after, filter: $filter, orderBy: { field: NAME, direction: ASC })
 		@paginate(mode: Infinite) {
-		nodes {
-			id
-			name
-			email
+		edges {
+			node {
+				id
+				name
+				email
+			}
 		}
 		pageInfo {
 			hasNextPage

@@ -102,9 +102,11 @@
 		CUSTOM: 'Custom roles',
 		MANAGED_BY_NAIS: 'Managed by Nais'
 	};
-	type Role = TeamAccessRoles$result['accessRoles']['nodes'][number];
+	type Role = TeamAccessRoles$result['accessRoles']['edges'][number]['node'];
 	const catalogue = $derived(
-		($TeamAccessRoles.data?.accessRoles.nodes ?? []).filter(isManualTeamRole)
+		($TeamAccessRoles.data?.accessRoles.edges ?? [])
+			.map(({ node }) => node)
+			.filter(isManualTeamRole)
 	);
 	const hasMoreRoles = $derived($TeamAccessRoles.data?.accessRoles.pageInfo.hasNextPage ?? false);
 	const available = $derived(

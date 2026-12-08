@@ -4,14 +4,16 @@ query TeamAccessRoles($team: Slug!, $first: Int = 25, $after: Cursor) @cache(pol
 		first: $first
 		after: $after
 	) @paginate(mode: Infinite) {
-		nodes {
-			id
-			name
-			description
-			permissions
-			category
-			grantScopes
-			manualGrantAllowed
+		edges {
+			node {
+				id
+				name
+				description
+				permissions
+				category
+				grantScopes
+				manualGrantAllowed
+			}
 		}
 		pageInfo {
 			hasNextPage

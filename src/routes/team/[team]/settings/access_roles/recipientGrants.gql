@@ -10,12 +10,14 @@ query RecipientAccessGrants(
 			id
 			accessGrants(filter: $userFilter, first: 50, after: $after) {
 				revision
-				nodes {
-					id
-					roleID
-					condition
-					expiresAt
-					managed
+				edges {
+					node {
+						id
+						roleID
+						condition
+						expiresAt
+						managed
+					}
 				}
 				pageInfo {
 					hasNextPage
@@ -28,12 +30,14 @@ query RecipientAccessGrants(
 			id
 			accessGrants(filter: $serviceAccountFilter, first: 50, after: $after) {
 				revision
-				nodes {
-					id
-					roleID
-					condition
-					expiresAt
-					managed
+				edges {
+					node {
+						id
+						roleID
+						condition
+						expiresAt
+						managed
+					}
 				}
 				pageInfo {
 					hasNextPage

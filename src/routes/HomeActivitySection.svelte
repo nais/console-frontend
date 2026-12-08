@@ -15,7 +15,8 @@
 	let { store, loadError }: { store: HomeActivityStore | null; loadError: string | null } =
 		$props();
 	const uid = $props.id();
-	const activity = $derived(exhaustive($store?.data?.activityLog.nodes ?? []));
+	const edges = $derived($store?.data?.activityLog.edges ?? []);
+	const activity = $derived(exhaustive(edges.map(({ node }) => node)));
 </script>
 
 <section class="activity-section" aria-labelledby="{uid}-activity">
@@ -67,7 +68,7 @@
 						</Collection>
 					</div>
 				{/if}
-				{#if activity.length < $store.data.activityLog.nodes.length}
+				{#if activity.length < edges.length}
 					<Alert variant="warning" size="small">
 						Some activity types cannot be displayed yet. Open a team’s activity log for details.
 					</Alert>

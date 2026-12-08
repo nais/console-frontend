@@ -60,9 +60,15 @@ const pageInfo = {
 };
 const users: TeamAccessUsers$result = {
 	users: {
-		nodes: [
-			{ id: 'user-id', name: 'Example User', email: 'user@example.com' },
-			{ id: 'other-user', name: 'Other Person', email: 'person@example.com' }
+		edges: [
+			{
+				cursor: 'user-id',
+				node: { id: 'user-id', name: 'Example User', email: 'user@example.com' }
+			},
+			{
+				cursor: 'other-user',
+				node: { id: 'other-user', name: 'Other Person', email: 'person@example.com' }
+			}
 		],
 		pageInfo
 	}
@@ -70,15 +76,31 @@ const users: TeamAccessUsers$result = {
 const accounts: TeamAccessTeamServiceAccounts$result = {
 	team: {
 		serviceAccounts: {
-			nodes: [{ id: 'account-id', name: 'Team automation', team: { slug: 'example' } }],
+			edges: [
+				{
+					cursor: 'account-id',
+					node: { id: 'account-id', name: 'Team automation', team: { slug: 'example' } }
+				}
+			],
 			pageInfo
 		}
 	}
 };
-function userResults(nodes: TeamAccessUsers$result['users']['nodes'], hasNextPage = false) {
-	return { data: { users: { nodes, pageInfo: { ...pageInfo, hasNextPage } } }, errors: null };
+function userResults(
+	nodes: TeamAccessUsers$result['users']['edges'][number]['node'][],
+	hasNextPage = false
+) {
+	return {
+		data: {
+			users: {
+				edges: nodes.map((node) => ({ cursor: node.id, node })),
+				pageInfo: { ...pageInfo, hasNextPage }
+			}
+		},
+		errors: null
+	};
 }
-const roleNodes: TeamAccessRoles$result['accessRoles']['nodes'] = [
+const roleNodes: TeamAccessRoles$result['accessRoles']['edges'][number]['node'][] = [
 	{
 		id: 'role-id',
 		name: 'Valkey writer',
@@ -112,7 +134,7 @@ function grantResult(recipientID = 'user-id', revision = 'revision-1', next: str
 				id: recipientID,
 				accessGrants: {
 					revision,
-					nodes: [],
+					edges: [],
 					pageInfo: { hasNextPage: next !== null, endCursor: next }
 				}
 			}
@@ -161,7 +183,7 @@ async function renderForm(
 	});
 	const roles: TeamAccessRoles$result = {
 		accessRoles: {
-			nodes,
+			edges: nodes.map((node) => ({ cursor: node.id, node })),
 			pageInfo: { ...pageInfo, hasNextPage: hasMoreRoles }
 		},
 		team: { environments: [{ environment: { name: 'dev' } }, { environment: { name: 'prod' } }] }
@@ -349,7 +371,7 @@ test('adds a role from a later catalogue page without leaving the draft', async 
 			data: {
 				...value.data,
 				accessRoles: {
-					nodes: [...roleNodes, additionalRole],
+					edges: [...roleNodes, additionalRole].map((node) => ({ cursor: node.id, node })),
 					pageInfo: { ...pageInfo, hasNextPage: false }
 				}
 			}
@@ -378,9 +400,10 @@ test.each([
 			...value.data,
 			accessRoles: {
 				...value.data.accessRoles,
-				nodes: value.data.accessRoles.nodes.map((role) =>
-					role.id === 'role-id' ? { ...role, ...metadata } : role
-				)
+				edges: value.data.accessRoles.edges.map(({ cursor, node }) => ({
+					cursor,
+					node: node.id === 'role-id' ? { ...node, ...metadata } : node
+				}))
 			}
 		}
 	}));
@@ -569,7 +592,12 @@ test('browses from a team to its service accounts and searches account names', a
 		data: {
 			team: {
 				serviceAccounts: {
-					nodes: [{ id: 'other-account', name: 'Deploy bot', team: { slug: 'other-team' } }],
+					edges: [
+						{
+							cursor: 'other-account',
+							node: { id: 'other-account', name: 'Deploy bot', team: { slug: 'other-team' } }
+						}
+					],
 					pageInfo
 				}
 			}
@@ -579,7 +607,7 @@ test('browses from a team to its service accounts and searches account names', a
 	mocks.accounts
 		.mockResolvedValueOnce({ data: accounts, errors: null })
 		.mockResolvedValueOnce({
-			data: { team: { serviceAccounts: { nodes: [], pageInfo } } },
+			data: { team: { serviceAccounts: { edges: [], pageInfo } } },
 			errors: null
 		})
 		.mockResolvedValueOnce(remoteAccounts);
@@ -623,13 +651,17 @@ test('searches tenant accounts and ignores stale results after switching recipie
 	}>();
 	const tenantAccount = { id: 'tenant-account', name: 'Deploy bot', team: null };
 	mocks.accounts
-		.mockResolvedValueOnce({ data: { serviceAccounts: { nodes: [], pageInfo } }, errors: null })
+		.mockResolvedValueOnce({ data: { serviceAccounts: { edges: [], pageInfo } }, errors: null })
 		.mockResolvedValueOnce({
-			data: { serviceAccounts: { nodes: [tenantAccount], pageInfo } },
+			data: {
+				serviceAccounts: { edges: [{ cursor: tenantAccount.id, node: tenantAccount }], pageInfo }
+			},
 			errors: null
 		})
 		.mockResolvedValueOnce({
-			data: { serviceAccounts: { nodes: [tenantAccount], pageInfo } },
+			data: {
+				serviceAccounts: { edges: [{ cursor: tenantAccount.id, node: tenantAccount }], pageInfo }
+			},
 			errors: null
 		})
 		.mockReturnValueOnce(pending.promise);

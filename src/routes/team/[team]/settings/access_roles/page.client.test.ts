@@ -50,8 +50,9 @@ afterEach(async () => {
 	page.url.search = '';
 });
 
-type Subject = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['nodes'][number];
-type Grant = Subject['grants']['nodes'][number];
+type Subject =
+	TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['edges'][number]['node'];
+type Grant = Subject['grants']['edges'][number]['node'];
 const grant: Grant = {
 	id: 'grant-id',
 	roleID: 'role-id',
@@ -62,7 +63,7 @@ const grant: Grant = {
 
 function grantPage(nodes: Grant[], nextCursor: string | null = null): Subject['grants'] {
 	return {
-		nodes,
+		edges: nodes.map((node) => ({ node })),
 		pageInfo: { hasNextPage: !!nextCursor, endCursor: nextCursor },
 		' $fragments': { AccessGrantListPage: {} }
 	};
@@ -151,7 +152,7 @@ async function renderPage(
 				data: {
 					team: {
 						accessGrantSubjects: {
-							nodes: subjects,
+							edges: subjects.map((node) => ({ cursor: node.id, node })),
 							pageInfo: { totalCount: subjects.length },
 							...connection
 						}
@@ -290,9 +291,9 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 			],
 			managed: [{ value: false, count: 3 }],
 			selectedRoles: {
-				nodes: [
-					{ roleID: 'role-id', name: 'Valkey editor', count: 0 },
-					{ roleID: 'app-role-id', name: 'Application editor', count: 1 }
+				edges: [
+					{ node: { roleID: 'role-id', name: 'Valkey editor', count: 0 } },
+					{ node: { roleID: 'app-role-id', name: 'Application editor', count: 1 } }
 				],
 				pageInfo: {
 					hasNextPage: false,
@@ -303,7 +304,7 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 				' $fragments': { AccessGrantRoleFacetPage: {} }
 			},
 			roles: {
-				nodes: [{ roleID: 'secret-role-id', name: 'Secret viewer', count: 4 }],
+				edges: [{ node: { roleID: 'secret-role-id', name: 'Secret viewer', count: 4 } }],
 				pageInfo: {
 					hasNextPage: false,
 					hasPreviousPage: true,

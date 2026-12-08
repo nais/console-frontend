@@ -11,7 +11,7 @@ type Recipient = Extract<
 	{ __typename: 'User' | 'ServiceAccount' }
 >;
 type GrantConnection = Recipient['accessGrants'];
-type Grant = GrantConnection['nodes'][number];
+type Grant = GrantConnection['edges'][number]['node'];
 
 type GrantSnapshot = {
 	revision: string;
@@ -95,7 +95,7 @@ async function loadGrantSnapshot(
 			}
 			if (revision !== undefined && revision !== connection.revision) break;
 			revision = connection.revision;
-			for (const grant of connection.nodes) grants.set(grant.id, grant);
+			for (const { node: grant } of connection.edges) grants.set(grant.id, grant);
 			if (!connection.pageInfo.hasNextPage) {
 				return { revision, grants: [...grants.values()] };
 			}

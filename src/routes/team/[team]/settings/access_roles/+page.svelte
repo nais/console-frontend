@@ -70,10 +70,10 @@
 						Filters
 					</button>
 				{/snippet}
-				{#if subjects?.nodes.length}
+				{#if subjects?.edges.length}
 					{#key grantDetails}
 						<ul class="subject-list" role="list">
-							{#each subjects.nodes as subject (subject.id)}
+							{#each subjects.edges as { node: subject } (subject.id)}
 								<li>
 									<GrantSubject
 										{subject}

@@ -5,7 +5,7 @@ export type LabelMatch = { key: string; value: string };
 
 export function isManualTeamRole(
 	role: Pick<
-		TeamAccessRoles$result['accessRoles']['nodes'][number],
+		TeamAccessRoles$result['accessRoles']['edges'][number]['node'],
 		'manualGrantAllowed' | 'grantScopes'
 	>
 ) {
@@ -42,7 +42,7 @@ export function guidedCondition(environments: readonly string[], labels: readonl
 }
 
 export function grantManagementPermission(
-	role: Pick<TeamAccessRoles$result['accessRoles']['nodes'][number], 'permissions'>
+	role: Pick<TeamAccessRoles$result['accessRoles']['edges'][number]['node'], 'permissions'>
 ) {
 	return role.permissions.some(
 		(permission) =>

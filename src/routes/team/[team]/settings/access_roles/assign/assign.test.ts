@@ -62,7 +62,10 @@ function recipientGrants(recipientID = 'user-id', revision = 'revision-1') {
 				id: recipientID,
 				accessGrants: {
 					revision,
-					nodes: [existingGrant, { ...existingGrant, id: 'managed-grant', managed: true }],
+					edges: [
+						{ node: existingGrant },
+						{ node: { ...existingGrant, id: 'managed-grant', managed: true } }
+					],
 					pageInfo: { hasNextPage: false, endCursor: null }
 				}
 			}
@@ -179,7 +182,7 @@ beforeEach(() => {
 		data: {
 			setAccessGrants: {
 				recipient: { __typename: 'User', id: input.recipientID },
-				grants: { revision: 'revision-2', nodes: [] }
+				grants: { revision: 'revision-2' }
 			}
 		},
 		errors: null

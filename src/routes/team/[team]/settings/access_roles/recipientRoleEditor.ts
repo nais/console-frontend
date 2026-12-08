@@ -19,7 +19,7 @@ export type RecipientRoleDraft = {
 };
 
 type TeamRole = Pick<
-	TeamAccessRoles$result['accessRoles']['nodes'][number],
+	TeamAccessRoles$result['accessRoles']['edges'][number]['node'],
 	'grantScopes' | 'manualGrantAllowed' | 'permissions'
 >;
 
@@ -103,7 +103,7 @@ export async function loadRecipientRoleEditor(
 	});
 	const { details, errors } = await loadGrantDetails(
 		snapshot.grants.map(({ roleID }) => roleID),
-		roles.data.accessRoles.nodes,
+		roles.data.accessRoles.edges,
 		event
 	);
 	return {

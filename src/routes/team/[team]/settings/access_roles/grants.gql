@@ -23,24 +23,26 @@ query TeamAccessGrantSubjects(
 			after: $after
 			before: $before
 		) @paginate(mode: SinglePage) {
-			nodes {
-				id
-				recipient {
-					__typename
-					... on User {
-						id
-						name
-						email
+			edges {
+				node {
+					id
+					recipient {
+						__typename
+						... on User {
+							id
+							name
+							email
+						}
+						... on ServiceAccount {
+							id
+							name
+						}
 					}
-					... on ServiceAccount {
-						id
-						name
+					audience
+					repositoryName
+					grants {
+						...AccessGrantListPage @mask_disable
 					}
-				}
-				audience
-				repositoryName
-				grants {
-					...AccessGrantListPage @mask_disable
 				}
 			}
 			pageInfo {
@@ -85,10 +87,12 @@ query TeamAccessGrantSubjects(
 }
 
 fragment AccessGrantRoleFacetPage on AccessGrantRoleFacetConnection {
-	nodes {
-		roleID
-		name
-		count
+	edges {
+		node {
+			roleID
+			name
+			count
+		}
 	}
 	pageInfo {
 		hasNextPage
@@ -99,12 +103,14 @@ fragment AccessGrantRoleFacetPage on AccessGrantRoleFacetConnection {
 }
 
 fragment AccessGrantListPage on AccessGrantConnection {
-	nodes {
-		id
-		roleID
-		condition
-		expiresAt
-		managed
+	edges {
+		node {
+			id
+			roleID
+			condition
+			expiresAt
+			managed
+		}
 	}
 	pageInfo {
 		hasNextPage

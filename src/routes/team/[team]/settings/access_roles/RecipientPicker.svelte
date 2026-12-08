@@ -96,7 +96,7 @@
 		if (!data) return null;
 		if ('users' in data) {
 			return {
-				options: data.users.nodes.map(({ id, email, name }) => ({
+				options: data.users.edges.map(({ node: { id, email, name } }) => ({
 					id,
 					value: email,
 					label: name
@@ -106,7 +106,7 @@
 		}
 		const connection = 'team' in data ? data.team.serviceAccounts : data.serviceAccounts;
 		return {
-			options: connection.nodes.map(({ id, name, team }) => ({
+			options: connection.edges.map(({ node: { id, name, team } }) => ({
 				id,
 				value: `${name} (${team?.slug ?? 'tenant'})`,
 				label: name

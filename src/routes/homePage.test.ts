@@ -127,16 +127,18 @@ function pageData({
 				? null
 				: {
 						activityLog: {
-							nodes: Array.from({ length: activityCount }, (_, index) => ({
-								__typename: 'DeploymentActivityLogEntry' as const,
-								id: index === 0 ? 'deployment' : `deployment-${index}`,
-								message: 'Application deployed',
-								createdAt: new Date('2026-11-05T08:00:00Z'),
-								actor: 'test-operator',
-								environmentName: 'prod-gcp',
-								resourceName: 'application',
-								resourceType: 'APP' as const,
-								teamSlug: 'my-team'
+							edges: Array.from({ length: activityCount }, (_, index) => ({
+								node: {
+									__typename: 'DeploymentActivityLogEntry' as const,
+									id: index === 0 ? 'deployment' : `deployment-${index}`,
+									message: 'Application deployed',
+									createdAt: new Date('2026-11-05T08:00:00Z'),
+									actor: 'test-operator',
+									environmentName: 'prod-gcp',
+									resourceName: 'application',
+									resourceType: 'APP' as const,
+									teamSlug: 'my-team'
+								}
 							}))
 						}
 					},

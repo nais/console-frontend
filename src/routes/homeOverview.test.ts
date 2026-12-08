@@ -54,10 +54,14 @@ describe('home queries', () => {
 				(field) => field.kind === Kind.FIELD && field.name.value === fieldName
 			);
 			if (connection?.kind !== Kind.FIELD) throw new Error('Missing connection');
-			const nodes = connection.selectionSet?.selections.find(
-				(field) => field.kind === Kind.FIELD && field.name.value === 'nodes'
-			);
-			if (nodes?.kind !== Kind.FIELD) throw new Error('Missing nodes');
+			const path = fieldName === 'activityLog' ? ['edges', 'node'] : ['nodes'];
+			const nodes = path.reduce((parent, name) => {
+				const field = parent.selectionSet?.selections.find(
+					(field) => field.kind === Kind.FIELD && field.name.value === name
+				);
+				if (field?.kind !== Kind.FIELD) throw new Error(`Missing ${name}`);
+				return field;
+			}, connection);
 			const interfaceType = schema.getType(interfaceName);
 			if (!interfaceType || !isInterfaceType(interfaceType)) throw new Error('Missing interface');
 			for (const type of schema.getPossibleTypes(interfaceType)) {

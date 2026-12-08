@@ -25,8 +25,9 @@
 	} from './grantSubjectFilters';
 	import { recipientRolesPath } from './teamGrant';
 
-	type Subject = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['nodes'][number];
-	type Grant = Subject['grants']['nodes'][number];
+	type Subject =
+		TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['edges'][number]['node'];
+	type Grant = Subject['grants']['edges'][number]['node'];
 	let {
 		subject,
 		grantDetails,
@@ -49,7 +50,9 @@
 	let additionalDetails = $state.raw<GrantDetails>({});
 	let errors = $state<{ message: string }[]>([]);
 	let fetching = $state(false);
-	const grants = $derived([subject.grants, ...morePages].flatMap((page) => page.nodes));
+	const grants = $derived(
+		[subject.grants, ...morePages].flatMap((page) => page.edges.map(({ node }) => node))
+	);
 	const pageInfo = $derived((morePages.at(-1) ?? subject.grants).pageInfo);
 	const roles = $derived.by(() => {
 		const byRole = new SvelteMap<string, Grant[]>();
@@ -142,8 +145,8 @@
 				return;
 			}
 			const { details, errors: detailErrors } = await loadGrantDetails(
-				node.grants.nodes
-					.map(({ roleID }) => roleID)
+				node.grants.edges
+					.map(({ node }) => node.roleID)
 					.filter(
 						(id) => !Object.hasOwn(grantDetails, id) && !Object.hasOwn(additionalDetails, id)
 					),
@@ -154,7 +157,7 @@
 			const shown = new Set(grants.map(({ id }) => id));
 			morePages = [
 				...morePages,
-				{ ...node.grants, nodes: node.grants.nodes.filter(({ id }) => !shown.has(id)) }
+				{ ...node.grants, edges: node.grants.edges.filter(({ node }) => !shown.has(node.id)) }
 			];
 		} catch {
 			errors = failure;

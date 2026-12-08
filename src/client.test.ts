@@ -8,7 +8,7 @@ vi.mock('$app/environment', () => ({ browser: false, building: false }));
 
 test('keeps GraphQL URLs and headers identical on SSR and hydration', async () => {
 	const network = vi.fn<typeof fetch>().mockResolvedValue(
-		new Response(JSON.stringify({ data: { activityLog: { nodes: [] } } }), {
+		new Response(JSON.stringify({ data: { activityLog: { edges: [] } } }), {
 			headers: { 'content-type': 'application/json' }
 		})
 	);
@@ -31,5 +31,5 @@ test('keeps GraphQL URLs and headers identical on SSR and hydration', async () =
 		})
 	);
 	expect(result.errors).toBeNull();
-	expect(result.data).toEqual({ activityLog: { nodes: [] } });
+	expect(result.data).toEqual({ activityLog: { edges: [] } });
 });
