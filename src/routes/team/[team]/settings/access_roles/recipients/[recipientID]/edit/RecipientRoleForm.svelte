@@ -12,7 +12,6 @@
 		Tag,
 		Tbody,
 		Td,
-		TextField,
 		Th,
 		Thead,
 		Tr
@@ -76,7 +75,6 @@
 	);
 	let nextKey = untrack(() => entries.length);
 	let removed = $state(untrack(() => [...(form?.draft?.removed ?? [])]));
-	let revokeReason = $state(untrack(() => form?.draft?.revokeReason ?? ''));
 	let editorOpen = $state(false);
 	let editingKey = $state<number | null>(null);
 	let draft = $state<RoleAssignment | null>(null);
@@ -142,7 +140,6 @@
 	const canSave = $derived(
 		!readOnly &&
 			!!summary &&
-			(removed.length === 0 || revokeReason.trim()) &&
 			terms.every(
 				({ role, condition, expiry, isRemoved }) =>
 					isRemoved || (role && !condition.error && !expiry.error)
@@ -193,7 +190,6 @@
 			entries = entries.filter(({ key }) => key !== entry.key);
 		} else if (removed.includes(entry.grantID)) {
 			removed = removed.filter((id) => id !== entry.grantID);
-			if (!removed.length) revokeReason = '';
 		} else {
 			removed.push(entry.grantID);
 		}
@@ -420,15 +416,6 @@
 	</section>
 
 	<div class="save-bar">
-		{#if removed.length && !form?.stale}
-			<TextField
-				label="Reason for removing roles"
-				name="revokeReason"
-				bind:value={revokeReason}
-				required
-				disabled={readOnly}
-			/>
-		{/if}
 		<div class="save-actions">
 			<BodyShort aria-live="polite">{summary || 'No unsaved changes'}</BodyShort>
 			<div class="actions">

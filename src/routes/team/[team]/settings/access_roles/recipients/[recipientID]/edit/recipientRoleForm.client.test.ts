@@ -159,7 +159,7 @@ test.each([
 		rowAction('Remove Valkey editor').click();
 		await tick();
 		expect(form.textContent).toContain('Pending removal');
-		expect(submit.disabled).toBe(true);
+		expect(submit.disabled).toBe(false);
 		rowAction('Undo removal of Valkey editor').click();
 		await tick();
 		expect(new FormData(form).getAll('grantID')).toEqual(['editable', '']);
@@ -169,10 +169,6 @@ test.each([
 
 		rowAction('Remove Valkey editor').click();
 		await tick();
-		const reason = form.querySelector<HTMLInputElement>('input[name="revokeReason"]')!;
-		reason.value = 'Access changed';
-		reason.dispatchEvent(new Event('input', { bubbles: true }));
-		await tick();
 
 		expect(submit.disabled).toBe(false);
 		const values = new FormData(form);
@@ -181,6 +177,6 @@ test.each([
 		expect(values.getAll('roleID')).toEqual(['viewer']);
 		expect(values.getAll('grantID')).toEqual(['']);
 		expect(values.get('assignment.0.conditionMode')).toBe('none');
-		expect(values.get('revokeReason')).toBe('Access changed');
+		expect(values.has('revokeReason')).toBe(false);
 	}
 );

@@ -21,7 +21,6 @@ export const actions = {
 		const roleIDs = form.getAll('roleID');
 		const grantIDs = form.getAll('grantID');
 		const removed = form.getAll('removeGrantID');
-		const reason = form.get('revokeReason');
 		const invalid = (status: number, message: string, draft?: RecipientRoleDraft, stale = false) =>
 			fail(status, { message, draft, stale });
 		const incomplete = () => invalid(400, 'The role settings are incomplete. Try again.');
@@ -43,8 +42,7 @@ export const actions = {
 		}
 		const draft: RecipientRoleDraft = {
 			entries: [],
-			removed: removed.map(String),
-			revokeReason: typeof reason === 'string' ? reason.trim() : ''
+			removed: removed.map(String)
 		};
 		const seen = new Set(draft.removed);
 		if (seen.size !== draft.removed.length || seen.has('')) return incomplete();
@@ -70,9 +68,6 @@ export const actions = {
 			if (!grant || grant.managed || !editableRole(access, details[grant.roleID], isAudience)) {
 				return invalid(403, 'You cannot edit or remove one of these grants.');
 			}
-		}
-		if (draft.removed.length && !draft.revokeReason) {
-			return invalid(400, 'Enter a reason for removing the selected grants.', draft);
 		}
 		const newRoleIDs = draft.entries
 			.filter(({ grantID, assignment }) => !grantID && !Object.hasOwn(details, assignment.roleID))
@@ -120,8 +115,7 @@ export const actions = {
 						teamSlug: team,
 						...target,
 						expectedRevision: revision,
-						grants: [...grants, ...additions],
-						...(draft.removed.length ? { revokeReason: draft.revokeReason } : {})
+						grants: [...grants, ...additions]
 					}
 				},
 				{ event }

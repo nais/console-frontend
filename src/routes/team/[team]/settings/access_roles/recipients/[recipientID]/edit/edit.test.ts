@@ -61,14 +61,12 @@ function request(
 		revision?: string;
 		editedGrant?: string;
 		removedGrant?: string;
-		reason?: string;
 		newRoleID?: string;
 	} = {}
 ) {
 	const form = new URLSearchParams([
 		['revision', options.revision ?? 'v1'],
 		['removeGrantID', options.removedGrant ?? 'remove'],
-		['revokeReason', options.reason ?? 'Role no longer needed'],
 		['grantID', options.editedGrant ?? 'edit'],
 		['grantID', ''],
 		['roleID', 'editor'],
@@ -109,7 +107,7 @@ beforeEach(() => {
 	});
 });
 
-test('saves edits, additions and removals together, retaining protected grants and exact expiries', async () => {
+test('saves edits, additions and removals without a reason, retaining protected grants and exact expiries', async () => {
 	const event = request();
 	await expect(actions.default(event)).rejects.toMatchObject({
 		status: 303,
@@ -121,7 +119,6 @@ test('saves edits, additions and removals together, retaining protected grants a
 				teamSlug: 'team-a',
 				recipientID: 'user-id',
 				expectedRevision: 'v1',
-				revokeReason: 'Role no longer needed',
 				grants: [
 					{
 						grantID: 'edit',
@@ -147,14 +144,6 @@ test.each(['protected', 'managed', 'other-recipient'])(
 		expect(mocks.mutate).not.toHaveBeenCalled();
 	}
 );
-
-test('requires a removal reason before saving', async () => {
-	await expect(actions.default(request({ reason: ' ' }))).resolves.toMatchObject({
-		status: 400,
-		data: { message: expect.stringContaining('Enter a reason') }
-	});
-	expect(mocks.mutate).not.toHaveBeenCalled();
-});
 
 test('rejects a stale revision without applying any change', async () => {
 	await expect(actions.default(request({ revision: 'stale' }))).resolves.toMatchObject({
@@ -196,7 +185,6 @@ test('saves the group as one recipient without editing its managed grant', async
 				teamSlug: 'team-a',
 				audience: 'TEAM_MEMBERS',
 				expectedRevision: 'v1',
-				revokeReason: 'Role no longer needed',
 				grants: [
 					{
 						grantID: 'edit',

@@ -16,7 +16,6 @@ import { loadTeamRecipientGrants, type TeamGrantRecipient } from './recipientGra
 export type RecipientRoleDraft = {
 	entries: { grantID: string; assignment: RoleAssignment }[];
 	removed: string[];
-	revokeReason: string;
 };
 
 type TeamRole = Pick<
