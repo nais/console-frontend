@@ -230,6 +230,39 @@ test('permission query errors never grant access to the page', async () => {
 	expect(load_TeamAccessGrantSubjects).not.toHaveBeenCalled();
 });
 
+test('does not request recipient nodes separately from the grant subject list', async () => {
+	const query = new TeamAccessGrantSubjectsStore();
+	vi.mocked(load_TeamAccessGrantSubjects).mockResolvedValue({
+		TeamAccessGrantSubjects: Object.assign(
+			query,
+			readable({
+				...get(query),
+				data: {
+					team: {
+						accessGrantSubjects: {
+							nodes: [
+								{
+									recipient: {
+										__typename: 'User',
+										id: 'user-id',
+										name: 'User',
+										email: 'user@example.com'
+									},
+									grants: { nodes: [] }
+								}
+							]
+						}
+					}
+				}
+			})
+		)
+	});
+
+	await load(event());
+
+	expect(load_TeamAccessNode).not.toHaveBeenCalled();
+});
+
 test('loads displayed user and missing role details once per unique ID', async () => {
 	vi.mocked(load_TeamAccessNode).mockImplementation(async ({ variables }) => {
 		const query = new TeamAccessNodeStore();

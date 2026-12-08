@@ -70,7 +70,7 @@ function grantPage(nodes: Grant[], nextCursor: string | null = null): Subject['g
 
 const repo: Subject = {
 	id: 'repo-subject',
-	recipientID: null,
+	recipient: null,
 	audience: null,
 	repositoryName: 'example/repo',
 	grants: grantPage([grant])
@@ -79,7 +79,7 @@ const repo: Subject = {
 const user: Subject = {
 	...repo,
 	id: 'user-subject',
-	recipientID: 'user-id',
+	recipient: { __typename: 'User', id: 'user-id', name: 'Ada Example', email: 'ada@example.com' },
 	repositoryName: null
 };
 const members: Subject = {
@@ -130,15 +130,7 @@ async function renderPage(
 		teamSlug: 'example',
 		filters: grantSubjectFilters(page.url.searchParams, Date.parse('2027-01-01T10:00:00Z')),
 		roleSearch: page.url.searchParams.get('roleSearch') ?? '',
-		grantDetails: {
-			...roleDetails,
-			'user-id': {
-				__typename: 'User',
-				id: 'user-id',
-				name: 'Ada Example',
-				email: 'ada@example.com'
-			}
-		},
+		grantDetails: roleDetails,
 		grantDetailErrors: [],
 		UserInfo: Object.assign(
 			new UserInfoStore(),
@@ -202,6 +194,35 @@ test.each([true, false])(
 		);
 	}
 );
+
+test('shows inline user and service account identities alongside groups and repositories', async () => {
+	await renderPage(true, [
+		user,
+		{
+			...repo,
+			id: 'service-subject',
+			recipient: { __typename: 'ServiceAccount', id: 'service-id', name: 'Build agent' },
+			repositoryName: null
+		},
+		members,
+		repo
+	]);
+	const headings = [...document.querySelectorAll('.subject-list h3')].map((heading) =>
+		heading.textContent?.trim()
+	);
+	expect(headings).toEqual([
+		'Ada Example',
+		'Build agent (service account)',
+		'Team members',
+		'example/repo (repository)'
+	]);
+	expect(document.body.textContent).toContain('ada@example.com');
+	expect(
+		document
+			.querySelector('[aria-label="Edit roles for Build agent (service account)"]')
+			?.getAttribute('href')
+	).toBe('/team/example/settings/access_roles/recipients/service-id/edit');
+});
 
 test('shows condition and expiry indicators only on the affected roles', async () => {
 	await renderPage(true, [

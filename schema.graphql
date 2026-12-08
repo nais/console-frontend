@@ -276,9 +276,9 @@ type AccessGrantSubject implements Node {
   id: ID!
 
   """
-  The identifier of the user or service account receiving the grants, if applicable.
+  The user or service account receiving the grants. Null for groups and repositories.
   """
-  recipientID: ID
+  recipient: AccessGrantRecipient
 
   """The repository name if the grants were issued to a repository."""
   repositoryName: String
@@ -7810,13 +7810,16 @@ type Query {
     id: ID!
   ): ServiceAccount!
 
-  """Get a list of service accounts."""
+  """Get a list of tenant service accounts."""
   serviceAccounts(
     """Get items after this cursor."""
     after: Cursor
 
     """Get items before this cursor."""
     before: Cursor
+
+    """Filter the tenant service accounts."""
+    filter: ServiceAccountFilter
 
     """
     Get the first n items in the connection. This can be used in combination with the after parameter.
@@ -9468,6 +9471,12 @@ type ServiceAccountEdge {
   node: ServiceAccount!
 }
 
+"""Filters for the list of tenant service accounts."""
+input ServiceAccountFilter {
+  """Match any part of the service account's name, ignoring case."""
+  search: String
+}
+
 type ServiceAccountToken implements Node {
   """When the service account token was created."""
   createdAt: Time!
@@ -10752,6 +10761,9 @@ type Team implements ActivityLogger & Node {
     """Get items before this cursor."""
     before: Cursor
 
+    """Filter the team's service accounts."""
+    filter: TeamServiceAccountFilter
+
     """
     Get the first n items in the connection. This can be used in combination with the after parameter.
     """
@@ -11821,6 +11833,12 @@ input TeamScopeInput {
 
   """Add these teams to the selection. An empty list adds none."""
   teamSlugs: [Slug!]
+}
+
+"""Filters for the list of service accounts owned by a team."""
+input TeamServiceAccountFilter {
+  """Match any part of the service account's name, ignoring case."""
+  search: String
 }
 
 type TeamServiceUtilization {
@@ -13021,6 +13039,9 @@ input UserFilter {
   True to include only global admins, false to include only non-admins. Omit this field to include both.
   """
   isAdmin: Boolean
+
+  """Match any part of the user's name or email address, ignoring case."""
+  search: String
 
   """
   Include users from any of these categories. Omit this field to allow any source, including users without a recorded source. An empty list matches no users.

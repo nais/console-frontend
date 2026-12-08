@@ -6,7 +6,6 @@
 		BodyShort,
 		Button,
 		Heading,
-		Modal,
 		Select,
 		Table,
 		Tag,
@@ -21,13 +20,14 @@
 	import {
 		assignmentCondition,
 		assignmentExpiry,
-		assignmentField,
 		newRoleAssignment,
 		type RoleAssignment
 	} from '../../../assignment';
 	import { editedExpiry, grantAssignment } from '../../../grantTerms';
 	import { canEditRole, editableRole } from '../../../recipientRoleEditor';
 	import RoleAssignmentEditor from '../../../RoleAssignmentEditor.svelte';
+	import RoleAssignmentInputs from '../../../RoleAssignmentInputs.svelte';
+	import RoleGrantPanel from '../../../RoleGrantPanel.svelte';
 	import { accessRolesPath, recipientRolesPath } from '../../../teamGrant';
 	import type { PageProps } from './$types';
 
@@ -251,40 +251,7 @@
 	{/each}
 	{#each activeEntries as { grantID, assignment, key }, index (key)}
 		<input type="hidden" name="grantID" value={grantID} />
-		<input type="hidden" name="roleID" value={assignment.roleID} />
-		<input
-			type="hidden"
-			name={assignmentField(index, 'conditionMode')}
-			value={assignment.conditionMode}
-		/>
-		{#if assignment.conditionMode === 'guided'}
-			{#each assignment.environments as environment (environment)}
-				<input type="hidden" name={assignmentField(index, 'environments')} value={environment} />
-			{/each}
-			{#each assignment.labels as label, labelIndex (labelIndex)}
-				<input type="hidden" name={assignmentField(index, 'labelKey')} value={label.key} />
-				<input type="hidden" name={assignmentField(index, 'labelValue')} value={label.value} />
-			{/each}
-		{:else if assignment.conditionMode === 'advanced'}
-			<input
-				type="hidden"
-				name={assignmentField(index, 'advancedCondition')}
-				value={assignment.advancedCondition}
-			/>
-		{/if}
-		<input
-			type="hidden"
-			name={assignmentField(index, 'expiryMode')}
-			value={assignment.expiryMode}
-		/>
-		{#if assignment.expiryMode === 'at'}
-			<input type="hidden" name={assignmentField(index, 'timeZone')} value={assignment.timeZone} />
-			<input
-				type="hidden"
-				name={assignmentField(index, 'localExpiry')}
-				value={assignment.localExpiry}
-			/>
-		{/if}
+		<RoleAssignmentInputs {assignment} {index} />
 	{/each}
 
 	<section class="grant-list" aria-labelledby={`${uid}-roles`}>
@@ -436,14 +403,9 @@
 	</div>
 </form>
 
-<Modal
+<RoleGrantPanel
 	bind:open={editorOpen}
-	header={{
-		heading: editedEntry ? `Edit ${draftRole?.name ?? 'role'}` : 'Add role',
-		size: 'small'
-	}}
-	class="grant-editor-panel"
-	closeOnBackdropClick={false}
+	heading={editedEntry ? `Edit ${draftRole?.name ?? 'role'}` : 'Add role'}
 	onclose={() => editorTrigger?.focus()}
 >
 	{#snippet footer()}
@@ -452,59 +414,54 @@
 			{editingKey === null ? 'Add to draft' : 'Apply to draft'}
 		</Button>
 	{/snippet}
-	{#if editorOpen}
-		<div class="panel-fields">
-			{#if editingKey === null}
-				<Select
-					label="Choose a role"
-					value={draft?.roleID ?? ''}
-					onchange={(event) => {
-						const { value } = event.currentTarget;
-						draft = available.some(({ id }) => id === value) ? newRoleAssignment(value) : null;
-					}}
-					disabled={readOnly}
-				>
-					<option value="">Select a role</option>
-					{#each available as role (role.id)}
-						<option value={role.id}>{role.name}</option>
-					{/each}
-				</Select>
-				{#if hasMoreRoles}
-					<Button
-						type="button"
-						variant="tertiary"
-						disabled={readOnly || $TeamAccessRoles.fetching}
-						onclick={loadMoreRoles}
-					>
-						Load more available roles
-					</Button>
-				{/if}
-				<GraphErrors errors={$TeamAccessRoles.errors} />
-				<GraphErrors errors={catalogueErrors} />
-			{/if}
-			{#if draft && draftRole && draftCondition && draftExpiry}
-				{#key draft.roleID}
-					<RoleAssignmentEditor
-						bind:assignment={draft}
-						role={draftRole}
-						index={0}
-						environments={data.environments}
-						condition={draftCondition}
-						expiry={draftExpiry}
-						disabled={readOnly}
-						fieldsOnly
-					/>
-				{/key}
-			{/if}
-		</div>
+	{#if editingKey === null}
+		<Select
+			label="Choose a role"
+			value={draft?.roleID ?? ''}
+			onchange={(event) => {
+				const { value } = event.currentTarget;
+				draft = available.some(({ id }) => id === value) ? newRoleAssignment(value) : null;
+			}}
+			disabled={readOnly}
+		>
+			<option value="">Select a role</option>
+			{#each available as role (role.id)}
+				<option value={role.id}>{role.name}</option>
+			{/each}
+		</Select>
+		{#if hasMoreRoles}
+			<Button
+				type="button"
+				variant="tertiary"
+				disabled={readOnly || $TeamAccessRoles.fetching}
+				onclick={loadMoreRoles}
+			>
+				Load more available roles
+			</Button>
+		{/if}
+		<GraphErrors errors={$TeamAccessRoles.errors} />
+		<GraphErrors errors={catalogueErrors} />
 	{/if}
-</Modal>
+	{#if draft && draftRole && draftCondition && draftExpiry}
+		{#key draft.roleID}
+			<RoleAssignmentEditor
+				bind:assignment={draft}
+				role={draftRole}
+				index={0}
+				environments={data.environments}
+				condition={draftCondition}
+				expiry={draftExpiry}
+				disabled={readOnly}
+				fieldsOnly
+			/>
+		{/key}
+	{/if}
+</RoleGrantPanel>
 
 <style>
 	.recipient-editor,
 	.grant-list,
-	.save-bar,
-	.panel-fields {
+	.save-bar {
 		display: grid;
 		gap: var(--nais-space-12);
 	}
@@ -543,32 +500,7 @@
 		border-top: var(--sh-border-width) solid var(--border);
 		background: var(--background);
 	}
-	.panel-fields > :global(button) {
-		justify-self: start;
-	}
-	:global(.grant-editor-panel.sh-modal) {
-		position: fixed;
-		inset: 0 0 0 auto;
-		margin: 0;
-		display: flex;
-		flex-direction: column;
-		max-width: var(--sh-modal-max-width);
-		max-height: 100dvh;
-		border-block: none;
-		border-right: none;
-		border-radius: 0;
-		overflow: hidden;
-	}
-	:global(.grant-editor-panel .sh-modal__body) {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-	}
 	@media (max-width: 767px) {
-		:global(.grant-editor-panel.sh-modal) {
-			max-width: none;
-			border-left: none;
-		}
 		.grant-list :global(.sh-table--small) :global(:is(th, td)) {
 			padding-inline: var(--nais-space-4);
 		}

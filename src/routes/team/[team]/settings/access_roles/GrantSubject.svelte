@@ -41,9 +41,10 @@
 		canEdit: boolean;
 	} = $props();
 	const uid = $props.id();
-	const recipient = $derived(subject.recipientID ? grantDetails[subject.recipientID] : null);
-	const recipientKey = $derived(subject.recipientID ?? subject.audience);
-	const identity = $derived(recipientIdentity(recipient, subject.repositoryName, subject.audience));
+	const recipientKey = $derived(subject.recipient?.id ?? subject.audience);
+	const identity = $derived(
+		recipientIdentity(subject.recipient, subject.repositoryName, subject.audience)
+	);
 	let morePages = $state.raw<Subject['grants'][]>([]);
 	let additionalDetails = $state.raw<GrantDetails>({});
 	let errors = $state<{ message: string }[]>([]);
@@ -91,7 +92,7 @@
 		});
 	});
 	function recipientIdentity(
-		recipient: GrantDetails[string] | null,
+		recipient: Subject['recipient'],
 		repositoryName: string | null,
 		audience: Subject['audience']
 	) {

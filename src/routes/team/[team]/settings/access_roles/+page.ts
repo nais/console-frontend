@@ -66,10 +66,7 @@ export async function load(event) {
 	const recipients =
 		get(subjects.TeamAccessGrantSubjects).data?.team.accessGrantSubjects.nodes ?? [];
 	const grantDetails = await loadGrantDetails(
-		recipients.flatMap(({ recipientID, grants }) => [
-			...(recipientID ? [recipientID] : []),
-			...grants.nodes.map(({ roleID }) => roleID)
-		]),
+		recipients.flatMap(({ grants }) => grants.nodes.map(({ roleID }) => roleID)),
 		get(roles.TeamAccessRoles).data?.accessRoles.nodes ?? [],
 		event
 	);

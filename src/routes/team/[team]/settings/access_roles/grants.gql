@@ -25,7 +25,18 @@ query TeamAccessGrantSubjects(
 		) @paginate(mode: SinglePage) {
 			nodes {
 				id
-				recipientID
+				recipient {
+					__typename
+					... on User {
+						id
+						name
+						email
+					}
+					... on ServiceAccount {
+						id
+						name
+					}
+				}
 				audience
 				repositoryName
 				grants {
