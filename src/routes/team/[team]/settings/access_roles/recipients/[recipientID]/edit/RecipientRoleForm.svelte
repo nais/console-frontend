@@ -324,7 +324,7 @@
 									<div class="role-name">
 										{name}
 										{#if term.isRemoved}
-											<Tag size="small">Pending removal</Tag>
+											<Tag size="small" variant="warning">Pending removal</Tag>
 										{:else if !entry.grantID}
 											<Tag size="small">New</Tag>
 										{:else if term.isEdited}
