@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, TeamMemberOrderField } from '$houdini';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
@@ -195,6 +196,13 @@
 					}
 				}}
 			/>
+			<div class="permissions-link">
+				<BodyShort size="small" textColor="subtle">
+					Go to <a href={resolve('/team/[team]/settings/access_roles', { team: team.slug })}>
+						Access Roles
+					</a> to view or change role grants for this team.
+				</BodyShort>
+			</div>
 		</div>
 		<CollapsibleSidebar bind:open={filtersOpen}>
 			<SurfaceCard title="Filters">
@@ -256,6 +264,13 @@
 {/if}
 
 <style>
+	.permissions-link {
+		margin-top: var(--nais-space-16);
+	}
+	.permissions-link a {
+		color: inherit;
+		text-decoration: underline;
+	}
 	.item {
 		display: grid;
 		grid-template-columns: 1fr 174px;

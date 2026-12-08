@@ -1,15 +1,7 @@
 <script lang="ts">
 	import { graphql } from '$houdini';
 	import type { AddTeamMemberInput } from '$houdini/graphql/inputs';
-	import {
-		Alert,
-		Button,
-		Detail,
-		Heading,
-		Modal,
-		Select,
-		TextField
-	} from '#lib/shadcn/ui/index.js';
+	import { Alert, Button, Heading, Modal, Select, TextField } from '#lib/shadcn/ui/index.js';
 	import { PlusIcon } from '#lib/icons/index.js';
 
 	interface Props {
@@ -132,7 +124,6 @@
 		}}
 		class="wrapper"
 	>
-		<p>Team members are given access to the team's GCP projects, Grafana, and other services.</p>
 		<TextField list="add-member-email" type="email" bind:value={email}>
 			{#snippet label()}
 				Email
@@ -144,17 +135,14 @@
 			{/each}
 		</datalist>
 		<br />
-		<Select label="Role" style="width:150px" bind:value={role}>
+		<Select
+			label="Membership role"
+			description="Direct role grants are managed separately in Access Roles."
+			bind:value={role}
+		>
 			<option value="OWNER">Owner</option>
 			<option value="MEMBER">Member</option>
 		</Select>
-		<Detail style="margin-top: var(--nais-space-8); color: var(--muted-foreground)">
-			{#if role === 'OWNER'}
-				Full access including member administration
-			{:else}
-				Can modify resources and view secrets
-			{/if}
-		</Detail>
 	</form>
 
 	{#snippet footer()}

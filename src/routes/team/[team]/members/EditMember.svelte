@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { graphql, type TeamMemberRole$options } from '$houdini';
-	import { Alert, Detail, Heading, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
+	import { Alert, Heading, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
 
 	interface Props {
 		open: boolean;
@@ -79,17 +79,15 @@
 			<Label>Name</Label>
 			<p>{member.user.name}</p>
 
-			<Select label="Role" style="width:150px" value={member.role} onchange={updateRole}>
+			<Select
+				label="Membership role"
+				description="Direct role grants are managed separately in Access Roles."
+				value={member.role}
+				onchange={updateRole}
+			>
 				<option value="OWNER">Owner</option>
 				<option value="MEMBER">Member</option>
 			</Select>
-			<Detail style="margin-top: var(--nais-space-8); color: var(--muted-foreground)">
-				{#if member.role === 'OWNER'}
-					Full access including member administration
-				{:else}
-					Can modify resources and view secrets
-				{/if}
-			</Detail>
 		</div>
 	{/if}
 </Modal>
