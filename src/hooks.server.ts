@@ -34,8 +34,10 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	return fetch(request);
 };
 
-function isConsoleRoute(routeId: string | null) {
-	return routeId === '/(console)' || routeId?.startsWith('/(console)/');
+const publicRoutes = new Set(['/login', '/isAlive', '/isReady']);
+
+function requiresAuthentication(routeId: string | null) {
+	return routeId !== null && !publicRoutes.has(routeId);
 }
 
 async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
@@ -44,7 +46,7 @@ async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
 	}
 
 	const routeId = event.route.id;
-	if (isConsoleRoute(routeId)) {
+	if (requiresAuthentication(routeId)) {
 		try {
 			event.locals.user = await readConsoleUser(event);
 		} catch (error) {
@@ -54,9 +56,13 @@ async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
 
 		if (!event.locals.user) {
 			const { method } = event.request;
+			const apiRequest = event.url.pathname === '/api' || event.url.pathname.startsWith('/api/');
+			const accept = event.request.headers.get('accept') ?? '*/*';
 			if (
-				!routeId?.startsWith('/(console)/api/') &&
-				(event.isDataRequest || method === 'GET' || method === 'HEAD')
+				!apiRequest &&
+				(event.isDataRequest ||
+					((method === 'GET' || method === 'HEAD') &&
+						(accept.includes('text/html') || accept.includes('*/*'))))
 			) {
 				return new Response(null, { status: 303, headers: { Location: loginHref(event.url) } });
 			}
@@ -89,7 +95,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.delete('Link');
 	}
 
-	if (isConsoleRoute(event.route.id) || event.route.id === '/login') {
+	if (requiresAuthentication(event.route.id) || event.route.id === '/login') {
 		response.headers.set('Cache-Control', 'private, no-store');
 	}
 	response.headers.set('X-Frame-Options', 'DENY');

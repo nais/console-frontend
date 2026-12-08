@@ -48,9 +48,24 @@ test('links OAuth back to the requested Console page and shows its login error',
 	expect(body).toContain(`href="/oauth2/login?redirect_uri=${encodeURIComponent(returnTo)}"`);
 });
 
-test.each(['https://external.example/', '//external.example/', '/%2fexternal.example/', '/login'])(
-	'uses the home page instead of an unsafe OAuth return destination (%s)',
+test.each([
+	'https://external.example/',
+	'//external.example/',
+	'/\\external.example/',
+	'/%2fexternal.example/',
+	'/%5cexternal.example/',
+	'/login',
+	'/oauth2',
+	'/oauth2/login?redirect_uri=//external.example',
+	'/team/../login',
+	'/\n/external.example'
+])('uses the home page instead of an unsafe OAuth return destination (%s)', (value) => {
+	expect(loginReturnPath(value, 'https://console.example.com')).toBe('/');
+});
+
+test.each(['/team/nais?tab=apps#jobs', '/?filter=a%26b', '/team/nais/applications?after=abc'])(
+	'preserves a safe login destination (%s)',
 	(value) => {
-		expect(loginReturnPath(value, 'https://console.example.com')).toBe('/');
+		expect(loginReturnPath(value, 'https://console.example.com')).toBe(value);
 	}
 );
