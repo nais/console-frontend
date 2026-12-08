@@ -140,7 +140,15 @@ test('loads only this team with bounded recipient pagination', async () => {
 	await load(input);
 	expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
 		event: input,
-		variables: { team: 'example', before: 'cursor', last: 20, roleAfter: '', firstRoles: 20 },
+		variables: {
+			team: 'example',
+			before: 'cursor',
+			last: 20,
+			roleAfter: '',
+			firstRoles: 20,
+			selectedRoleAfter: '',
+			firstSelectedRoles: 20
+		},
 		blocking: true
 	});
 	expect(load_TeamAccessRoles).toHaveBeenCalledExactlyOnceWith({
@@ -155,7 +163,7 @@ test('applies recipient and grant filters to the server query independently of r
 	vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
 	try {
 		const input = event(
-			'?q=+Ada+&recipientType=USER&role=role-id&source=manual&conditional=true&expiring=true&roleSearch=editor&roleAfter=options-cursor'
+			'?q=+Ada+&recipientType=USER,SERVICE_ACCOUNT,USER&role=role-id,second-role-id&source=manual&conditional=true&expiring=true&roleSearch=editor&roleAfter=options-cursor'
 		);
 		const result = await load(input);
 		expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
@@ -166,15 +174,17 @@ test('applies recipient and grant filters to the server query independently of r
 				first: 20,
 				filter: {
 					search: 'Ada',
-					recipientType: 'USER',
-					roleID: 'role-id',
+					recipientTypes: ['USER', 'SERVICE_ACCOUNT'],
+					roleIDs: ['role-id', 'second-role-id'],
 					managed: false,
 					conditional: true,
 					expiresBefore: new Date('2027-01-31T10:00:00Z')
 				},
 				roleFilter: { search: 'editor' },
 				roleAfter: 'options-cursor',
-				firstRoles: 20
+				firstRoles: 20,
+				selectedRoleAfter: '',
+				firstSelectedRoles: 20
 			},
 			blocking: true
 		});
@@ -191,18 +201,18 @@ test('applies recipient and grant filters to the server query independently of r
 	}
 });
 
-test('marshals grant filters without an expiry cutoff', async () => {
-	await load(event('?recipientType=USER&source=manual'));
+test.each([
+	['manual', { recipientTypes: ['USER'], managed: false }],
+	['manual,managed', { recipientTypes: ['USER'] }]
+])('marshals grant filters without an expiry cutoff for source=%s', async (sources, filter) => {
+	await load(event(`?recipientType=USER&source=${sources}`));
 	const variables = vi.mocked(load_TeamAccessGrantSubjects).mock.calls[0][0]?.variables;
 	const marshaled = marshalInputs({
 		artifact,
 		input: variables,
 		config: { scalars: houdiniConfig.scalars }
 	});
-	expect(marshaled).toStrictEqual({
-		...variables,
-		filter: { recipientType: 'USER', managed: false }
-	});
+	expect(marshaled).toStrictEqual({ ...variables, filter });
 });
 
 test('permission query errors never grant access to the page', async () => {

@@ -1,36 +1,55 @@
 <script lang="ts">
 	import type { TeamAccessGrantSubjects$result } from '$houdini';
-	import { Alert, BodyShort, Button, Checkbox, ReadMore, Select } from '#lib/shadcn/ui/index.js';
+	import { Alert, BodyShort, Button } from '#lib/shadcn/ui/index.js';
 	import ListFilters from '#lib/ui/ListFilters.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
 	import {
-		grantFilterParams,
-		hasGrantFilters,
+		grantSourceLabels,
 		recipientCursorReset,
 		recipientTypeLabels,
 		roleCursorReset,
+		selectedRoleCursorReset,
 		type GrantSubjectFilters
 	} from './grantSubjectFilters';
 
 	type Facets = TeamAccessGrantSubjects$result['team']['accessGrantSubjects']['facets'];
+	type Choice = { value: string; label: string; count: number };
+	type RolePage = Facets['roles']['pageInfo'];
 
 	const {
 		filters,
 		facets,
 		roleSearch
 	}: { filters: GrantSubjectFilters; facets?: Facets; roleSearch: string } = $props();
+	const uid = $props.id();
 	let search = $derived(filters.search);
 	let roleQuery = $derived(roleSearch);
-	let moreOpen = $derived(filters.conditional || !!filters.expiresBefore);
 	let pending = $state(false);
 	let failed = $state(false);
 	let retryKey = $state(0);
 
 	const roleOptions = $derived(facets?.roles.nodes ?? []);
-	const selectedRole = $derived(facets?.selectedRole);
-	const rolePage = $derived(facets?.roles.pageInfo);
-	const source = $derived(filters.managed === null ? '' : filters.managed ? 'managed' : 'manual');
+	const selectedRoles = $derived(facets?.selectedRoles.nodes ?? []);
+	const roleChoices = $derived(
+		[
+			...selectedRoles.filter(({ roleID }) => !roleOptions.some((role) => role.roleID === roleID)),
+			...roleOptions
+		].map(({ roleID, name, count }) => ({ value: roleID, label: name, count }))
+	);
+	const recipientChoices = $derived(
+		(facets?.recipientTypes ?? []).map(({ value, count }) => ({
+			value,
+			label: recipientTypeLabels[value],
+			count
+		}))
+	);
+	const sourceChoices = $derived(
+		(facets?.managed ?? []).map(({ value, count }) => {
+			const source = value ? 'managed' : 'manual';
+			return { value: source, label: grantSourceLabels[source], count };
+		})
+	);
 
 	async function navigate(changes: Record<string, string>) {
 		if (pending) return;
@@ -49,19 +68,67 @@
 	}
 
 	function changeFilter(changes: Record<string, string>) {
-		return navigate({ ...recipientCursorReset, ...roleCursorReset, ...changes });
-	}
-
-	function clearFilters() {
-		if (pending) return;
-		search = '';
-		roleQuery = '';
-		return changeFilter({
-			...Object.fromEntries(grantFilterParams.map((key) => [key, ''])),
-			roleSearch: ''
+		return navigate({
+			...recipientCursorReset,
+			...roleCursorReset,
+			...selectedRoleCursorReset,
+			...changes
 		});
 	}
 </script>
+
+{#snippet choices(
+	filter: 'recipientType' | 'role' | 'source',
+	selected: readonly string[],
+	options: Choice[]
+)}
+	<div class="facet-list" role="group" aria-labelledby={`${uid}-${filter}-heading`}>
+		{#each options as { value, label, count } (value)}
+			<label class="facet-item">
+				<input
+					type="checkbox"
+					{value}
+					checked={selected.includes(value)}
+					onchange={({ currentTarget }) => {
+						const next = currentTarget.checked
+							? [...selected, value]
+							: selected.filter((item) => item !== value);
+						return changeFilter({ [filter]: next.join(',') });
+					}}
+				/>
+				<span class="facet-label" title={label}>{label}</span>
+				<span class="facet-count">{count}</span>
+			</label>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet rolePages(page: RolePage | undefined, cursor: 'role' | 'selectedRole', label: string)}
+	{#if page?.hasPreviousPage || page?.hasNextPage}
+		<div class="role-pages">
+			<Button
+				type="button"
+				variant="tertiary"
+				size="small"
+				disabled={!page.hasPreviousPage}
+				onclick={() =>
+					navigate({ [`${cursor}After`]: '', [`${cursor}Before`]: page.startCursor ?? '' })}
+			>
+				Previous {label}
+			</Button>
+			<Button
+				type="button"
+				variant="tertiary"
+				size="small"
+				disabled={!page.hasNextPage}
+				onclick={() =>
+					navigate({ [`${cursor}Before`]: '', [`${cursor}After`]: page.endCursor ?? '' })}
+			>
+				Next {label}
+			</Button>
+		</div>
+	{/if}
+{/snippet}
 
 {#if failed}
 	<Alert variant="error">Could not update filters. Try again.</Alert>
@@ -77,19 +144,44 @@
 			onFilterSubmit={() => changeFilter({ q: search.trim() })}
 			onFilterClear={() => changeFilter({ q: '' })}
 		>
-			<Select
-				label="Recipient type"
-				size="small"
-				value={filters.recipientType ?? ''}
-				onchange={(event) => changeFilter({ recipientType: event.currentTarget.value })}
-			>
-				<option value="">Any recipient type</option>
-				{#each facets?.recipientTypes ?? [] as { value, count } (value)}
-					<option {value}>{recipientTypeLabels[value]} ({count})</option>
-				{/each}
-			</Select>
+			<details class="filter-section" open>
+				<summary class="section-heading" id={`${uid}-recipientType-heading`}>
+					Recipient type
+				</summary>
+				{@render choices('recipientType', filters.recipientTypes, recipientChoices)}
+			</details>
 
-			<div class="role-options">
+			<details class="filter-section" open>
+				<summary class="section-heading" id={`${uid}-source-heading`}>Grant source</summary>
+				{@render choices('source', filters.sources, sourceChoices)}
+			</details>
+
+			<details class="filter-section" open>
+				<summary class="section-heading">Grant terms</summary>
+				<div class="facet-list">
+					<label class="facet-item">
+						<input
+							type="checkbox"
+							checked={!!filters.expiresBefore}
+							onchange={(event) =>
+								changeFilter({ expiring: event.currentTarget.checked ? 'true' : '' })}
+						/>
+						<span>Expiring in the next 30 days</span>
+					</label>
+					<label class="facet-item">
+						<input
+							type="checkbox"
+							checked={filters.conditional}
+							onchange={(event) =>
+								changeFilter({ conditional: event.currentTarget.checked ? 'true' : '' })}
+						/>
+						<span>Has a condition</span>
+					</label>
+				</div>
+			</details>
+
+			<details class="filter-section" open>
+				<summary class="section-heading" id={`${uid}-role-heading`}>Role</summary>
 				<SearchField
 					label="Search roles"
 					placeholder="Find a role by name"
@@ -98,87 +190,13 @@
 					onsubmit={() => navigate({ ...roleCursorReset, roleSearch: roleQuery.trim() })}
 					onclear={() => navigate({ ...roleCursorReset, roleSearch: '' })}
 				/>
-				<Select
-					label="Role"
-					size="small"
-					value={filters.roleID}
-					onchange={(event) => changeFilter({ role: event.currentTarget.value })}
-				>
-					<option value="">Any role</option>
-					{#if selectedRole && !roleOptions.some(({ roleID }) => roleID === selectedRole.roleID)}
-						<option value={selectedRole.roleID}>{selectedRole.name} ({selectedRole.count})</option>
-					{/if}
-					{#each roleOptions as { roleID, name, count } (roleID)}
-						<option value={roleID}>{name} ({count})</option>
-					{/each}
-				</Select>
+				{@render choices('role', filters.roleIDs, roleChoices)}
 				{#if roleSearch && facets && !roleOptions.length}
 					<BodyShort size="small">No granted roles match this search.</BodyShort>
 				{/if}
-				{#if rolePage?.hasPreviousPage || rolePage?.hasNextPage}
-					<div class="role-pages">
-						<Button
-							type="button"
-							variant="tertiary"
-							size="small"
-							disabled={!rolePage.hasPreviousPage}
-							onclick={() => navigate({ roleAfter: '', roleBefore: rolePage.startCursor ?? '' })}
-						>
-							Previous roles
-						</Button>
-						<Button
-							type="button"
-							variant="tertiary"
-							size="small"
-							disabled={!rolePage.hasNextPage}
-							onclick={() => navigate({ roleBefore: '', roleAfter: rolePage.endCursor ?? '' })}
-						>
-							Next roles
-						</Button>
-					</div>
-				{/if}
-			</div>
-
-			<Select
-				label="Grant source"
-				size="small"
-				value={source}
-				onchange={(event) => changeFilter({ source: event.currentTarget.value })}
-			>
-				<option value="">Any source</option>
-				{#each facets?.managed ?? [] as { value, count } (value)}
-					<option value={value ? 'managed' : 'manual'}>
-						{value ? 'Managed' : 'Manually assigned'} ({count})
-					</option>
-				{/each}
-			</Select>
-
-			<ReadMore header="More filters" bind:open={moreOpen}>
-				<div class="more-filters">
-					<Checkbox
-						size="small"
-						checked={!!filters.expiresBefore}
-						onchange={(event) =>
-							changeFilter({ expiring: event.currentTarget.checked ? 'true' : '' })}
-					>
-						Expiring in the next 30 days
-					</Checkbox>
-					<Checkbox
-						size="small"
-						checked={filters.conditional}
-						onchange={(event) =>
-							changeFilter({ conditional: event.currentTarget.checked ? 'true' : '' })}
-					>
-						Has a condition
-					</Checkbox>
-				</div>
-			</ReadMore>
-
-			{#if hasGrantFilters(filters) || roleSearch}
-				<Button type="button" variant="tertiary" size="small" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			{/if}
+				{@render rolePages(facets?.roles.pageInfo, 'role', 'roles')}
+				{@render rolePages(facets?.selectedRoles.pageInfo, 'selectedRole', 'selected roles')}
+			</details>
 		</ListFilters>
 	</fieldset>
 {/key}
@@ -189,11 +207,6 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
-	}
-	.role-options,
-	.more-filters {
-		display: grid;
-		gap: var(--nais-space-8);
 	}
 	.role-pages {
 		display: flex;

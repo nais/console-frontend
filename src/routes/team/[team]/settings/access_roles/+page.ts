@@ -40,6 +40,8 @@ export async function load(event) {
 	const after = searchParams.get('after') || '';
 	const roleBefore = searchParams.get('roleBefore') || '';
 	const roleAfter = searchParams.get('roleAfter') || '';
+	const selectedRoleBefore = searchParams.get('selectedRoleBefore') || '';
+	const selectedRoleAfter = searchParams.get('selectedRoleAfter') || '';
 	const [roles, subjects] = await Promise.all([
 		load_TeamAccessRoles({
 			event,
@@ -53,7 +55,10 @@ export async function load(event) {
 				...(hasGrantFilters(filters) ? { filter: grantSubjectFilterInput(filters) } : {}),
 				...(before ? { before, last: 20 } : { after, first: 20 }),
 				...(roleSearch ? { roleFilter: { search: roleSearch } } : {}),
-				...(roleBefore ? { roleBefore, lastRoles: 20 } : { roleAfter, firstRoles: 20 })
+				...(roleBefore ? { roleBefore, lastRoles: 20 } : { roleAfter, firstRoles: 20 }),
+				...(selectedRoleBefore
+					? { selectedRoleBefore, lastSelectedRoles: 20 }
+					: { selectedRoleAfter, firstSelectedRoles: 20 })
 			},
 			blocking: true
 		})

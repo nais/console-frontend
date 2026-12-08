@@ -10,6 +10,10 @@ query TeamAccessGrantSubjects(
 	$lastRoles: Int
 	$roleAfter: Cursor
 	$roleBefore: Cursor
+	$firstSelectedRoles: Int
+	$lastSelectedRoles: Int
+	$selectedRoleAfter: Cursor
+	$selectedRoleBefore: Cursor
 ) @cache(policy: NetworkOnly) {
 	team(slug: $team) {
 		accessGrantSubjects(
@@ -46,10 +50,14 @@ query TeamAccessGrantSubjects(
 					value
 					count
 				}
-				selectedRole {
-					roleID
-					name
-					count
+				selectedRoles: roles(
+					filter: { selectedOnly: true }
+					first: $firstSelectedRoles
+					last: $lastSelectedRoles
+					after: $selectedRoleAfter
+					before: $selectedRoleBefore
+				) {
+					...AccessGrantRoleFacetPage @mask_disable
 				}
 				roles(
 					filter: $roleFilter
@@ -58,20 +66,24 @@ query TeamAccessGrantSubjects(
 					after: $roleAfter
 					before: $roleBefore
 				) {
-					nodes {
-						roleID
-						name
-						count
-					}
-					pageInfo {
-						hasNextPage
-						hasPreviousPage
-						startCursor
-						endCursor
-					}
+					...AccessGrantRoleFacetPage @mask_disable
 				}
 			}
 		}
+	}
+}
+
+fragment AccessGrantRoleFacetPage on AccessGrantRoleFacetConnection {
+	nodes {
+		roleID
+		name
+		count
+	}
+	pageInfo {
+		hasNextPage
+		hasPreviousPage
+		startCursor
+		endCursor
 	}
 }
 

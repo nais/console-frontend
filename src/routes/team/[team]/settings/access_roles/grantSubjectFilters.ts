@@ -8,65 +8,78 @@ export const recipientTypeLabels = {
 	REPOSITORY: 'Repositories'
 } satisfies Record<AccessGrantSubjectType$options, string>;
 
-export const grantFilterParams = [
-	'q',
-	'recipientType',
-	'role',
-	'source',
-	'conditional',
-	'expiring'
-];
+export const grantSourceLabels = { manual: 'Manually assigned', managed: 'Managed' };
+
 export const recipientCursorReset = { before: '', after: '' };
 export const roleCursorReset = { roleBefore: '', roleAfter: '' };
+export const selectedRoleCursorReset = { selectedRoleBefore: '', selectedRoleAfter: '' };
 
 export function grantSubjectFilters(params: URLSearchParams, now = Date.now()) {
-	const recipientType = params.get('recipientType');
-	const source = params.get('source');
 	return {
 		search: params.get('q')?.trim() ?? '',
-		recipientType: isRecipientType(recipientType) ? recipientType : null,
-		roleID: params.get('role') ?? '',
-		managed: source === 'manual' ? false : source === 'managed' ? true : null,
+		recipientTypes: selectedValues(params, 'recipientType').filter(isRecipientType),
+		roleIDs: selectedValues(params, 'role'),
+		sources: selectedValues(params, 'source').filter(isGrantSource),
 		conditional: params.get('conditional') === 'true',
 		expiresBefore: params.get('expiring') === 'true' ? new Date(now + 30 * 86_400_000) : null
 	};
 }
 
-function isRecipientType(value: string | null): value is AccessGrantSubjectType$options {
-	return value !== null && Object.hasOwn(recipientTypeLabels, value);
+function selectedValues(params: URLSearchParams, key: string) {
+	return [
+		...new Set(
+			(params.get(key) ?? '')
+				.split(',')
+				.map((value) => value.trim())
+				.filter(Boolean)
+		)
+	];
+}
+
+function isRecipientType(value: string): value is AccessGrantSubjectType$options {
+	return Object.hasOwn(recipientTypeLabels, value);
+}
+
+function isGrantSource(value: string): value is keyof typeof grantSourceLabels {
+	return Object.hasOwn(grantSourceLabels, value);
 }
 
 export type GrantSubjectFilters = ReturnType<typeof grantSubjectFilters>;
 
 export function hasGrantFilters(filters: GrantSubjectFilters) {
-	return !!(filters.search || filters.recipientType || hasGrantTermsFilter(filters));
+	return !!(
+		filters.search ||
+		filters.recipientTypes.length ||
+		filters.sources.length ||
+		hasGrantTermsFilter(filters)
+	);
 }
 
 export function grantSubjectFilterInput({
 	search,
-	recipientType,
-	roleID,
-	managed,
+	recipientTypes,
+	roleIDs,
+	sources,
 	conditional,
 	expiresBefore
 }: GrantSubjectFilters): AccessGrantSubjectFilter {
 	return {
 		...(search ? { search } : {}),
-		...(recipientType ? { recipientType } : {}),
-		...(roleID ? { roleID } : {}),
-		...(managed !== null ? { managed } : {}),
+		...(recipientTypes.length ? { recipientTypes } : {}),
+		...(roleIDs.length ? { roleIDs } : {}),
+		...(sources.length === 1 ? { managed: sources[0] === 'managed' } : {}),
 		...(conditional ? { conditional } : {}),
 		...(expiresBefore ? { expiresBefore } : {})
 	};
 }
 
 export function hasGrantTermsFilter({
-	roleID,
-	managed,
+	roleIDs,
+	sources,
 	conditional,
 	expiresBefore
 }: GrantSubjectFilters) {
-	return !!(roleID || managed !== null || conditional || expiresBefore);
+	return !!(roleIDs.length || sources.length === 1 || conditional || expiresBefore);
 }
 
 export function grantMatchesFilter(
@@ -74,8 +87,9 @@ export function grantMatchesFilter(
 	filters: GrantSubjectFilters
 ) {
 	return (
-		(!filters.roleID || filters.roleID === grant.roleID) &&
-		(filters.managed === null || filters.managed === grant.managed) &&
+		(!filters.roleIDs.length || filters.roleIDs.includes(grant.roleID)) &&
+		(filters.sources.length !== 1 ||
+			filters.sources.includes(grant.managed ? 'managed' : 'manual')) &&
 		(!filters.conditional || grant.condition !== null) &&
 		(!filters.expiresBefore ||
 			(grant.expiresAt !== null && grant.expiresAt <= filters.expiresBefore))

@@ -258,13 +258,29 @@ test('highlights only roles with a single matching grant and keeps the other rol
 	expect(roles[1].textContent).toContain('Matches filters');
 });
 
-test('shows recipient facet counts, keeps a selected role visible, and resets stale cursors', async () => {
-	page.url.search = '?after=recipients&roleAfter=options&role=role-id&roleSearch=secret';
+test('keeps multiple facet choices selected while searching roles and resets stale cursors on changes', async () => {
+	page.url.search =
+		'?after=recipients&roleAfter=options&selectedRoleAfter=selected&role=role-id,app-role-id&roleSearch=secret&recipientType=SERVICE_ACCOUNT';
 	await renderPage(true, [], {
 		facets: {
-			recipientTypes: [{ value: 'USER', count: 2 }],
+			recipientTypes: [
+				{ value: 'USER', count: 2 },
+				{ value: 'SERVICE_ACCOUNT', count: 1 }
+			],
 			managed: [{ value: false, count: 3 }],
-			selectedRole: { roleID: 'role-id', name: 'Valkey editor', count: 0 },
+			selectedRoles: {
+				nodes: [
+					{ roleID: 'role-id', name: 'Valkey editor', count: 0 },
+					{ roleID: 'app-role-id', name: 'Application editor', count: 1 }
+				],
+				pageInfo: {
+					hasNextPage: false,
+					hasPreviousPage: false,
+					startCursor: null,
+					endCursor: null
+				},
+				' $fragments': { AccessGrantRoleFacetPage: {} }
+			},
 			roles: {
 				nodes: [{ roleID: 'secret-role-id', name: 'Secret viewer', count: 4 }],
 				pageInfo: {
@@ -272,28 +288,29 @@ test('shows recipient facet counts, keeps a selected role visible, and resets st
 					hasPreviousPage: true,
 					startCursor: 'options-start',
 					endCursor: 'options-end'
-				}
+				},
+				' $fragments': { AccessGrantRoleFacetPage: {} }
 			}
 		}
 	});
 
-	const field = (label: string) =>
-		[...document.querySelectorAll('label')].find((item) => item.textContent?.trim() === label)
-			?.control as HTMLSelectElement;
+	const choice = (label: string) =>
+		[...document.querySelectorAll<HTMLLabelElement>('label')].find(
+			(item) => item.textContent?.replace(/\s+/g, ' ').trim() === label
+		)?.control as HTMLInputElement;
 	expect(document.body.textContent).toContain('No recipients match these filters.');
-	expect(field('Role').selectedOptions[0].textContent).toBe('Valkey editor (0)');
-	expect(field('Role').textContent).toContain('Secret viewer (4)');
-	expect(field('Grant source').textContent).toContain('Manually assigned (3)');
-	const types = field('Recipient type');
-	expect(types.textContent).toContain('Users (2)');
-	types.value = 'USER';
-	types.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(choice('Valkey editor 0').checked).toBe(true);
+	expect(choice('Application editor 1').checked).toBe(true);
+	expect(choice('Secret viewer 4').checked).toBe(false);
+	expect(choice('Manually assigned 3').checked).toBe(false);
+	expect(choice('Service accounts 1').checked).toBe(true);
+	choice('Users 2').click();
 	expect(goto).toHaveBeenCalledOnce();
 	const params = new URLSearchParams(vi.mocked(goto).mock.calls[0][0].toString().slice(1));
 	expect(Object.fromEntries(params)).toEqual({
-		role: 'role-id',
+		role: 'role-id,app-role-id',
 		roleSearch: 'secret',
-		recipientType: 'USER'
+		recipientType: 'SERVICE_ACCOUNT,USER'
 	});
 
 	await tick();
@@ -306,9 +323,21 @@ test('shows recipient facet counts, keeps a selected role visible, and resets st
 	const roleParams = new URLSearchParams(vi.mocked(goto).mock.calls[1][0].toString().slice(1));
 	expect(Object.fromEntries(roleParams)).toEqual({
 		after: 'recipients',
-		role: 'role-id',
-		roleSearch: 'editor'
+		selectedRoleAfter: 'selected',
+		role: 'role-id,app-role-id',
+		roleSearch: 'editor',
+		recipientType: 'SERVICE_ACCOUNT'
 	});
+
+	await tick();
+	choice('Secret viewer 4').click();
+	const added = new URLSearchParams(vi.mocked(goto).mock.calls[2][0].toString().slice(1));
+	expect(added.get('role')).toBe('role-id,app-role-id,secret-role-id');
+
+	await tick();
+	choice('Valkey editor 0').click();
+	const removed = new URLSearchParams(vi.mocked(goto).mock.calls[3][0].toString().slice(1));
+	expect(removed.get('role')).toBe('app-role-id');
 });
 
 test('summarizes repeated grants as one role and indicates when only some grants are restricted', async () => {
