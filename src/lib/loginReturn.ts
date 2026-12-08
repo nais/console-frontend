@@ -3,7 +3,7 @@ export function loginHref(url: URL) {
 }
 
 export function loginReturnPath(value: string | null, origin: string) {
-	if (!value?.startsWith('/') || value.startsWith('//')) return '/';
+	if (!value?.startsWith('/') || value.startsWith('//') || !URL.canParse(value, origin)) return '/';
 
 	const target = new URL(value, origin);
 	if (

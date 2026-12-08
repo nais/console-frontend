@@ -51,6 +51,7 @@ test('links OAuth back to the requested Console page and shows its login error',
 test.each([
 	'https://external.example/',
 	'//external.example/',
+	'/\\',
 	'/\\external.example/',
 	'/%2fexternal.example/',
 	'/%5cexternal.example/',
