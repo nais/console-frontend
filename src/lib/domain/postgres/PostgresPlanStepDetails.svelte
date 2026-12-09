@@ -149,7 +149,11 @@
 				<dl class="measurements">
 					{#each group.fields as field (field)}
 						<dt>{metricFields[field]}</dt>
-						<dd>{formatPlanNumber(node.step.values[field]!)}</dd>
+						<dd>
+							{field.endsWith('Time')
+								? String(node.step.values[field])
+								: formatPlanNumber(node.step.values[field]!)}
+						</dd>
 					{/each}
 				</dl>
 				{#if group.title === 'Planner estimates'}

@@ -6,7 +6,6 @@
 		Button,
 		CopyButton,
 		Heading,
-		ReadMore,
 		Select,
 		Table,
 		Tbody,
@@ -15,7 +14,6 @@
 		Thead,
 		Tr
 	} from '#lib/shadcn/ui/index.js';
-	import SectionBoundary from '#lib/ui/SectionBoundary.svelte';
 	import {
 		fetchLogPage,
 		logDate,
@@ -154,35 +152,35 @@
 			</div>
 			{#if inspected.plan}
 				{#key inspected.entry}
-					<SectionBoundary message="This query plan could not be displayed. Use the original log.">
+					<svelte:boundary onerror={(error) => console.error('Query plan render error:', error)}>
 						<PostgresQueryPlan plan={inspected.plan} />
-					</SectionBoundary>
+						{#if inspected.plan.warnings.length}
+							<CopyButton
+								copyText={inspected.entry.message}
+								text="Copy original log"
+								size="xsmall"
+							/>
+						{/if}
+						{#snippet failed(error, reset)}
+							{void error}
+							<Alert variant="warning">
+								This query plan could not be displayed. Copy the original log to inspect it.
+								<Button variant="tertiary" size="xsmall" onclick={reset}>Retry</Button>
+							</Alert>
+							<CopyButton
+								copyText={inspected.entry.message}
+								text="Copy original log"
+								size="xsmall"
+							/>
+						{/snippet}
+					</svelte:boundary>
 				{/key}
-			{:else}<Alert variant="warning">{inspected.error}</Alert>{/if}
-			<ReadMore header="Raw execution data" size="small">
-				{#if inspected.plan}
-					<ReadMore header="Execution metadata" size="small">
-						<dl class="settings-list">
-							<dt>Logged duration</dt>
-							<dd>{formatPlanDuration(inspected.plan.durationMs, true)}</dd>
-							{#if inspected.plan.database !== undefined}<dt>Database</dt>
-								<dd>{inspected.plan.database}</dd>{/if}
-							{#if inspected.plan.user !== undefined}<dt>User</dt>
-								<dd>{inspected.plan.user}</dd>{/if}
-							{#if inspected.plan.queryId !== undefined}<dt>Query ID</dt>
-								<dd>{inspected.plan.queryId}</dd>{/if}
-						</dl>
-					</ReadMore>
-					<ReadMore header="Plan JSON" size="small">
-						<CopyButton copyText={inspected.plan.json} text="Copy plan JSON" size="xsmall" />
-						<pre>{inspected.plan.json}</pre>
-					</ReadMore>
-				{/if}
-				<ReadMore header="Original log" size="small">
-					<CopyButton copyText={inspected.entry.message} text="Copy original log" size="xsmall" />
-					<pre>{inspected.entry.message}</pre>
-				</ReadMore>
-			</ReadMore>
+			{:else}
+				<Alert variant="warning">{inspected.error}</Alert>
+			{/if}
+			{#if !inspected.plan}
+				<CopyButton copyText={inspected.entry.message} text="Copy original log" size="xsmall" />
+			{/if}
 		</div>
 	{:else}
 		<div class="controls">
@@ -298,7 +296,6 @@
 		position: relative;
 	}
 
-	pre,
 	code {
 		font-family: var(--sh-font-family-mono);
 		white-space: pre-wrap;
@@ -311,9 +308,5 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-
-	pre {
-		margin: 0;
 	}
 </style>

@@ -101,3 +101,19 @@ test('retains zeros and unknown fields in the structured and raw step inspection
 	flushSync();
 	expect(document.body.textContent).toContain('"meaning": 42');
 });
+
+test('highlights SQL in the preview and expanded view without interpreting SQL strings as HTML', () => {
+	const sql = "SELECT '<img src=x onerror=alert(1)>', 42 -- comment";
+	renderPlan({ 'Query Text': sql, Plan: { 'Node Type': 'Result' } });
+	const preview = document.querySelector('.sql-preview')!;
+	expect(preview.textContent).toBe(sql);
+	expect(preview.querySelector('.hljs-keyword')?.textContent).toBe('SELECT');
+	expect(preview.querySelector('.hljs-string')?.textContent).toContain('<img src=x');
+	expect(preview.querySelector('img')).toBeNull();
+	button('Full SQL').click();
+	flushSync();
+	const expanded = document.querySelector('.sql-expanded pre')!;
+	expect(expanded.textContent).toBe(sql);
+	expect(expanded.querySelector('.hljs-number')?.textContent).toBe('42');
+	expect(expanded.querySelector('img')).toBeNull();
+});

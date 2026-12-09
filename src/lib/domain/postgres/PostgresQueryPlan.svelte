@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import Highlight from 'svelte-highlight/Highlight.svelte';
+	import { sql } from 'svelte-highlight/languages';
 	import {
 		Alert,
 		BodyShort,
@@ -27,6 +29,7 @@
 		analyzeQueryPlan,
 		formatPlanDuration,
 		formatPlanNumber as number,
+		type AnalyzedPlanStep,
 		type PlanFinding
 	} from './queryPlanAnalysis.js';
 	import PostgresPlanStepDetails from './PostgresPlanStepDetails.svelte';
@@ -38,13 +41,26 @@
 	let selectedId = $state<string | undefined>(untrack(() => analysis.primaryFindings[0]?.nodeId));
 	let selected = $derived(selectedId ? analysis.byId.get(selectedId) : undefined);
 	let hasTimings = $derived(analysis.nodes.some((node) => node.accumulatedMs !== undefined));
-	let diagnostics = $derived(
-		new Map([...analysis.findings].reverse().map((finding) => [finding.nodeId, finding]))
-	);
+	let diagnostics = $derived.by(() => {
+		const grouped = new SvelteMap<string, PlanFinding[]>();
+		for (const finding of analysis.findings) {
+			const observations = grouped.get(finding.nodeId);
+			if (observations) observations.push(finding);
+			else grouped.set(finding.nodeId, [finding]);
+		}
+		return grouped;
+	});
 	let rowFindings = $derived(
 		new Set(
 			analysis.findings
 				.filter((finding) => finding.kind === 'rows')
+				.map((finding) => finding.nodeId)
+		)
+	);
+	let timingFindings = $derived(
+		new Set(
+			analysis.findings
+				.filter((finding) => ['time', 'repeated'].includes(finding.kind))
 				.map((finding) => finding.nodeId)
 		)
 	);
@@ -136,6 +152,18 @@
 				};
 		}
 	}
+	function measurementDescription(node: AnalyzedPlanStep) {
+		const values = node.step.values;
+		return [
+			`Actual rows per loop: ${values['Actual Rows'] === undefined ? 'not recorded' : number(values['Actual Rows'])}.`,
+			`Estimated rows per loop: ${values['Plan Rows'] === undefined ? 'not recorded' : number(values['Plan Rows'])}.`,
+			node.accumulatedMs === undefined
+				? ''
+				: `Accumulated inclusive time: ${formatPlanDuration(node.accumulatedMs, true)}.`
+		]
+			.filter(Boolean)
+			.join(' ');
+	}
 	function toggle(step: QueryPlanStep) {
 		if (collapsed.has(step.id)) collapsed.delete(step.id);
 		else {
@@ -166,7 +194,8 @@
 
 {#snippet branch(step: QueryPlanStep)}
 	{const node = $derived(analysis.byId.get(step.id)!)}
-	{const finding = $derived(diagnostics.get(step.id))}
+	{const observations = $derived(diagnostics.get(step.id) ?? [])}
+	{const finding = $derived(observations[0])}
 	<li>
 		<div
 			class={[
@@ -210,10 +239,16 @@
 				size="xsmall"
 				data-plan-node={step.id}
 				aria-label="Inspect {node.title}"
+				aria-describedby="{uid}-measurements-{step.id}"
 				aria-pressed={selectedId === step.id}
 				aria-controls="{uid}-details"
 				onclick={() => (selectedId = step.id)}
 			>
+				<span class="sr-only" id="{uid}-measurements-{step.id}">
+					{measurementDescription(node)}
+					{#each observations as observation (observation.id)}{observation.title}. {observation.description}
+					{/each}
+				</span>
 				<span class={['step-content', { timed: hasTimings }]}>
 					<span
 						class="identity"
@@ -237,29 +272,25 @@
 						{#if node.context}<span class="context">{node.context}</span>{/if}
 					</span>
 					<span class="numeric">
-						<span class="sr-only">Actual rows per loop: </span>{step.values['Actual Rows'] ===
-						undefined
-							? '—'
-							: number(step.values['Actual Rows'])}
+						{step.values['Actual Rows'] === undefined ? '—' : number(step.values['Actual Rows'])}
 					</span>
 					<span class="numeric">
-						<span class="sr-only">Estimated rows per loop: </span>{step.values['Plan Rows'] ===
-						undefined
-							? '—'
-							: number(step.values['Plan Rows'])}
+						{step.values['Plan Rows'] === undefined ? '—' : number(step.values['Plan Rows'])}
 					</span>
 					{#if hasTimings}
-						<span class="node-timing">
+						<span class={['node-timing', { 'timing-finding': timingFindings.has(node.id) }]}>
 							<span class="time-track" aria-hidden="true">
 								{#if node.accumulatedMs !== undefined && analysis.maxTime > 0}
 									<span style:width="{(node.accumulatedMs / analysis.maxTime) * 100}%"></span>
 								{/if}
 							</span>
-							<span class="numeric">
-								<span class="sr-only">Accumulated inclusive time: </span>{node.accumulatedMs ===
-								undefined
-									? '—'
-									: formatPlanDuration(node.accumulatedMs)}
+							<span
+								class="numeric"
+								title={node.accumulatedMs === undefined
+									? undefined
+									: formatPlanDuration(node.accumulatedMs, true)}
+							>
+								{node.accumulatedMs === undefined ? '—' : formatPlanDuration(node.accumulatedMs)}
 							</span>
 						</span>
 					{/if}
@@ -298,7 +329,9 @@
 		</div>
 	</header>
 	<div class="sql-box">
-		<p class="sql-preview">{plan.sql}</p>
+		<div class="sql-preview">
+			<Highlight language={sql} code={plan.sql} />
+		</div>
 		<div class="sql-actions">
 			<CopyButton copyText={plan.sql} text="Copy" aria-label="Copy SQL" size="xsmall" />
 			<Button
@@ -312,7 +345,11 @@
 				{sqlOpen ? 'Collapse' : 'Expand'}
 			</Button>
 		</div>
-		{#if sqlOpen}<pre id="{uid}-sql">{plan.sql}</pre>{/if}
+		{#if sqlOpen}
+			<div class="sql-expanded" id="{uid}-sql">
+				<Highlight language={sql} code={plan.sql} wrap />
+			</div>
+		{/if}
 	</div>
 	{#each plan.warnings as warning (warning)}<Alert variant="warning">{warning}</Alert>{/each}
 	{#if analysis.findings.length}
@@ -328,6 +365,7 @@
 								class="diagnostic-summary"
 								variant="secondary"
 								aria-label={finding.title}
+								aria-describedby="{uid}-finding-{finding.id}"
 								aria-pressed={selectedId === finding.nodeId}
 								aria-controls="{uid}-tree {uid}-details"
 								onclick={() => void reveal(finding.nodeId)}
@@ -346,6 +384,10 @@
 									<span class="summary-evidence">{card.evidence}</span>
 								</span>
 							</Button>
+							<span class="sr-only" id="{uid}-finding-{finding.id}">
+								{measurementDescription(analysis.byId.get(finding.nodeId)!)}
+								{finding.description}
+							</span>
 						{/snippet}
 					</Tooltip>
 				{/each}
@@ -360,11 +402,12 @@
 								icon={findingIcons[finding.kind]}
 								aria-pressed={selectedId === finding.nodeId}
 								aria-controls="{uid}-tree {uid}-details"
+								aria-describedby="{uid}-observation-{finding.id}"
 								onclick={() => void reveal(finding.nodeId)}
 							>
 								{finding.title}
 							</Button>
-							<p>{finding.description}</p>
+							<p id="{uid}-observation-{finding.id}">{finding.description}</p>
 						</li>
 					{/each}
 				</ul>
@@ -400,8 +443,9 @@
 	{/if}
 	<section class="execution-workspace" aria-labelledby="{uid}-steps">
 		<div class="workspace-toolbar">
-			<Heading as="h3" size="small" id="{uid}-steps">Execution plan</Heading>
+			<Heading as="h3" size="small" id="{uid}-steps">Plan explorer</Heading>
 			<div class="tree-controls">
+				<CopyButton copyText={plan.json} text="Copy plan as JSON" size="xsmall" />
 				<Button variant="tertiary" size="xsmall" onclick={() => collapsed.clear()}>
 					Expand all
 				</Button>
@@ -497,10 +541,51 @@
 		border-radius: var(--nais-radius-8);
 	}
 	.sql-preview {
+		font-family: var(--sh-font-family-mono);
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		font-size: var(--sh-font-size-sm);
+	}
+	.sql-box :global(pre) {
+		margin: 0;
+		font-family: var(--sh-font-family-mono);
+		font-size: var(--sh-font-size-sm);
+	}
+	.sql-box :global(code.hljs) {
+		display: block;
+		padding: 0;
+		overflow: visible;
+		font-family: inherit;
+		font-size: inherit;
+		background: transparent;
+	}
+	.sql-preview :global(code.hljs) {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.sql-expanded :global(pre),
+	.sql-expanded :global(code.hljs) {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.sql-box :global(:where(.hljs, .hljs span)) {
+		color: var(--foreground);
+	}
+	.sql-box :global(.hljs-keyword) {
+		color: var(--info);
+	}
+	.sql-box :global(.hljs-string) {
+		color: var(--success);
+	}
+	.sql-box :global(.hljs-number),
+	.sql-box :global(.hljs-built_in),
+	.sql-box :global(.hljs-type) {
+		color: var(--warning);
+	}
+	.sql-box :global(.hljs-comment) {
+		font-style: italic;
 	}
 	.sql-actions,
 	.tree-controls {
@@ -508,8 +593,14 @@
 		align-items: center;
 		gap: var(--nais-space-8);
 	}
-	.sql-box pre {
+	.tree-controls {
+		flex-wrap: wrap;
+	}
+	.sql-expanded {
 		grid-column: 1 / -1;
+		padding: var(--nais-space-12);
+		background: var(--background-subtle);
+		border-radius: var(--nais-radius-4);
 	}
 	.diagnostic-summaries {
 		display: grid;
@@ -618,10 +709,10 @@
 		contain: inline-size;
 	}
 	.tree-content {
-		min-width: calc(var(--nais-space-64) * 7);
+		min-width: calc(var(--nais-space-64) * 9);
 	}
 	.tree-content.timed {
-		min-width: calc(var(--nais-space-64) * 9);
+		min-width: calc(var(--nais-space-64) * 11);
 	}
 	.tree,
 	.tree ul {
@@ -668,7 +759,7 @@
 	.step-content,
 	.columns {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 8ch 8ch;
+		grid-template-columns: minmax(0, 1fr) 12ch 12ch;
 		align-items: center;
 		gap: var(--nais-space-12);
 		font-size: var(--sh-font-size-sm);
@@ -678,7 +769,7 @@
 	}
 	.step-content.timed,
 	.columns.timed {
-		grid-template-columns: minmax(0, 1fr) 8ch 8ch minmax(18ch, 24%);
+		grid-template-columns: minmax(0, 1fr) 12ch 12ch minmax(24ch, 28%);
 	}
 	.columns {
 		height: var(--nais-space-40);
@@ -695,9 +786,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.numeric {
-		overflow: hidden;
 		white-space: nowrap;
-		text-overflow: ellipsis;
 	}
 	.identity {
 		display: flex;
@@ -733,7 +822,7 @@
 	}
 	.node-timing {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 8ch;
+		grid-template-columns: minmax(0, 1fr) 12ch;
 		gap: var(--nais-space-8);
 		align-items: center;
 	}
@@ -749,11 +838,8 @@
 		background: var(--muted-foreground);
 		border-radius: inherit;
 	}
-	.diagnostic .time-track > span {
+	.timing-finding .time-track > span {
 		background: var(--info);
-	}
-	.anomaly .time-track > span {
-		background: var(--warning);
 	}
 	.inspector-slot {
 		min-width: 0;
@@ -771,15 +857,6 @@
 		padding: var(--nais-space-8) var(--nais-space-16);
 		border-top: var(--sh-border-width) solid var(--border);
 		font-size: var(--sh-font-size-sm);
-	}
-	pre {
-		margin: 0;
-		padding: var(--nais-space-12);
-		font-family: var(--sh-font-family-mono);
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		background: var(--background-subtle);
-		border-radius: var(--nais-radius-4);
 	}
 	@container (min-width: 900px) {
 		.workspace {

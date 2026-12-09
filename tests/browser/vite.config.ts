@@ -17,7 +17,10 @@ export default defineConfig({
 		tailwindcss(),
 		svelte({
 			configFile: false,
-			compilerOptions: { runes: true, experimental: { async: true } }
+			compilerOptions: { experimental: { async: true } },
+			dynamicCompileOptions: ({ filename }) => ({
+				runes: filename.includes('/node_modules/') ? undefined : true
+			})
 		})
 	]
 });

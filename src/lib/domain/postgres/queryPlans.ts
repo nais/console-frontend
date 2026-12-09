@@ -99,6 +99,31 @@ function invalidPlan(): never {
 	throw new Error('The query plan has an unsupported structure or invalid values.');
 }
 
+function formatOriginalJson(source: string) {
+	const tokens = source.match(/"(?:\\.|[^"\\])*"|[{}[\],:]|[^\s{}[\],:]+/g)!;
+	let depth = 0;
+	return tokens
+		.map((token, index) => {
+			if (token === '{' || token === '[') {
+				depth++;
+				return (
+					token +
+					(tokens[index + 1] === (token === '{' ? '}' : ']') ? '' : `\n${'  '.repeat(depth)}`)
+				);
+			}
+			if (token === '}' || token === ']') {
+				depth--;
+				return (
+					(tokens[index - 1] === (token === '}' ? '{' : '[') ? '' : `\n${'  '.repeat(depth)}`) +
+					token
+				);
+			}
+			if (token === ',') return `,\n${'  '.repeat(depth)}`;
+			return token === ':' ? ': ' : token;
+		})
+		.join('');
+}
+
 export function parseQueryPlan(message: string): QueryPlanResult {
 	try {
 		const log: unknown = JSON.parse(message);
@@ -167,7 +192,7 @@ export function parseQueryPlan(message: string): QueryPlanResult {
 				user: metadata('user_name'),
 				raw: json,
 				warnings: [...warnings],
-				json: JSON.stringify(json, null, 2)
+				json: formatOriginalJson(match[2])
 			}
 		};
 	} catch (cause) {
@@ -193,5 +218,5 @@ export function queryPlansLogQuery(
 		workload: postgres,
 		container: 'postgres',
 		cluster: environmentCluster(environment, tenant)
-	})} |= "duration:" |= "plan:"`;
+	})} |~ \`"message"\\s*:\\s*"duration:\\s*\\d+(?:\\.\\d+)?\\s*ms\\s+plan:\``;
 }

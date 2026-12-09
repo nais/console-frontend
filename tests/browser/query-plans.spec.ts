@@ -42,11 +42,19 @@ test('execution inspection and return work by keyboard at a narrow viewport', as
 	await expect(scan).toBeFocused();
 	const inspector = page.getByRole('region', { name: 'Selected step: Index Scan' });
 	await expect(inspector).toBeVisible();
+	await expect(scan).toHaveAccessibleDescription(
+		/Actual rows per loop: 1\. Estimated rows per loop: 1\./
+	);
+	await expect(page.getByText('Inclusive time', { exact: true })).toBeHidden();
 	const box = (await inspector.boundingBox())!;
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(320);
 	await page.getByRole('button', { name: 'Close details', exact: true }).click();
 	await expect(scan).toBeFocused();
+	await page.getByRole('button', { name: 'Inspect Hash Join', exact: true }).click();
+	const buffers = page.getByRole('region', { name: 'Selected step: Hash Join' });
+	await buffers.getByRole('button', { name: 'Buffers and I/O', exact: true }).click();
+	await expect(buffers).toContainText('Shared buffer hits');
 	await page.getByRole('button', { name: 'Back to executions', exact: true }).click();
 	await expect(view).toBeFocused();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -67,6 +75,12 @@ test('diagnostic links reveal the correct branch and measured bars share a node-
 	const cards = await summaries.all();
 	expect(cards).toHaveLength(3);
 	await expect(cards[0]).toHaveAccessibleName('Measured time in Result');
+	await expect(cards[0]).toHaveAccessibleDescription(/1,102\.15 ms accumulated inclusive time/);
+	await expect(
+		page.getByRole('button', { name: 'Inspect Aggregate', exact: true })
+	).toHaveAccessibleDescription(
+		/Actual rows per loop: 100\. Estimated rows per loop: 20,000\. Accumulated inclusive time: 138 ms\..*200× over/s
+	);
 	await expect(tree.getByText('Inclusive time', { exact: true })).toBeVisible();
 	const firstCard = (await cards[0].boundingBox())!;
 	for (const card of cards) {
@@ -116,6 +130,89 @@ test('diagnostic links reveal the correct branch and measured bars share a node-
 	expect(mobile.x).toBeGreaterThanOrEqual(0);
 	expect(mobile.x + mobile.width).toBeLessThanOrEqual(320);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('timing remains readable and only timing observations highlight bars', async ({ page }) => {
+	await mockPlans(page, {
+		'Query Text': 'SELECT * FROM measurements',
+		Plan: {
+			'Node Type': 'Append',
+			Plans: [
+				{
+					'Node Type': 'Result',
+					'Parent Relationship': 'Member',
+					'Actual Loops': 1,
+					'Actual Total Time': 138.045678,
+					'Actual Rows': 1,
+					'Plan Rows': 1
+				},
+				{
+					'Node Type': 'Sort',
+					'Parent Relationship': 'Member',
+					'Actual Loops': 1,
+					'Actual Total Time': 12.345678,
+					'Actual Rows': 1234567890,
+					'Plan Rows': 1234567890,
+					'Sort Space Type': 'Disk',
+					'Sort Space Used': 8
+				}
+			]
+		}
+	});
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/tests/browser/query-plans.html');
+	await page.getByRole('button', { name: 'View plan', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Plan explorer', exact: true })).toBeVisible();
+	const result = page.getByRole('button', { name: 'Inspect Result', exact: true });
+	const sort = page.getByRole('button', { name: 'Inspect Sort', exact: true });
+	await expect(result).toHaveAccessibleDescription(/Accumulated inclusive time: 138\.046 ms/);
+	const colors = await Promise.all(
+		[result, sort].map((node) =>
+			node.locator('.time-track > span').evaluate((el) => getComputedStyle(el).backgroundColor)
+		)
+	);
+	expect(colors[0]).not.toBe(colors[1]);
+	for (const width of [1440, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const node of [result, sort]) {
+			for (const value of await node.locator('.numeric').all()) {
+				expect(await value.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+			}
+		}
+	}
+	await result.click();
+	const inspector = page.getByRole('region', { name: 'Selected step: Result' });
+	await inspector.getByRole('button', { name: 'Execution timing', exact: true }).click();
+	await expect(inspector).toContainText('138.045678');
+});
+
+test('SQL token colors remain distinct from plain text in light and dark themes', async ({
+	page
+}) => {
+	await mockPlans(page, {
+		'Query Text': "SELECT 'captured SQL', 42 -- comment",
+		Plan: { 'Node Type': 'Result' }
+	});
+	await page.goto('/tests/browser/query-plans.html');
+	await page.getByRole('button', { name: 'View plan', exact: true }).click();
+	await page.getByRole('button', { name: 'Full SQL', exact: true }).click();
+	for (const dark of [false, true]) {
+		await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), dark);
+		await page.setViewportSize({ width: dark ? 320 : 1440, height: 900 });
+		for (const selector of ['.sql-preview', '.sql-expanded']) {
+			const code = page.locator(selector);
+			const plain = await code.locator('.hljs').evaluate((el) => getComputedStyle(el).color);
+			const colors = await Promise.all(
+				['keyword', 'string', 'number'].map((token) =>
+					code.locator(`.hljs-${token}`).evaluate((el) => getComputedStyle(el).color)
+				)
+			);
+			expect(new Set(colors).size).toBe(3);
+			for (const color of colors) expect(color).not.toBe(plain);
+		}
+		const expanded = page.locator('.sql-expanded pre');
+		expect(await expanded.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+	}
 });
 
 test('all observations remain available beyond the three primary summaries and select their operation', async ({

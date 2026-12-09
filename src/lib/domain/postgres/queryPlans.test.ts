@@ -91,6 +91,43 @@ test('rejects excessively deep trees with a usable error instead of overflowing 
 
 test('uses the existing logical workload query scope and filters plan candidates in Loki', () => {
 	expect(queryPlansLogQuery('team', 'dev-gcp', 'nav', 'database')).toBe(
-		'{service_namespace="team",service_name="database",k8s_cluster_name="dev"} | k8s_container_name=~"^(?:postgres)$" |= "duration:" |= "plan:"'
+		'{service_namespace="team",service_name="database",k8s_cluster_name="dev"} | k8s_container_name=~"^(?:postgres)$" |~ `"message"\\s*:\\s*"duration:\\s*\\d+(?:\\.\\d+)?\\s*ms\\s+plan:`'
 	);
+});
+
+test('excludes ordinary SQL logs containing both filter words but retains truncated auto_explain candidates', () => {
+	const [, pattern] = queryPlansLogQuery('team', 'dev', 'nav', 'db').split(' |~ `');
+	const filter = new RegExp(pattern.slice(0, -1));
+	const ordinary = JSON.stringify({
+		logger: 'postgres',
+		record: { message: "duration: 1200 ms statement: SELECT 'duration:', 'plan:'" }
+	});
+	expect(filter.test(ordinary)).toBe(false);
+	expect(filter.test(queryPlanLog())).toBe(true);
+	expect(
+		filter.test('{"logger":"postgres","record":{"message":"duration: 1234.5 ms plan:\\n{')
+	).toBe(true);
+});
+
+test('formats the original plan document without rounding identifiers or losing unknown fields and execution metadata', () => {
+	const source =
+		'{"Query Text":"SELECT \\"braces {,} and spaces\\"","Query Identifier":-9223372036854775807,"Execution Time":138.045678,"Future":{"ids":[9223372036854775807,1.234567890123456789e+50],"empty":{},"list":[]},"Plan":{"Node Type":"Result","Actual Loops":1}}';
+	const result = parseQueryPlan(
+		JSON.stringify({
+			logger: 'postgres',
+			record: { message: `duration: 1500 ms plan:\n${source}` }
+		})
+	);
+	expect(result.error).toBeUndefined();
+	const exported = result.plan!.json;
+	expect(JSON.parse(exported)).toMatchObject({
+		'Query Text': 'SELECT "braces {,} and spaces"',
+		'Execution Time': 138.045678,
+		Future: { empty: {}, list: [] },
+		Plan: { 'Node Type': 'Result' }
+	});
+	expect(exported).toContain('"Query Identifier": -9223372036854775807');
+	expect(exported).toContain('      9223372036854775807,\n      1.234567890123456789e+50');
+	expect(exported).toContain('\n  "Execution Time": 138.045678,');
+	expect(exported).not.toContain('primaryFindings');
 });

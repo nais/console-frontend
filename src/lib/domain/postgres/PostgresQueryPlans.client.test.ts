@@ -10,9 +10,14 @@ vi.mock('#lib/domain/logs/loki.js', async (importOriginal) => ({
 
 let component: ReturnType<typeof PostgresQueryPlans> | undefined;
 const entry = { timestamp: '1796809566000000000', message: queryPlanLog(), labels: {} };
+const writeText = vi.fn();
+let clipboard: PropertyDescriptor | undefined;
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+	Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+	writeText.mockResolvedValue(undefined);
 	vi.mocked(fetchLogPage).mockResolvedValue({ entries: [entry], warnings: [] });
 });
 
@@ -20,6 +25,8 @@ afterEach(async () => {
 	if (component) await unmount(component);
 	component = undefined;
 	document.body.replaceChildren();
+	if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+	else Reflect.deleteProperty(navigator, 'clipboard');
 });
 
 async function renderPage(autoExplain = true) {
@@ -46,13 +53,13 @@ function button(text: string) {
 	return element;
 }
 
-test('opens a focused execution inspector and returns to the preserved list, retaining the raw log', async () => {
+test('opens a focused execution inspector and returns to the preserved list without raw-data viewers', async () => {
 	await renderPage();
 	expect(fetchLogPage).toHaveBeenCalledWith(
 		expect.objectContaining({
 			postgresId: 'opaque-postgres-id',
 			limit: 50,
-			query: expect.stringContaining('|= "duration:" |= "plan:"'),
+			query: expect.stringContaining('"message"\\s*:\\s*"duration:'),
 			signal: expect.any(AbortSignal)
 		})
 	);
@@ -61,8 +68,7 @@ test('opens a focused execution inspector and returns to the preserved list, ret
 	button('View plan').click();
 	flushSync();
 	expect(document.querySelector('table')).toBeNull();
-	expect(document.body.textContent).toContain('1,500.845 ms');
-	expect(document.body.textContent).toContain('-9223372036854775807');
+	expect(document.body.textContent).toContain('1.5 s');
 	expect(document.body.textContent).toContain('Hash Join');
 	expect(document.body.textContent).not.toContain('Actual Startup Time');
 	const scan = document.querySelector<HTMLButtonElement>(
@@ -72,7 +78,9 @@ test('opens a focused execution inspector and returns to the preserved list, ret
 	scan.click();
 	flushSync();
 	expect(document.body.textContent).toContain('Selected step: Index Scan');
-	expect(button('Original log')).toBeDefined();
+	expect(button('Copy plan as JSON')).toBeDefined();
+	expect(document.body.textContent).not.toContain('Raw execution data');
+	expect(document.body.textContent).not.toContain('Original log');
 	button('Back to executions').click();
 	await tick();
 	expect(document.body.textContent).not.toContain('Execution steps');
@@ -92,7 +100,36 @@ test('keeps historical plans available when logging is configured off and shows 
 	button('View log').click();
 	flushSync();
 	expect(document.body.textContent).toContain('may have been truncated');
-	expect(button('Original log')).toBeDefined();
+	button('Copy original log').click();
+	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('{"logger":"postgres","record":'));
+	await vi.waitFor(() => expect(button('Copied!')).toBeDefined());
+});
+
+test('copies the original plan document and reports clipboard failure and successful retry', async () => {
+	const document = {
+		...queryPlanDocument,
+		'Execution Time': 1500.845,
+		Future: { preserved: true }
+	};
+	vi.mocked(fetchLogPage).mockResolvedValue({
+		entries: [{ ...entry, message: queryPlanLog(document) }],
+		warnings: []
+	});
+	await renderPage();
+	button('View plan').click();
+	flushSync();
+	writeText.mockRejectedValueOnce(new Error('denied'));
+	button('Copy plan as JSON').click();
+	await vi.waitFor(() =>
+		expect(globalThis.document.querySelector('[role="alert"]')?.textContent).toContain(
+			'Could not copy'
+		)
+	);
+	button('Copy plan as JSON').click();
+	await vi.waitFor(() => expect(button('Copied!')).toBeDefined());
+	expect(JSON.parse(writeText.mock.calls[1][0])).toEqual(document);
+	expect(writeText.mock.calls[1][0]).toContain('\n  "Query Text":');
+	expect(globalThis.document.querySelector('[role="alert"]')).toBeNull();
 });
 
 test('paginates within a fixed range and clears old results when the time period changes', async () => {
