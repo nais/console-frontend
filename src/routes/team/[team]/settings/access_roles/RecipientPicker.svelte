@@ -9,8 +9,8 @@
 		type TeamAccessUsers$result
 	} from '$houdini';
 	import { onDestroy, tick } from 'svelte';
-	import { Alert, BodyShort, Button, Select, TextField } from '#lib/shadcn/ui/index.js';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
+	import { Alert, BodyShort, Button, Select } from '#lib/shadcn/ui/index.js';
+	import AssignmentCombobox from './AssignmentCombobox.svelte';
 	import type { AssignmentResult } from './assignment';
 	import {
 		grantAudienceLabel,
@@ -47,20 +47,34 @@
 	let accountTeam = $derived(team ? formData?.serviceAccountTeam || team : tenantScope);
 	let selectedName = $state('');
 	let confirmingChange = $state(false);
-	let teams = $state<string[]>([]);
+	let teamQuery = $state('');
+	let teamResults = $state.raw<{ slugs: string[]; next: string | null } | null>(null);
 	let teamErrors = $state.raw<{ message: string }[]>([]);
 	let teamLoading = $state(false);
+	let recipientOpen = $state(false);
 	const target = $derived({ team, callerID, recipientType, accountTeam });
 	const isUser = $derived(recipientType === 'user');
 	const audience = $derived(team ? undefined : tenantAudienceForRecipientType(recipientType));
 	const recipientLabel = $derived(isUser ? 'User name or email' : 'Service account name');
 	const recipientKind = $derived(isUser ? 'users' : 'service accounts');
-	const scopeReady = $derived(
-		isUser ||
-			accountTeam === team ||
-			accountTeam === tenantScope ||
-			teams.includes(accountTeam) ||
-			(!!formData?.recipientID && accountTeam === formData.serviceAccountTeam)
+	const scopeReady = $derived(isUser || !!accountTeam);
+	const teamOptions = $derived(
+		[
+			...new Set([
+				...(team ? [team, tenantScope] : [tenantScope]).filter((value) =>
+					value.toLowerCase().includes(teamQuery.trim().toLowerCase())
+				),
+				...(teamResults?.slugs ?? [])
+			])
+		].map((id) => ({ id, label: id }))
+	);
+	const teamAction = $derived(
+		teamErrors.length || teamResults?.next
+			? {
+					label: teamErrors.length ? 'Retry team search' : 'Load more teams',
+					run: () => startTeamSearch(teamQuery.trim(), teamResults?.next)
+				}
+			: undefined
 	);
 	type PickerQuery =
 		TeamAccessUsersStore | TeamAccessServiceAccountsStore | TeamAccessTeamServiceAccountsStore;
@@ -92,7 +106,30 @@
 	const loading = $derived(current?.loading ?? initial?.fetching ?? false);
 	const errors = $derived(current?.errors ?? initial?.errors);
 	const results = $derived(pickerOptions(current ? current.data : initial?.data));
-	const showResults = $derived(scopeReady && (!isUser || !!recipient.trim()));
+	const options = $derived(errors?.length ? [] : (results?.options ?? []));
+	const recipientOptions = $derived(
+		options.map(({ id, value, label }) => ({
+			id,
+			label: isUser && label ? `${label} · ${value}` : value
+		}))
+	);
+	const noAccounts = $derived(
+		!isUser &&
+			scopeReady &&
+			!current?.search &&
+			!loading &&
+			!errors?.length &&
+			results?.options.length === 0 &&
+			!results.pageInfo.hasNextPage
+	);
+	const recipientAction = $derived(
+		errors?.length || results?.pageInfo.hasNextPage
+			? {
+					label: `${errors?.length ? 'Retry' : 'Load more'} ${recipientKind}`,
+					run: () => startLookup(current?.search ?? '', { more: !errors?.length })
+				}
+			: undefined
+	);
 	type Option = { id: string; value: string; label: string };
 	let recipientTimer: ReturnType<typeof setTimeout>;
 	let teamTimer: ReturnType<typeof setTimeout>;
@@ -140,20 +177,29 @@
 		recipient = value;
 		if (match) {
 			void chooseRecipient(match);
-		} else if (!search) {
-			resetLookup();
-			if (!initial) startLookup('');
-		} else if (current?.search !== search) {
-			startLookup(search, { debounce: true });
+		} else {
+			recipientOpen = true;
+			if (!search) {
+				resetLookup();
+				if (!initial) startLookup('');
+			} else if (current?.search !== search) {
+				startLookup(search, { debounce: true });
+			}
 		}
 	}
 
 	async function chooseRecipient(option: Option) {
+		recipientOpen = false;
 		recipient = option.value;
 		selectedName = option.label;
 		resetLookup();
 		selectRecipient(option.id);
 		await focusField('change-recipient');
+	}
+
+	function chooseResult(id: string) {
+		const option = options.find((option) => option.id === id);
+		if (option) void chooseRecipient(option);
 	}
 
 	async function focusField(field: string) {
@@ -243,6 +289,7 @@
 			if (
 				search &&
 				isUser &&
+				recipientOpen &&
 				recipient.trim() === search &&
 				!lookup.errors.length &&
 				!recipientID
@@ -264,44 +311,75 @@
 		}
 	}
 
-	function changeTeam(value: string) {
-		accountTeam = value;
+	function changeScope(scope: string) {
+		accountTeam = scope;
+		recipientOpen = false;
 		recipient = '';
 		selectRecipient('');
 		resetLookup();
+		if (scope && !initial) startLookup('');
+	}
+
+	function resetTeamSearch() {
+		clearTimeout(teamTimer);
+		teamRequest++;
+		teamQuery = '';
+		teamResults = null;
 		teamErrors = [];
+		teamLoading = false;
+	}
+
+	function updateTeamQuery(value: string) {
+		changeScope('');
+		resetTeamSearch();
+		teamQuery = value;
+		if (value.trim()) startTeamSearch(value.trim(), null, true);
+	}
+
+	function chooseTeam(scope: string) {
+		resetTeamSearch();
+		changeScope(scope);
+	}
+
+	function startTeamSearch(query: string, after?: string | null, debounce = false) {
 		clearTimeout(teamTimer);
 		const request = ++teamRequest;
-		teamLoading = false;
-		if (scopeReady) {
-			if (!initial) startLookup('');
-			return;
-		}
 		teamLoading = true;
-		teamTimer = setTimeout(async () => {
-			try {
-				const result = await new TeamSwitcherSearchStore().fetch({
-					variables: { query: value },
-					policy: 'NetworkOnly'
-				});
-				if (request !== teamRequest) return;
-				teams = (result.data?.search.nodes ?? []).flatMap((node) =>
-					node.__typename === 'Team' ? [node.slug] : []
-				);
+		teamErrors = [];
+		if (debounce) {
+			teamTimer = setTimeout(() => void fetchTeams(request, query, after), 200);
+		} else {
+			void fetchTeams(request, query, after);
+		}
+	}
+
+	async function fetchTeams(request: number, query: string, after?: string | null) {
+		try {
+			const result = await new TeamSwitcherSearchStore().fetch({
+				variables: after ? { query, after } : { query },
+				policy: 'NetworkOnly'
+			});
+			if (request !== teamRequest) return;
+			if (result.errors?.length || !result.data) {
 				teamErrors = result.errors?.length
 					? result.errors
-					: !result.data
-						? [{ message: 'Teams could not be loaded. Try typing again.' }]
-						: [];
-			} catch (error) {
-				if (request !== teamRequest) return;
-				teamErrors = [
-					{ message: error instanceof Error ? error.message : 'Unable to search teams.' }
-				];
-			} finally {
-				if (request === teamRequest) teamLoading = false;
+					: [{ message: 'Teams could not be loaded. Try again.' }];
+				return;
 			}
-		}, 200);
+			const { nodes, pageInfo } = result.data.search;
+			const matches = nodes.flatMap((node) => (node.__typename === 'Team' ? [node.slug] : []));
+			teamResults = {
+				slugs: after ? [...(teamResults?.slugs ?? []), ...matches] : matches,
+				next: pageInfo.hasNextPage ? pageInfo.endCursor : null
+			};
+		} catch (error) {
+			if (request !== teamRequest) return;
+			teamErrors = [
+				{ message: error instanceof Error ? error.message : 'Unable to search teams.' }
+			];
+		} finally {
+			if (request === teamRequest) teamLoading = false;
+		}
 	}
 </script>
 
@@ -368,6 +446,7 @@
 		{disabled}
 		onchange={(event) => {
 			recipientType = event.currentTarget.value;
+			recipientOpen = false;
 			if (audience) {
 				const label = grantAudienceLabel(audience);
 				void chooseRecipient({ id: audience, value: label, label });
@@ -375,11 +454,11 @@
 			}
 			recipient = '';
 			resetLookup();
-			clearTimeout(teamTimer);
-			teamRequest++;
-			teamLoading = false;
-			teamErrors = [];
-			if (!isUser && !initial) startLookup('');
+			resetTeamSearch();
+			if (!isUser) {
+				accountTeam ||= team ?? tenantScope;
+				if (!initial) startLookup('');
+			}
 		}}
 	>
 		{#if !team}
@@ -391,85 +470,52 @@
 		<option value="service-account">Service account</option>
 	</Select>
 	{#if !isUser && team}
-		<TextField
+		<AssignmentCombobox
 			label="Service account team"
+			listLabel="Matching teams"
 			description="Choose a team or Tenant service accounts."
+			query={teamQuery || accountTeam}
 			value={accountTeam}
-			list={`${uid}-teams`}
+			options={teamOptions}
+			loading={teamLoading}
+			errors={teamErrors}
+			status={teamLoading
+				? 'Searching teams...'
+				: !teamErrors.length && !teamOptions.length
+					? 'No matching teams.'
+					: undefined}
+			action={teamAction}
 			{disabled}
-			autocomplete="off"
-			oninput={(event) => changeTeam(event.currentTarget.value)}
+			onquery={updateTeamQuery}
+			onselect={chooseTeam}
 		/>
-		<datalist id={`${uid}-teams`}>
-			<option value={team}>{team}</option>
-			<option value={tenantScope}>{tenantScope}</option>
-			{#each teams.filter((slug) => slug !== team) as slug (slug)}
-				<option value={slug}>{slug}</option>
-			{/each}
-		</datalist>
-		<GraphErrors errors={teamErrors} />
-		{#if teamLoading}<BodyShort role="status">Searching teams...</BodyShort>{/if}
 	{/if}
-	<TextField
+	<AssignmentCombobox
 		id={`${uid}-recipient-search`}
 		label={recipientLabel}
-		value={recipient}
-		disabled={disabled || !scopeReady}
-		autocomplete="off"
-		oninput={(event) => updateRecipient(event.currentTarget.value)}
+		listLabel={`Matching ${recipientKind}`}
+		description={!scopeReady
+			? 'Choose a team to see its service accounts.'
+			: noAccounts
+				? accountTeam === tenantScope
+					? 'No tenant service accounts available.'
+					: 'No service accounts available for this team.'
+				: undefined}
+		query={recipient}
+		options={recipientOptions}
+		bind:open={recipientOpen}
+		disabled={disabled || !scopeReady || noAccounts}
+		{loading}
+		{errors}
+		status={loading
+			? `${current?.search ? 'Searching' : 'Loading'} ${recipientKind}...`
+			: !errors?.length && results?.options.length === 0
+				? `No matching ${recipientKind}.`
+				: undefined}
+		action={recipientAction}
+		onquery={updateRecipient}
+		onselect={chooseResult}
 	/>
-	{#if showResults}
-		<GraphErrors {errors} />
-		{#if loading}
-			<BodyShort role="status">
-				{`${current?.search ? 'Searching' : 'Loading'} ${recipientKind}...`}
-			</BodyShort>
-		{:else if errors?.length}
-			<Button
-				type="button"
-				variant="secondary"
-				{disabled}
-				onclick={() => startLookup(current?.search ?? '')}
-			>
-				Retry {recipientKind}
-			</Button>
-		{:else if results && !results.options.length}
-			<BodyShort role="status">No matching {recipientKind}.</BodyShort>
-		{/if}
-		{#if results?.options.length && !errors?.length}
-			{#if !loading}
-				<BodyShort role="status" class="sr-only">
-					{results.options.length}
-					{results.options.length === 1 ? 'result' : 'results'} shown.
-				</BodyShort>
-			{/if}
-			<ul class="recipient-results" aria-label="Matching {recipientKind}">
-				{#each results.options as option (option.id)}
-					<li>
-						<Button
-							type="button"
-							variant="tertiary"
-							size="small"
-							disabled={disabled || loading}
-							onclick={() => chooseRecipient(option)}
-						>
-							{isUser && option.label ? `${option.label} · ${option.value}` : option.value}
-						</Button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-		{#if results?.pageInfo.hasNextPage && !errors?.length}
-			<Button
-				type="button"
-				variant="secondary"
-				disabled={disabled || loading}
-				onclick={() => startLookup(current?.search ?? '', { more: true })}
-			>
-				Load more {recipientKind}
-			</Button>
-		{/if}
-	{/if}
 {/if}
 
 <style>
@@ -487,18 +533,5 @@
 		border-radius: var(--nais-radius-8);
 		background: var(--card);
 		overflow-wrap: anywhere;
-	}
-	.recipient-results {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.recipient-results :global(button) {
-		max-width: 100%;
-		height: auto;
-		min-height: var(--nais-space-32);
-		white-space: normal;
-		overflow-wrap: anywhere;
-		text-align: start;
 	}
 </style>

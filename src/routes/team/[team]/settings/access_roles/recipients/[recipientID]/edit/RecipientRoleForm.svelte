@@ -6,7 +6,6 @@
 		BodyShort,
 		Button,
 		Heading,
-		Select,
 		Table,
 		Tag,
 		Tbody,
@@ -33,6 +32,7 @@
 	import RoleAssignmentEditor from '../../../RoleAssignmentEditor.svelte';
 	import RoleAssignmentInputs from '../../../RoleAssignmentInputs.svelte';
 	import RoleGrantPanel from '../../../RoleGrantPanel.svelte';
+	import RolePicker from '../../../RolePicker.svelte';
 	import { accessRolesPath, recipientRolesPath } from '../../../teamGrant';
 	import type { PageProps } from './$types';
 
@@ -440,20 +440,14 @@
 		</Button>
 	{/snippet}
 	{#if editingKey === null}
-		<Select
-			label="Choose a role"
+		<RolePicker
+			roles={available}
 			value={draft?.roleID ?? ''}
-			onchange={(event) => {
-				const { value } = event.currentTarget;
-				draft = available.some(({ id }) => id === value) ? newRoleAssignment(value) : null;
+			onselect={(id) => {
+				draft = available.some((role) => role.id === id) ? newRoleAssignment(id) : null;
 			}}
 			disabled={readOnly}
-		>
-			<option value="">Select a role</option>
-			{#each available as role (role.id)}
-				<option value={role.id}>{role.name}</option>
-			{/each}
-		</Select>
+		/>
 		{#if hasMoreRoles}
 			<Button
 				type="button"

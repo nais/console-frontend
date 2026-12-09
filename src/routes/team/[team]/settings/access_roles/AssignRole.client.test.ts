@@ -262,26 +262,42 @@ function submitButton() {
 function form() {
 	return document.querySelector('form')!;
 }
-function suggestions(label: string) {
-	return [
-		...document.getElementById(field(label).getAttribute('list')!)!.querySelectorAll('option')
-	].map((option) => ({ value: option.value, label: option.textContent }));
-}
 function matches(kind = 'users') {
-	return [...document.querySelectorAll(`ul[aria-label="Matching ${kind}"] button`)].map((button) =>
-		button.textContent?.trim()
+	return [...document.querySelectorAll(`[aria-label="Matching ${kind}"] [role="option"]`)].map(
+		(option) => option.getAttribute('aria-label')
 	);
+}
+function optionByName(label: string, scope: ParentNode = document) {
+	return [...scope.querySelectorAll('[role="option"]')].find(
+		(item) => item.getAttribute('aria-label') === label
+	);
+}
+async function selectMatch(label: string, scope?: ParentNode) {
+	const option = optionByName(label, scope)!;
+	for (const type of ['pointerdown', 'pointerup']) {
+		option.dispatchEvent(
+			new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse' })
+		);
+	}
+	await tick();
 }
 async function chooseUser() {
 	await input('User name or email', 'user@example.com');
-	await addRole('role-id');
+	await addRole('Valkey writer');
 }
 function dialog() {
 	return document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]')!;
 }
-async function addRole(id: string) {
+async function openRolePicker() {
+	const picker = field('Choose a role', dialog());
+	picker.focus();
+	await tick();
+	return picker;
+}
+async function addRole(label: string) {
 	await click('Add role', form());
-	await input('Choose a role', id, dialog());
+	await openRolePicker();
+	await selectMatch(label, dialog());
 	await click('Add to draft', dialog());
 }
 async function roleAction(name: string) {
@@ -370,7 +386,7 @@ test('a grant read error blocks saving until an explicit successful reload', asy
 	expect(submitButton().disabled).toBe(false);
 });
 
-test('starts with the recipient, then shows grouped roles and their descriptions before adding', async () => {
+test('groups roles and previews a permission search result without selecting it', async () => {
 	await renderForm(true, false, undefined, [
 		...roleNodes,
 		{
@@ -378,17 +394,38 @@ test('starts with the recipient, then shows grouped roles and their descriptions
 			id: 'future-role',
 			name: 'Metrics reader',
 			description: 'Read metrics.',
+			permissions: ['metrics.read'],
 			category: 'Observability'
 		}
 	]);
 	expect(form().textContent).not.toContain('Add role');
 	await input('User name or email', 'user@example.com');
 	await click('Add role', form());
-	const groups = [...dialog().querySelectorAll('optgroup')].map(({ label }) => label);
+	await openRolePicker();
+	const groups = [...dialog().querySelectorAll('[role="group"][aria-labelledby]')].map((group) =>
+		document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()
+	);
 	expect(groups).toEqual(['Resource access', 'Administration', 'Observability']);
-	await input('Choose a role', 'future-role', dialog());
-	expect(dialog().textContent).toContain('Read metrics.');
+
+	await input('Choose a role', 'metrics.read', dialog());
+	const option = optionByName('Metrics reader', dialog())!;
+	expect(dialog().querySelectorAll('[role="option"]')).toHaveLength(1);
+	option.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await tick();
+	expect(dialog().querySelector('.picker-preview')?.textContent).toContain('Read metrics.');
+	expect(document.getElementById(option.getAttribute('aria-describedby')!)?.textContent).toBe(
+		'Read metrics.'
+	);
+	expect(dialog().querySelector('[name="assignment.0.conditionMode"]')).toBeNull();
 	expect(new FormData(form()).get('roleID')).toBeNull();
+	await selectMatch('Metrics reader', dialog());
+	await input('Choose a role', 'Valkey', dialog());
+	const picker = field('Choose a role', dialog());
+	picker.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	await vi.waitFor(() => {
+		expect(picker.getAttribute('aria-expanded')).toBe('false');
+		expect(picker.value).toBe('Metrics reader');
+	});
 	await click('Add to draft', dialog());
 	expect(new FormData(form()).get('roleID')).toBe('future-role');
 	expect(submitButton().disabled).toBe(false);
@@ -410,10 +447,14 @@ test('adds a role from a later catalogue page without leaving the draft', async 
 	});
 	await chooseUser();
 	await click('Add role', form());
-	expect(dialog().querySelector('option[value="role-id"]')).toBeNull();
-	expect(dialog().querySelector('option[value="second-role"]')).toBeNull();
+	const picker = await openRolePicker();
+	expect(optionByName('Valkey writer', dialog())).toBeUndefined();
+	expect(optionByName('Application editor', dialog())).toBeUndefined();
+	picker.blur();
+	await tick();
 	await click('Load more available roles', dialog());
-	await input('Choose a role', 'second-role', dialog());
+	await openRolePicker();
+	await selectMatch('Application editor', dialog());
 	await click('Add to draft', dialog());
 	expect(new FormData(form()).getAll('roleID')).toEqual(['role-id', 'second-role']);
 });
@@ -470,8 +511,8 @@ test('searches names and partial emails on the server and clears a selection aft
 		policy: 'NetworkOnly',
 		variables: { filter: { search: '@somewhere' } }
 	});
-	await click('Remote Person · remote@somewhere.test');
-	await addRole('role-id');
+	await selectMatch('Remote Person · remote@somewhere.test');
+	await addRole('Valkey writer');
 	expect(new FormData(form()).get('recipientID')).toBe(remoteUser.id);
 	expect(submitButton().disabled).toBe(false);
 	await click('Change selection');
@@ -501,12 +542,45 @@ test('paginates the current user search instead of the original directory page',
 	await input('User name or email', 'Later');
 	expect(matches()).toEqual([]);
 	await vi.advanceTimersByTimeAsync(200);
+	const picker = field('User name or email');
+	picker.focus();
+	picker.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+	);
+	expect(document.activeElement?.textContent?.trim()).toBe('Load more users');
 	await click('Load more users');
 	expect(mocks.moreUsers).toHaveBeenCalledOnce();
+	expect(document.activeElement).toBe(picker);
 	expect(matches()).toEqual([
 		'Later Person · first@example.com',
 		'Later Example · later@example.com'
 	]);
+});
+
+test('dismisses the suggestions with Escape and selects a recipient with the keyboard', async () => {
+	await renderForm();
+	const picker = field('User name or email');
+	picker.focus();
+	await tick();
+	expect(picker.getAttribute('aria-expanded')).toBe('true');
+	expect(matches()).toEqual([
+		'Example User · user@example.com',
+		'Other Person · person@example.com'
+	]);
+
+	async function press(key: string) {
+		picker.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		await tick();
+	}
+	await press('Escape');
+	await vi.waitFor(() => expect(picker.getAttribute('aria-expanded')).toBe('false'));
+	expect(new FormData(form()).get('recipientID')).toBe('');
+
+	await press('ArrowDown');
+	await vi.waitFor(() => expect(picker.getAttribute('aria-activedescendant')).toBeTruthy());
+	await press('Enter');
+	expect(new FormData(form()).get('recipientID')).toBe('user-id');
+	expect(document.activeElement?.textContent?.trim()).toBe('Change selection');
 });
 
 test('ignores a stale user result that would select an obsolete email', async () => {
@@ -527,7 +601,7 @@ test('ignores a stale user result that would select an obsolete email', async ()
 test('stages per-role conditions and expiry separately and discards cancelled edits', async () => {
 	await renderForm(true, false, undefined, [...roleNodes, additionalRole]);
 	await chooseUser();
-	await addRole('second-role');
+	await addRole('Application editor');
 	await roleAction('Edit Valkey writer');
 	const valkey = dialog();
 	await input('Where it applies', 'guided', valkey);
@@ -575,10 +649,15 @@ test('denied roles cannot be added, and pending permissions invalidate approval'
 	const { access } = await renderForm();
 	await input('User name or email', 'user@example.com');
 	await click('Add role', form());
-	expect(dialog().querySelector<HTMLOptionElement>('option[value="admin-role"]')?.disabled).toBe(
-		true
-	);
-	await input('Choose a role', 'role-id', dialog());
+	await openRolePicker();
+	expect(
+		optionByName('Grant administrator (permission required)', dialog())?.getAttribute(
+			'aria-disabled'
+		)
+	).toBe('true');
+	await selectMatch('Grant administrator (permission required)', dialog());
+	expect(dialog().querySelector('[name="assignment.0.conditionMode"]')).toBeNull();
+	await selectMatch('Valkey writer', dialog());
 	await click('Add to draft', dialog());
 	access.update((value) => ({ ...value, fetching: true }));
 	flushSync();
@@ -588,7 +667,7 @@ test('denied roles cannot be added, and pending permissions invalidate approval'
 test('keeps form indices aligned after removal and cannot submit an empty draft', async () => {
 	await renderForm(true, false, undefined, [...roleNodes, additionalRole]);
 	await chooseUser();
-	await addRole('second-role');
+	await addRole('Application editor');
 	await roleAction('Edit Application editor');
 	const application = dialog();
 	await input('Where it applies', 'advanced', application);
@@ -616,7 +695,12 @@ test('browses from a team to its service accounts and searches account names', a
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	await renderForm();
 	mocks.teams.mockResolvedValueOnce({
-		data: { search: { nodes: [{ __typename: 'Team', slug: 'other-team' }] } },
+		data: {
+			search: {
+				nodes: [{ __typename: 'Team', slug: 'other-team' }],
+				pageInfo: { hasNextPage: false, endCursor: null }
+			}
+		},
 		errors: null
 	});
 	const remoteAccounts = {
@@ -637,10 +721,7 @@ test('browses from a team to its service accounts and searches account names', a
 	};
 	mocks.accounts
 		.mockResolvedValueOnce({ data: accounts, errors: null })
-		.mockResolvedValueOnce({
-			data: { team: { serviceAccounts: { edges: [], pageInfo } } },
-			errors: null
-		})
+		.mockResolvedValueOnce(remoteAccounts)
 		.mockResolvedValueOnce(remoteAccounts);
 	await input('Assign to', 'service-account');
 	await input('Service account name', 'AUTOMATION');
@@ -654,8 +735,13 @@ test('browses from a team to its service accounts and searches account names', a
 	expect(submitButton()).toBeNull();
 	await vi.advanceTimersByTimeAsync(200);
 	flushSync();
-	expect(suggestions('Service account team').map((option) => option.value)).toContain('other-team');
-	await input('Service account team', 'other-team');
+	expect(matches('teams')).toContain('other-team');
+	expect(mocks.accounts).not.toHaveBeenCalledWith(
+		expect.objectContaining({
+			variables: { team: 'other-team' }
+		})
+	);
+	await selectMatch('other-team');
 	expect(mocks.accounts).toHaveBeenCalledWith({
 		policy: 'NetworkOnly',
 		variables: { team: 'other-team' }
@@ -667,10 +753,63 @@ test('browses from a team to its service accounts and searches account names', a
 		variables: { team: 'other-team', filter: { search: 'deploy' } }
 	});
 	expect(matches('service accounts')).toEqual(['Deploy bot (other-team)']);
-	await click('Deploy bot (other-team)');
-	await addRole('role-id');
+	await selectMatch('Deploy bot (other-team)');
+	await addRole('Valkey writer');
 	expect(submitButton().disabled).toBe(false);
 	expect(new FormData(form()).get('recipientID')).toBe('other-account');
+});
+
+test('finds a team on a later search page even when it has no service accounts', async () => {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	await renderForm();
+	mocks.teams
+		.mockResolvedValueOnce({
+			data: {
+				search: {
+					nodes: [{ __typename: 'Team', slug: 'project-one' }],
+					pageInfo: { hasNextPage: true, endCursor: 'next-team' }
+				}
+			},
+			errors: null
+		})
+		.mockResolvedValueOnce({
+			data: {
+				search: {
+					nodes: [{ __typename: 'Team', slug: 'project-two' }],
+					pageInfo: { hasNextPage: false, endCursor: null }
+				}
+			},
+			errors: null
+		});
+	mocks.accounts.mockResolvedValueOnce({
+		data: {
+			team: { serviceAccounts: { edges: [], pageInfo: { ...pageInfo, hasNextPage: false } } }
+		},
+		errors: null
+	});
+	await input('Assign to', 'service-account');
+	await input('Service account team', 'project');
+	const accountField = field('Service account name');
+	expect(accountField.disabled).toBe(true);
+	await vi.advanceTimersByTimeAsync(200);
+	await click('Load more teams');
+	expect(mocks.teams).toHaveBeenLastCalledWith({
+		variables: { query: 'project', after: 'next-team' },
+		policy: 'NetworkOnly'
+	});
+	expect(matches('teams')).toEqual(['project-one', 'project-two']);
+	await selectMatch('project-two');
+
+	expect(mocks.accounts).toHaveBeenCalledExactlyOnceWith({
+		variables: { team: 'project-two' },
+		policy: 'NetworkOnly'
+	});
+	expect(field('Service account team').value).toBe('project-two');
+	expect(accountField.disabled).toBe(true);
+	expect(
+		document.getElementById(accountField.getAttribute('aria-describedby')!)?.textContent?.trim()
+	).toBe('No service accounts available for this team.');
+	expect(new FormData(form()).get('recipientID')).toBe('');
 });
 
 test('searches tenant accounts and ignores stale results after switching recipient types', async () => {
@@ -697,7 +836,9 @@ test('searches tenant accounts and ignores stale results after switching recipie
 		})
 		.mockReturnValueOnce(pending.promise);
 	await input('Assign to', 'service-account');
-	await input('Service account team', 'Tenant service accounts');
+	field('Service account team').focus();
+	await tick();
+	await selectMatch('Tenant service accounts');
 	await input('Service account name', 'deploy');
 	await vi.advanceTimersByTimeAsync(200);
 	expect(mocks.accounts).toHaveBeenLastCalledWith({
@@ -705,7 +846,7 @@ test('searches tenant accounts and ignores stale results after switching recipie
 		variables: { filter: { search: 'deploy' } }
 	});
 	expect(matches('service accounts')).toEqual(['Deploy bot (tenant)']);
-	await click('Deploy bot (tenant)');
+	await selectMatch('Deploy bot (tenant)');
 	expect(new FormData(form()).get('recipientID')).toBe('tenant-account');
 	await click('Change selection');
 	await input('Service account name', 'new search');
@@ -764,7 +905,8 @@ test('an incomplete label never becomes an unrestricted grant', async () => {
 	await renderForm();
 	await input('User name or email', 'user@example.com');
 	await click('Add role', form());
-	await input('Choose a role', 'role-id', dialog());
+	await openRolePicker();
+	await selectMatch('Valkey writer', dialog());
 	await input('Where it applies', 'guided', dialog());
 	await click('Add label match', dialog());
 	expect(

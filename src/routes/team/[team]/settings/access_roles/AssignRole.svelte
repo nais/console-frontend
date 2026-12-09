@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { tick, untrack } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
 	import type {
 		TeamAccessPermissionsStore,
 		TeamAccessRolesStore,
@@ -18,7 +17,6 @@
 		BodyShort,
 		Button,
 		Heading,
-		Select,
 		Table,
 		Tag,
 		Tbody,
@@ -40,6 +38,7 @@
 	import RoleAssignmentEditor from './RoleAssignmentEditor.svelte';
 	import RoleAssignmentInputs from './RoleAssignmentInputs.svelte';
 	import RoleGrantPanel from './RoleGrantPanel.svelte';
+	import RolePicker from './RolePicker.svelte';
 	import {
 		loadRecipientGrants,
 		loadTeamRecipientGrants,
@@ -102,14 +101,6 @@
 			? grantState
 			: null
 	);
-	const categoryLabels: Record<string, string> = {
-		TEAM_ACCESS: 'Team access',
-		RESOURCE_ACCESS: 'Resource access',
-		CREDENTIALS_AND_AUTOMATION: 'Credentials and automation',
-		ADMINISTRATION: 'Administration',
-		CUSTOM: 'Custom roles',
-		MANAGED_BY_NAIS: 'Managed by Nais'
-	};
 	type Role = TeamAccessRoles$result['accessRoles']['edges'][number]['node'];
 	const catalogue = $derived(
 		($TeamAccessRoles.data?.accessRoles.edges ?? [])
@@ -120,26 +111,6 @@
 	const available = $derived(
 		catalogue.filter(({ id }) => !assignments.some(({ roleID }) => roleID === id))
 	);
-	const roleGroups = $derived.by(() => {
-		const groups = new SvelteMap<string, Role[]>();
-		for (const role of available) {
-			const roles = groups.get(role.category) ?? [];
-			roles.push(role);
-			groups.set(role.category, roles);
-		}
-		const categories = Object.keys(categoryLabels);
-		const order = (category: string) => {
-			const index = categories.indexOf(category);
-			return index < 0 ? categories.length : index;
-		};
-		return [...groups]
-			.map(([category, roles]) => ({
-				category,
-				label: categoryLabels[category] ?? category,
-				roles
-			}))
-			.sort((a, b) => order(a.category) - order(b.category));
-	});
 	const environments = $derived(
 		$TeamAccessRoles.data && 'team' in $TeamAccessRoles.data
 			? $TeamAccessRoles.data.team.environments.map((entry) => entry.environment.name)
@@ -512,26 +483,15 @@
 		</Button>
 	{/snippet}
 	{#if !editing}
-		<Select
-			label="Choose a role"
+		<RolePicker
+			roles={available.map((role) => ({ ...role, disabled: !canAssign(role) }))}
 			value={draft?.roleID ?? ''}
 			disabled={!catalogueReady}
-			onchange={(event) => {
-				const role = available.find(({ id }) => id === event.currentTarget.value);
-				draft = role && canAssign(role) ? newRoleAssignment(role.id) : null;
+			onselect={(id) => {
+				const role = available.find((role) => role.id === id);
+				if (role && canAssign(role)) draft = newRoleAssignment(role.id);
 			}}
-		>
-			<option value="">Select a role</option>
-			{#each roleGroups as group (group.category)}
-				<optgroup label={group.label}>
-					{#each group.roles as role (role.id)}
-						<option value={role.id} disabled={!canAssign(role)}>
-							{role.name}{canAssign(role) ? '' : ' (permission required)'}
-						</option>
-					{/each}
-				</optgroup>
-			{/each}
-		</Select>
+		/>
 		{#if hasMoreRoles}
 			<Button
 				type="button"

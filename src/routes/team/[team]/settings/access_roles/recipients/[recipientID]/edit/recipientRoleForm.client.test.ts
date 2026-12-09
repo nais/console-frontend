@@ -160,11 +160,18 @@ test.each([
 
 		button(form, 'Assign role').click();
 		await tick();
-		const picker = dialog().querySelector('select')!;
+		const picker = dialog().querySelector<HTMLInputElement>('input[role="combobox"]')!;
+		picker.focus();
+		await tick();
 		if (recipient.__typename === 'Audience') {
-			expect(picker.querySelector('option[value="admin"]')).toBeNull();
+			expect(dialog().querySelector('[role="option"][aria-label="Managed role"]')).toBeNull();
 		}
-		selectValue(picker, 'viewer');
+		const option = dialog().querySelector('[role="option"][aria-label="Viewer"]')!;
+		for (const type of ['pointerdown', 'pointerup']) {
+			option.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse' })
+			);
+		}
 		await tick();
 		expect(new FormData(form).getAll('roleID')).toEqual(['editor']);
 		button(dialog(), 'Add to draft').click();
