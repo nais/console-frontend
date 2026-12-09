@@ -820,6 +820,93 @@ describe('Postgres management actions', () => {
 		);
 	});
 
+	describe('Postgres automatic query plan logging', () => {
+		test.each([true, false])('saves an explicit autoExplain=%s', async (autoExplain) => {
+			update.mutate.mockResolvedValue({
+				data: { updatePostgres: { postgres: { id: 'pg', autoExplain } } }
+			});
+			await expect(
+				updateActions.default(
+					updateEvent({
+						autoExplainPresent: 'true',
+						initialAutoExplain: String(!autoExplain),
+						...(autoExplain ? { autoExplain: 'on' } : {}),
+						cpu: '0.5',
+						memory: '1',
+						diskSize: '20',
+						highAvailability: 'on',
+						extensionsPresent: 'true',
+						extensions: ['pgcrypto', 'vector'],
+						backupRetentionDays: '14'
+					})
+				)
+			).rejects.toMatchObject({
+				status: 303,
+				location: '/team/test/dev/postgres/database'
+			});
+			expect(update.mutate).toHaveBeenCalledExactlyOnceWith(
+				{
+					input: {
+						name: 'database',
+						teamSlug: 'test',
+						environmentName: 'dev',
+						autoExplain,
+						cpu: '0.5',
+						memory: '1024Mi',
+						diskSize: '20Gi',
+						highAvailability: true,
+						extensions: ['pgcrypto', 'vector'],
+						backupRetentionDays: 14
+					}
+				},
+				expect.any(Object)
+			);
+		});
+
+		test.each([true, false, undefined])(
+			'preserves autoExplain when the submitted value is unchanged or absent: %s',
+			async (initialAutoExplain) => {
+				const current = await currentResources.fetch();
+				current.data.team.environment.postgres.autoExplain = !initialAutoExplain;
+				update.mutate.mockResolvedValue({ data: { updatePostgres: { postgres: { id: 'pg' } } } });
+				await expect(
+					updateActions.default(
+						updateEvent({
+							cpu: '0.5',
+							...(initialAutoExplain === undefined
+								? {}
+								: {
+										autoExplainPresent: 'true',
+										initialAutoExplain: String(initialAutoExplain),
+										...(initialAutoExplain ? { autoExplain: 'on' } : {})
+									})
+						})
+					)
+				).rejects.toMatchObject({ status: 303 });
+				expect(update.mutate).toHaveBeenCalledWith(
+					{ input: expect.objectContaining({ cpu: '0.5', autoExplain: undefined }) },
+					expect.any(Object)
+				);
+			}
+		);
+
+		test.each(['validation', 'API'])('retains explicit false after a %s error', async (failure) => {
+			update.mutate.mockResolvedValue({ errors: [{ message: 'Update failed.' }] });
+			const result = await updateActions.default(
+				updateEvent({
+					autoExplainPresent: 'true',
+					initialAutoExplain: 'true',
+					...(failure === 'validation' ? { cpu: '-1' } : {})
+				})
+			);
+			expect(result).toMatchObject({
+				status: 400,
+				data: { autoExplain: false, initialAutoExplain: true, error: expect.any(String) }
+			});
+			expect(update.mutate).toHaveBeenCalledTimes(failure === 'validation' ? 0 : 1);
+		});
+	});
+
 	describe('Postgres extension and version selection', () => {
 		const creationFields = { name: 'database', environment: 'dev', majorVersion: '18' };
 

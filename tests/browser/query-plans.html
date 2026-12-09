@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Query plans browser tests</title>
+	</head>
+	<body>
+		<main>
+			<h1>Postgres</h1>
+			<div id="app"></div>
+		</main>
+		<script type="module">
+			import { mount, tick } from 'svelte';
+			import PostgresQueryPlans from '../../src/lib/domain/postgres/PostgresQueryPlans.svelte';
+			import '../../src/styles/app.css';
+
+			mount(PostgresQueryPlans, {
+				target: document.getElementById('app'),
+				props: {
+					team: 'team',
+					environment: 'dev-gcp',
+					tenant: 'nav',
+					name: 'database',
+					postgresId: 'opaque-postgres-id',
+					autoExplain: true
+				}
+			});
+			await tick();
+			document.documentElement.dataset.ready = 'true';
+		</script>
+	</body>
+</html>

@@ -25,6 +25,7 @@ const mutation = graphql(`
 				id
 				name
 				highAvailability
+				autoExplain
 				backupRetentionDays
 				extensions
 				resources {
@@ -66,6 +67,10 @@ export const actions = {
 		const data = await event.request.formData();
 		const values = {
 			...postgresConfiguration(data),
+			autoExplain: data.has('autoExplainPresent') ? data.get('autoExplain') === 'on' : undefined,
+			initialAutoExplain: data.has('initialAutoExplain')
+				? data.get('initialAutoExplain') === 'true'
+				: undefined,
 			backupRetentionDays: formString(data, 'backupRetentionDays'),
 			extensions: formExtensions(data),
 			initialExtensions: formExtensions(data, 'initialExtensions')
@@ -115,6 +120,8 @@ export const actions = {
 					teamSlug: event.params.team,
 					environmentName: event.params.env,
 					...resourceInput(changes),
+					autoExplain:
+						values.autoExplain === values.initialAutoExplain ? undefined : values.autoExplain,
 					extensions,
 					backupRetentionDays
 				}

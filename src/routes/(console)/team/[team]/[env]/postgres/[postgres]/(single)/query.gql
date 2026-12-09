@@ -13,6 +13,7 @@ query PostgresOverview($team: Slug!, $env: String!, $name: String!) {
 				majorVersion
 				extensions
 				highAvailability
+				autoExplain
 				state
 				backupRetentionDays
 				earliestRestoreTime
