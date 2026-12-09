@@ -1,4 +1,4 @@
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { queryPlanDocument, queryPlanLog } from '../../../../tests/fixtures/queryPlan.js';
 import { fetchLogPage, type LogPage } from '#lib/domain/logs/loki.js';
 import PostgresQueryPlans from './PostgresQueryPlans.svelte';
@@ -46,7 +46,7 @@ function button(text: string) {
 	return element;
 }
 
-test('loads scoped plans and expands execution steps, preserving the raw log', async () => {
+test('opens a focused execution inspector and returns to the preserved list, retaining the raw log', async () => {
 	await renderPage();
 	expect(fetchLogPage).toHaveBeenCalledWith(
 		expect.objectContaining({
@@ -60,18 +60,25 @@ test('loads scoped plans and expands execution steps, preserving the raw log', a
 	expect(document.body.textContent).not.toContain('Execution steps');
 	button('View plan').click();
 	flushSync();
-	expect(button('Hide').getAttribute('aria-expanded')).toBe('true');
+	expect(document.querySelector('table')).toBeNull();
 	expect(document.body.textContent).toContain('1,500.845 ms');
 	expect(document.body.textContent).toContain('-9223372036854775807');
 	expect(document.body.textContent).toContain('Hash Join');
 	expect(document.body.textContent).not.toContain('Actual Startup Time');
-	button('Index Scan accounts accounts_pkey').click();
+	const scan = document.querySelector<HTMLButtonElement>(
+		'button[aria-label="Inspect Index Scan accounts accounts_pkey"]'
+	);
+	if (!scan) throw new Error('Missing Index Scan step.');
+	scan.click();
 	flushSync();
-	expect(document.body.textContent).toContain('Loops');
+	expect(document.body.textContent).toContain('Selected step: Index Scan');
 	expect(button('Original log')).toBeDefined();
-	button('Hide').click();
-	flushSync();
+	button('Back to executions').click();
+	await tick();
 	expect(document.body.textContent).not.toContain('Execution steps');
+	expect(document.querySelector('table')).not.toBeNull();
+	expect(document.body.textContent).toContain('1.5 s');
+	expect(document.activeElement).toBe(button('View plan'));
 });
 
 test('keeps historical plans available when logging is configured off and shows parsing errors', async () => {

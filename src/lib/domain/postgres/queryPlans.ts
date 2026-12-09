@@ -2,7 +2,10 @@ import { buildLokiLogQuery } from '#lib/utils/lokiLogQuery.js';
 import { environmentCluster } from '#lib/utils/environmentCluster.js';
 
 export type QueryPlanStep = {
+	id: string;
 	operation: string;
+	raw: Record<string, unknown>;
+	values: Partial<Record<QueryPlanMetric, number>>;
 	details: { label: string; value: string }[];
 	metrics: { label: string; value: number }[];
 	children: QueryPlanStep[];
@@ -16,11 +19,13 @@ export type QueryPlan = {
 	database?: string;
 	user?: string;
 	json: string;
+	raw: Record<string, unknown>;
+	warnings: string[];
 };
 
 export type QueryPlanResult = { plan: QueryPlan; error?: never } | { plan?: never; error: string };
 
-const metricFields = {
+export const metricFields = {
 	'Plan Rows': 'Estimated rows per loop',
 	'Actual Rows': 'Actual rows per loop',
 	'Actual Loops': 'Loops',
@@ -35,8 +40,29 @@ const metricFields = {
 	'Local Dirtied Blocks': 'Local blocks dirtied',
 	'Local Written Blocks': 'Local blocks written',
 	'Temp Read Blocks': 'Temporary blocks read',
-	'Temp Written Blocks': 'Temporary blocks written'
+	'Temp Written Blocks': 'Temporary blocks written',
+	'Rows Removed by Filter': 'Rows removed by filter per loop',
+	'Rows Removed by Join Filter': 'Rows removed by join filter per loop',
+	'Rows Removed by Index Recheck': 'Rows removed by index recheck per loop',
+	'Startup Cost': 'Startup cost',
+	'Total Cost': 'Total cost',
+	'Plan Width': 'Estimated row width (bytes)',
+	'Sort Space Used': 'Sort space used (kB)',
+	'Hash Batches': 'Hash batches',
+	'Original Hash Batches': 'Original hash batches',
+	'Peak Memory Usage': 'Peak memory usage (kB)',
+	'Disk Usage': 'Disk usage (kB)',
+	'Workers Planned': 'Workers planned',
+	'Workers Launched': 'Workers launched',
+	'I/O Read Time': 'I/O read time (ms)',
+	'I/O Write Time': 'I/O write time (ms)',
+	'Shared I/O Read Time': 'Shared I/O read time (ms)',
+	'Shared I/O Write Time': 'Shared I/O write time (ms)',
+	'Temp I/O Read Time': 'Temporary I/O read time (ms)',
+	'Temp I/O Write Time': 'Temporary I/O write time (ms)'
 };
+
+export type QueryPlanMetric = keyof typeof metricFields;
 
 const detailFields = {
 	'Join Type': 'Join type',
@@ -48,8 +74,23 @@ const detailFields = {
 	'Index Cond': 'Index condition',
 	'Hash Cond': 'Hash condition',
 	'Merge Cond': 'Merge condition',
-	'Join Filter': 'Join filter'
+	'Join Filter': 'Join filter',
+	'Recheck Cond': 'Recheck condition',
+	'Parent Relationship': 'Relationship',
+	'Subplan Name': 'Subplan',
+	'CTE Name': 'CTE',
+	'Function Name': 'Function',
+	Strategy: 'Strategy',
+	'Partial Mode': 'Partial mode',
+	'Sort Method': 'Sort method',
+	'Sort Space Type': 'Sort space',
+	'Sort Key': 'Sort keys',
+	'Group Key': 'Group keys'
 };
+
+export function queryPlanMetric(step: QueryPlanStep, field: QueryPlanMetric) {
+	return step.values[field];
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,12 +98,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invalidPlan(): never {
 	throw new Error('The query plan has an unsupported structure or invalid values.');
-}
-
-function optionalString(value: unknown): string | undefined {
-	if (value === undefined) return undefined;
-	if (typeof value !== 'string') invalidPlan();
-	return value;
 }
 
 export function parseQueryPlan(message: string): QueryPlanResult {
@@ -78,28 +113,54 @@ export function parseQueryPlan(message: string): QueryPlanResult {
 		const json: unknown = JSON.parse(match[2]);
 		if (!isRecord(json) || typeof json['Query Text'] !== 'string') invalidPlan();
 		let steps = 0;
-		function step(value: unknown, depth = 0): QueryPlanStep {
+		const warnings = new Set<string>();
+		function metadata(field: string) {
+			const value = record[field];
+			if (value === undefined || typeof value === 'string') return value;
+			warnings.add('Some execution metadata is invalid and was omitted. See the original log.');
+			return undefined;
+		}
+		function step(value: unknown, id = '0', depth = 0): QueryPlanStep {
 			if (depth > 64 || ++steps > 1000) {
 				throw new Error('This query plan is too large to display as a tree. Use the original log.');
 			}
 			if (!isRecord(value) || typeof value['Node Type'] !== 'string') invalidPlan();
 			const details = Object.entries(detailFields).flatMap(([field, label]) => {
-				const text = optionalString(value[field]);
-				return text === undefined ? [] : [{ label, value: text }];
+				const text = value[field];
+				if (text === undefined) return [];
+				if (typeof text === 'string') return [{ label, value: text }];
+				if (Array.isArray(text) && text.every((item) => typeof item === 'string')) {
+					return [{ label, value: text.join(', ') }];
+				}
+				warnings.add(
+					'Some optional fields are invalid and were excluded from analysis. The original values remain in the JSON.'
+				);
+				return [];
 			});
-			const metrics = Object.entries(metricFields).flatMap(([field, label]) => {
+			const values: QueryPlanStep['values'] = {};
+			for (const field of Object.keys(metricFields) as QueryPlanMetric[]) {
 				const number = value[field];
-				if (number === undefined) return [];
-				if (typeof number !== 'number' || !Number.isFinite(number) || number < 0) invalidPlan();
-				return [{ label, value: number }];
-			});
+				if (number === undefined) continue;
+				if (typeof number !== 'number' || !Number.isFinite(number) || number < 0) {
+					warnings.add(
+						'Some optional fields are invalid and were excluded from analysis. The original values remain in the JSON.'
+					);
+				} else values[field] = number;
+			}
+			const metrics = (Object.keys(values) as QueryPlanMetric[]).map((field) => ({
+				label: metricFields[field],
+				value: values[field]!
+			}));
 			const children = value.Plans;
 			if (children !== undefined && !Array.isArray(children)) invalidPlan();
 			return {
+				id,
 				operation: value['Node Type'],
+				raw: value,
+				values,
 				details,
 				metrics,
-				children: children?.map((child) => step(child, depth + 1)) ?? []
+				children: children?.map((child, index) => step(child, `${id}.${index}`, depth + 1)) ?? []
 			};
 		}
 		return {
@@ -107,9 +168,11 @@ export function parseQueryPlan(message: string): QueryPlanResult {
 				durationMs,
 				sql: json['Query Text'],
 				step: step(json.Plan),
-				queryId: optionalString(record.query_id),
-				database: optionalString(record.database_name),
-				user: optionalString(record.user_name),
+				queryId: metadata('query_id'),
+				database: metadata('database_name'),
+				user: metadata('user_name'),
+				raw: json,
+				warnings: [...warnings],
 				json: JSON.stringify(json, null, 2)
 			}
 		};

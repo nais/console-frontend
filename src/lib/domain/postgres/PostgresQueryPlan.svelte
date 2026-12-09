@@ -1,125 +1,686 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { BodyShort, CopyButton, Heading, ReadMore } from '#lib/shadcn/ui/index.js';
-	import type { QueryPlan, QueryPlanStep } from './queryPlans.js';
+	import { tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { Alert, BodyShort, Button, CopyButton, Heading, Tooltip } from '#lib/shadcn/ui/index.js';
+	import { ChevronDownIcon, ChevronRightIcon, InformationIcon } from '#lib/icons/index.js';
+	import type { QueryPlanStep, QueryPlan } from './queryPlans.js';
+	import {
+		analyzeQueryPlan,
+		formatPlanDuration,
+		formatPlanNumber as number,
+		type PlanFinding
+	} from './queryPlanAnalysis.js';
+	import PostgresPlanStepDetails from './PostgresPlanStepDetails.svelte';
 
 	let { plan }: { plan: QueryPlan } = $props();
 	const uid = $props.id();
+	let element: HTMLElement | undefined;
+	let analysis = $derived(analyzeQueryPlan(plan));
+	let selectedId = $state<string | undefined>(untrack(() => analysis.findings[0]?.nodeId));
+	let selected = $derived(selectedId ? analysis.byId.get(selectedId) : undefined);
+	let hasTimings = $derived(analysis.nodes.some((node) => node.accumulatedMs !== undefined));
+	let diagnostics = $derived(
+		new Map(analysis.findings.map((finding) => [finding.nodeId, finding]))
+	);
+	let sqlOpen = $state(false);
+	let planningMs = $derived(
+		typeof plan.raw['Planning Time'] === 'number' &&
+			Number.isFinite(plan.raw['Planning Time']) &&
+			plan.raw['Planning Time'] >= 0
+			? plan.raw['Planning Time']
+			: undefined
+	);
+	const collapsed = new SvelteSet(
+		untrack(() =>
+			analysis.nodes
+				.filter(
+					(node) =>
+						analysis.nodes.length > 20 &&
+						node.depth >= 3 &&
+						node.step.children.length &&
+						!selectedId?.startsWith(`${node.id}.`)
+				)
+				.map((node) => node.id)
+		)
+	);
+
+	function summary(finding: PlanFinding) {
+		const node = analysis.byId.get(finding.nodeId)!;
+		const values = node.step.values;
+		switch (finding.kind) {
+			case 'time':
+				return {
+					label: 'Measured time',
+					value: formatPlanDuration(node.accumulatedMs!),
+					evidence: `${formatPlanDuration(values['Actual Total Time']!)} / loop · ${number(values['Actual Loops']!)} loop${values['Actual Loops'] === 1 ? '' : 's'}`
+				};
+			case 'rows':
+				return {
+					label: 'Row estimation',
+					value: node.rowDifference!.label,
+					evidence: `${number(values['Actual Rows']!)} actual · ${number(values['Plan Rows']!)} estimated / loop`
+				};
+			case 'repeated':
+				return {
+					label: 'Repeated work',
+					value: `${number(values['Actual Loops']!)} loops`,
+					evidence: `${formatPlanDuration(node.accumulatedMs!)} inclusive time`
+				};
+			case 'spill': {
+				const space = values['Sort Space Used'] ?? values['Disk Usage'];
+				return {
+					label: 'Disk-backed work',
+					value: space === undefined ? 'Recorded' : `${number(space)} kB`,
+					evidence: 'Disk-backed work recorded'
+				};
+			}
+			case 'batches':
+				return {
+					label: 'Hash batches',
+					value: number(values['Hash Batches']!),
+					evidence: 'Multiple batches recorded'
+				};
+			case 'filter':
+				return {
+					label: 'Rows filtered / loop',
+					value: number(values['Rows Removed by Filter']!),
+					evidence: 'Recorded rows removed per loop'
+				};
+			case 'reads':
+				return {
+					label: 'Shared reads',
+					value: `${number(values['Shared Read Blocks']!)} blocks`,
+					evidence: 'Includes input operations'
+				};
+			case 'temp':
+				return {
+					label: 'Temporary writes',
+					value: `${number(values['Temp Written Blocks']!)} blocks`,
+					evidence: 'Recorded temporary block writes'
+				};
+		}
+	}
+	function toggle(step: QueryPlanStep) {
+		if (collapsed.has(step.id)) collapsed.delete(step.id);
+		else {
+			collapsed.add(step.id);
+			if (selectedId?.startsWith(`${step.id}.`)) selectedId = step.id;
+		}
+	}
+	function collapseAll() {
+		for (const node of analysis.nodes) if (node.step.children.length) collapsed.add(node.id);
+		selectedId = undefined;
+	}
+	async function reveal(id: string) {
+		let parent = analysis.byId.get(id)?.parentId;
+		while (parent) {
+			collapsed.delete(parent);
+			parent = analysis.byId.get(parent)?.parentId;
+		}
+		selectedId = id;
+		await tick();
+		element?.querySelector<HTMLButtonElement>(`[data-plan-node="${id}"]`)?.focus();
+	}
+	function closeDetails() {
+		const id = selectedId;
+		selectedId = undefined;
+		if (id) element?.querySelector<HTMLButtonElement>(`[data-plan-node="${id}"]`)?.focus();
+	}
 </script>
 
-{#snippet step(item: QueryPlanStep, depth: number)}
-	{let open = $state(untrack(() => depth === 0))}
-	{const title = $derived(
-		[
-			item.operation,
-			...item.details
-				.filter((detail) => detail.label === 'Table' || detail.label === 'Index')
-				.map((detail) => detail.value)
-		].join(' ')
-	)}
-	<ReadMore header={title} size="small" bind:open>
-		{#if open}
-			<div class="step">
-				<dl class="settings-list">
-					{#each item.details as detail (detail.label)}
-						<dt>{detail.label}</dt>
-						<dd><code>{detail.value}</code></dd>
-					{/each}
-					{#each item.metrics as metric (metric.label)}
-						<dt>{metric.label}</dt>
-						<dd>{metric.value.toLocaleString('en-GB', { maximumFractionDigits: 3 })}</dd>
-					{/each}
-				</dl>
-				{#if item.children.length}
-					<ul aria-label="Child steps">
-						{#each item.children as child, index (index)}
-							<li>{@render step(child, depth + 1)}</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
+{#snippet branch(step: QueryPlanStep)}
+	{const node = $derived(analysis.byId.get(step.id)!)}
+	{const finding = $derived(diagnostics.get(step.id))}
+	<li>
+		<div
+			class={[
+				'tree-row',
+				{
+					selected: selectedId === step.id,
+					diagnostic: finding !== undefined,
+					anomaly: finding?.anomaly
+				}
+			]}
+		>
+			{#if node.depth > 0}
+				<span
+					class="connector"
+					style:left="calc(var(--nais-space-12) * {Math.min(node.depth, 6)} - var(--nais-space-6))"
+					aria-hidden="true"
+				></span>
+			{/if}
+			{#if step.children.length}
+				<span
+					class="disclosure"
+					style:left="calc(var(--nais-space-12) * {Math.min(node.depth, 6)})"
+				>
+					<Button
+						variant="tertiary-neutral"
+						size="xsmall"
+						icon={collapsed.has(step.id) ? ChevronRightIcon : ChevronDownIcon}
+						aria-label="{collapsed.has(step.id)
+							? 'Expand'
+							: 'Collapse'} input steps for {node.title}"
+						aria-expanded={!collapsed.has(step.id)}
+						aria-controls={collapsed.has(step.id) ? undefined : `${uid}-children-${step.id}`}
+						onclick={() => toggle(step)}
+					/>
+				</span>
+			{/if}
+			<Button
+				class="step-select"
+				variant="tertiary-neutral"
+				size="xsmall"
+				data-plan-node={step.id}
+				aria-label="Inspect {node.title}"
+				aria-pressed={selectedId === step.id}
+				aria-controls="{uid}-details"
+				onclick={() => (selectedId = step.id)}
+			>
+				<span class={['step-content', { timed: hasTimings }]}>
+					<span
+						class="identity"
+						style:padding-left="calc(var(--nais-space-12) * {Math.min(node.depth, 6)})"
+						title={[node.title, node.relationship, node.context, node.rowDifference?.label]
+							.filter(Boolean)
+							.join(' · ')}
+					>
+						{#if finding}<InformationIcon
+								class="diagnostic-marker"
+								aria-label={finding.title}
+							/>{/if}
+						<span class="operation">{step.operation}</span>
+						{#if node.relationship && !['Outer', 'Inner'].includes(node.relationship)}
+							<span class="relationship">{node.relationship}</span>
+						{/if}
+						{#if node.depth > 6}<span>Level {node.depth + 1}</span>{/if}
+						{#if step.values['Actual Loops'] === 0}<span>Never executed</span>{/if}
+						{#if node.rowDifference}<span class="difference">{node.rowDifference.label}</span>{/if}
+						{#if node.context}<span class="context">{node.context}</span>{/if}
+					</span>
+					<span class="numeric">
+						<span class="sr-only">Actual rows per loop: </span>{step.values['Actual Rows'] ===
+						undefined
+							? '—'
+							: number(step.values['Actual Rows'])}
+					</span>
+					<span class="numeric">
+						<span class="sr-only">Estimated rows per loop: </span>{step.values['Plan Rows'] ===
+						undefined
+							? '—'
+							: number(step.values['Plan Rows'])}
+					</span>
+					{#if hasTimings}
+						<span class="node-timing">
+							<span class="time-track" aria-hidden="true">
+								{#if node.accumulatedMs !== undefined && analysis.maxTime > 0}
+									<span style:width="{(node.accumulatedMs / analysis.maxTime) * 100}%"></span>
+								{/if}
+							</span>
+							<span class="numeric">
+								<span class="sr-only">Accumulated inclusive time: </span>{node.accumulatedMs ===
+								undefined
+									? '—'
+									: formatPlanDuration(node.accumulatedMs)}
+							</span>
+						</span>
+					{/if}
+				</span>
+			</Button>
+		</div>
+		{#if step.children.length && !collapsed.has(step.id)}
+			<ul id="{uid}-children-{step.id}" aria-label="Input steps for {node.title}">
+				{#each step.children as child (child.id)}{@render branch(child)}{/each}
+			</ul>
 		{/if}
-	</ReadMore>
+	</li>
 {/snippet}
 
-<section class="plan" aria-labelledby="{uid}-heading">
-	<Heading as="h3" size="small" id="{uid}-heading">Query plan</Heading>
-	<dl class="settings-list">
-		<dt>Total duration</dt>
-		<dd>{plan.durationMs.toLocaleString('en-GB', { maximumFractionDigits: 3 })} ms</dd>
-		{#if plan.database !== undefined}
-			<dt>Database</dt>
-			<dd>{plan.database}</dd>
-		{/if}
-		{#if plan.user !== undefined}
-			<dt>User</dt>
-			<dd>{plan.user}</dd>
-		{/if}
-		{#if plan.queryId !== undefined}
-			<dt>Query ID</dt>
-			<dd><code>{plan.queryId}</code></dd>
-		{/if}
-	</dl>
-	<div class="query-header">
-		<Heading as="h4" size="xsmall">SQL</Heading>
-		<CopyButton copyText={plan.sql} text="Copy SQL" size="xsmall" />
+<section class="plan" bind:this={element} aria-labelledby="{uid}-heading">
+	<header class="execution-header">
+		<div>
+			<Heading as="h2" size="medium" id="{uid}-heading">Execution plan</Heading>
+			<p class="execution-meta">
+				{analysis.nodes.length} operations
+				{#if plan.step.values['Actual Rows'] !== undefined}
+					· {number(plan.step.values['Actual Rows'])} output rows{plan.step.values[
+						'Actual Loops'
+					] === 1
+						? ''
+						: ' / loop'}{/if}
+				{#if planningMs !== undefined}
+					· Planning {formatPlanDuration(planningMs)}{/if}
+			</p>
+		</div>
+		<div class="logged-duration">
+			<strong title={formatPlanDuration(plan.durationMs, true)}>
+				{formatPlanDuration(plan.durationMs)}
+			</strong>
+			<span>Logged duration</span>
+		</div>
+	</header>
+	<div class="sql-box">
+		<p class="sql-preview">{plan.sql}</p>
+		<div class="sql-actions">
+			<CopyButton copyText={plan.sql} text="Copy" aria-label="Copy SQL" size="xsmall" />
+			<Button
+				variant="tertiary"
+				size="xsmall"
+				aria-label="Full SQL"
+				aria-expanded={sqlOpen}
+				aria-controls="{uid}-sql"
+				onclick={() => (sqlOpen = !sqlOpen)}
+			>
+				{sqlOpen ? 'Collapse' : 'Expand'}
+			</Button>
+		</div>
+		{#if sqlOpen}<pre id="{uid}-sql">{plan.sql}</pre>{/if}
 	</div>
-	<pre>{plan.sql}</pre>
-	<Heading as="h4" size="xsmall">Execution steps</Heading>
-	<BodyShort size="small">
-		Rows and step timings are per loop. Parent timings include child steps and must not be added
-		together. Missing measurements are not shown.
-	</BodyShort>
-	<div class="tree">
-		{@render step(plan.step, 0)}
-	</div>
-	<ReadMore header="Plan JSON" size="small">
-		<CopyButton copyText={plan.json} text="Copy plan JSON" size="xsmall" />
-		<pre>{plan.json}</pre>
-	</ReadMore>
+	{#each plan.warnings as warning (warning)}<Alert variant="warning">{warning}</Alert>{/each}
+	{#if analysis.findings.length}
+		<div class="diagnostic-summaries" role="group" aria-label="Diagnostic summaries">
+			{#each analysis.findings as finding (finding.id)}
+				{const card = $derived(summary(finding))}
+				<Tooltip content={finding.description}>
+					{#snippet children({ props })}
+						<Button
+							{...props}
+							class="diagnostic-summary"
+							variant="secondary"
+							aria-label={finding.title}
+							aria-pressed={selectedId === finding.nodeId}
+							onclick={() => void reveal(finding.nodeId)}
+						>
+							<span class={['summary-content', { anomaly: finding.anomaly }]}>
+								<span class="summary-label">{card.label}</span>
+								<strong class="summary-value">{card.value}</strong>
+								<span class="summary-operation">
+									{analysis.byId.get(finding.nodeId)!.step.operation}
+								</span>
+								<span class="summary-evidence">{card.evidence}</span>
+							</span>
+						</Button>
+					{/snippet}
+				</Tooltip>
+			{/each}
+		</div>
+	{:else}
+		<BodyShort size="small">
+			No observations matched the available measurements. This is not a health assessment.
+		</BodyShort>
+	{/if}
+	<section class="execution-workspace" aria-labelledby="{uid}-steps">
+		<div class="workspace-toolbar">
+			<Heading as="h3" size="small" id="{uid}-steps">Execution plan</Heading>
+			<div class="tree-controls">
+				<Button variant="tertiary" size="xsmall" onclick={() => collapsed.clear()}>
+					Expand all
+				</Button>
+				<Button variant="tertiary" size="xsmall" onclick={collapseAll}>Collapse all</Button>
+			</div>
+		</div>
+		<div class="workspace">
+			<div class="tree-scroll" role="region" aria-label="Execution plan tree">
+				<div class={['tree-content', { timed: hasTimings }]}>
+					<div class={['columns', { timed: hasTimings }]} aria-hidden="true">
+						<span>Operation</span><span>Rows</span><span>Est.</span>{#if hasTimings}<span>
+								Time × loops
+							</span>{/if}
+					</div>
+					<ul class="tree" aria-labelledby="{uid}-steps">{@render branch(plan.step)}</ul>
+				</div>
+			</div>
+			<div class="inspector-slot" id="{uid}-details">
+				{#if selected}
+					{#key selected.id}<PostgresPlanStepDetails node={selected} onclose={closeDetails} />{/key}
+				{:else}
+					<p class="inspector-empty">Select an operation to inspect its measurements.</p>
+				{/if}
+			</div>
+		</div>
+		<footer class="workspace-footer">
+			<p>
+				{hasTimings
+					? 'Inclusive time × loops. Node timings overlap.'
+					: 'Per-step timing was not recorded with loop counts.'} Rows are per loop.
+			</p>
+			<Tooltip
+				content="Timing bars show accumulated inclusive node time (time per loop × loops), relative to the largest recorded node total. They are not self time or percentages of statement duration. Parent and child measurements overlap; parallel work may run concurrently. Rows are emitted rows, not rows scanned. The tree shows input relationships, not execution order."
+			>
+				{#snippet children({ props })}
+					<Button
+						{...props}
+						variant="tertiary"
+						size="xsmall"
+						icon={InformationIcon}
+						aria-label="About plan measurements"
+					/>
+				{/snippet}
+			</Tooltip>
+		</footer>
+	</section>
 </section>
 
 <style>
-	.plan,
-	.step {
+	.plan {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--nais-space-16);
 		min-width: 0;
+		container-type: inline-size;
 		color: var(--foreground);
 	}
-
-	.query-header {
+	p {
+		margin: 0;
+	}
+	.execution-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: var(--nais-space-16);
+	}
+	.execution-meta {
+		margin-top: var(--nais-space-4);
+		font-size: var(--sh-font-size-sm);
+	}
+	.logged-duration {
+		display: grid;
+		text-align: right;
+		flex-shrink: 0;
+		font-size: var(--sh-font-size-sm);
+	}
+	.logged-duration strong {
+		font-size: var(--sh-font-size-title);
+		line-height: var(--sh-font-line-height-heading-medium);
+		font-weight: var(--sh-font-weight-semibold);
+		font-variant-numeric: tabular-nums;
+	}
+	.sql-box {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--nais-space-8);
+		align-items: center;
+		border: var(--sh-border-width) solid var(--border);
+		background: var(--card);
+		padding: var(--nais-space-8) var(--nais-space-12);
+		border-radius: var(--nais-radius-8);
+	}
+	.sql-preview {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-size: var(--sh-font-size-sm);
+	}
+	.sql-actions,
+	.tree-controls {
+		display: flex;
+		align-items: center;
+		gap: var(--nais-space-8);
+	}
+	.sql-box pre {
+		grid-column: 1 / -1;
+	}
+	.diagnostic-summaries {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--nais-space-64) * 3)), 1fr));
+		gap: var(--nais-space-12);
+	}
+	.diagnostic-summaries :global(.sh-tooltip-anchor) {
+		min-width: 0;
+	}
+	.diagnostic-summaries :global(.diagnostic-summary) {
+		width: 100%;
+		height: calc(var(--nais-space-64) + var(--nais-space-48));
+		padding: var(--nais-space-8) var(--nais-space-16);
+		border-color: var(--border);
+		box-shadow: none;
+		text-align: left;
+		color: var(--foreground);
+	}
+	.diagnostic-summaries :global(.diagnostic-summary .sh-ui-btn__label) {
+		width: 100%;
+		min-width: 0;
+	}
+	.summary-content {
+		display: grid;
+		gap: var(--nais-space-2);
+		width: 100%;
+		min-width: 0;
+		line-height: var(--sh-font-line-height-compact);
+		font-weight: var(--sh-font-weight-regular);
+	}
+	.summary-value {
+		font-size: var(--sh-font-size-xl);
+		line-height: var(--sh-font-line-height-heading-medium);
+		font-weight: var(--sh-font-weight-semibold);
+	}
+	.summary-content.anomaly .summary-value {
+		color: var(--warning);
+	}
+	.summary-operation {
+		font-weight: var(--sh-font-weight-semibold);
+	}
+	.summary-content > span,
+	.summary-value {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.summary-evidence {
+		font-size: var(--sh-font-size-sm);
+	}
+	.execution-workspace {
+		border: var(--sh-border-width) solid var(--border-strong);
+		border-radius: var(--nais-radius-8);
+		overflow: hidden;
+		background: var(--card);
+	}
+	.workspace-toolbar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--nais-space-8);
+		padding: var(--nais-space-8) var(--nais-space-16);
+		border-bottom: var(--sh-border-width) solid var(--border);
+	}
+	.workspace {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: stretch;
+	}
+	.tree-scroll {
+		min-width: 0;
+		overflow: auto;
+		max-height: calc(var(--nais-space-64) * 8);
+		contain: inline-size;
+	}
+	.tree-content {
+		min-width: calc(var(--nais-space-64) * 7);
+	}
+	.tree-content.timed {
+		min-width: calc(var(--nais-space-64) * 9);
+	}
+	.tree,
+	.tree ul {
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+	.tree-row {
+		position: relative;
+		border-left: var(--nais-space-2) solid transparent;
+	}
+	.disclosure {
+		position: absolute;
+		z-index: 1;
+		top: var(--nais-space-4);
+	}
+	.tree-row.selected {
+		background: var(--info-muted);
+		border-left-color: var(--info);
+	}
+	.tree-row.diagnostic:not(.selected) {
+		background: var(--background-subtle);
+	}
+	.connector {
+		position: absolute;
+		top: 0;
+		height: 50%;
+		width: var(--nais-space-6);
+		border-left: var(--sh-border-width) solid var(--border-strong);
+		border-bottom: var(--sh-border-width) solid var(--border-strong);
+	}
+	.tree-row :global(.step-select) {
+		width: 100%;
+		min-width: 0;
+		height: var(--nais-space-40);
+		padding: var(--nais-space-4) var(--nais-space-8) var(--nais-space-4) var(--nais-space-32);
+		color: var(--foreground);
+		text-align: left;
+	}
+	.tree-row :global(.step-select .sh-ui-btn__label) {
+		width: 100%;
+		min-width: 0;
+	}
+	.step-content,
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 8ch 8ch;
+		align-items: center;
+		gap: var(--nais-space-12);
+		font-size: var(--sh-font-size-sm);
+	}
+	.step-content {
+		width: 100%;
+	}
+	.step-content.timed,
+	.columns.timed {
+		grid-template-columns: minmax(0, 1fr) 8ch 8ch minmax(18ch, 24%);
+	}
+	.columns {
+		height: var(--nais-space-40);
+		padding: 0 var(--nais-space-8) 0 var(--nais-space-36);
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		background: var(--background-subtle);
+		border-bottom: var(--sh-border-width) solid var(--border);
+	}
+	.columns span:not(:first-child),
+	.numeric {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.numeric {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.identity {
+		display: flex;
+		gap: var(--nais-space-6);
+		align-items: center;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.operation {
+		font-weight: var(--sh-font-weight-semibold);
+		flex-shrink: 0;
+	}
+	.context {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.relationship,
+	.difference {
+		flex-shrink: 0;
+	}
+	.difference {
+		color: var(--warning);
+	}
+	.identity :global(.diagnostic-marker) {
+		width: var(--nais-space-14);
+		height: var(--nais-space-14);
+		flex-shrink: 0;
+		color: var(--info);
+	}
+	.anomaly .identity :global(.diagnostic-marker) {
+		color: var(--warning);
+	}
+	.node-timing {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 8ch;
+		gap: var(--nais-space-8);
+		align-items: center;
+	}
+	.time-track {
+		display: block;
+		height: var(--nais-space-4);
+		background: var(--secondary);
+		border-radius: var(--nais-radius-4);
+	}
+	.time-track > span {
+		display: block;
+		height: 100%;
+		background: var(--muted-foreground);
+		border-radius: inherit;
+	}
+	.diagnostic .time-track > span {
+		background: var(--info);
+	}
+	.anomaly .time-track > span {
+		background: var(--warning);
+	}
+	.inspector-slot {
+		min-width: 0;
+		border-top: var(--sh-border-width) solid var(--border);
+	}
+	.inspector-empty {
+		padding: var(--nais-space-24) var(--nais-space-16);
+		font-size: var(--sh-font-size-sm);
+	}
+	.workspace-footer {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--nais-space-8);
-		flex-wrap: wrap;
+		padding: var(--nais-space-8) var(--nais-space-16);
+		border-top: var(--sh-border-width) solid var(--border);
+		font-size: var(--sh-font-size-sm);
 	}
-
-	pre,
-	code {
-		font-family: var(--sh-font-family-mono);
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-
 	pre {
 		margin: 0;
 		padding: var(--nais-space-12);
+		font-family: var(--sh-font-family-mono);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 		background: var(--background-subtle);
-		border-radius: var(--nais-radius-8);
+		border-radius: var(--nais-radius-4);
 	}
-
-	ul {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		display: grid;
-		gap: var(--nais-space-8);
+	@container (min-width: 900px) {
+		.workspace {
+			grid-template-columns: minmax(0, 1fr) clamp(
+					calc(var(--nais-space-64) * 4 + var(--nais-space-24)),
+					30%,
+					calc(var(--nais-space-64) * 5 + var(--nais-space-20))
+				);
+		}
+		.inspector-slot {
+			border-top: 0;
+			border-left: var(--sh-border-width) solid var(--border);
+		}
 	}
-
-	.tree {
-		overflow-x: auto;
+	@container (max-width: 500px) {
+		.execution-header {
+			align-items: start;
+		}
+		.logged-duration strong {
+			font-size: var(--sh-font-size-xl);
+		}
+		.diagnostic-summaries {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

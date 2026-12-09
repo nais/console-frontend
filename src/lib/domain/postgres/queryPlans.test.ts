@@ -49,10 +49,39 @@ test.each([
 	'{"logger":"postgres","record":',
 	JSON.stringify({ logger: 'postgres', record: { message: 'duration: 1000 ms plan:\n{' } }),
 	queryPlanLog({ 'Query Text': 'select 1', Plan: { 'Node Type': 'Result', Plans: {} } }),
-	queryPlanLog({ 'Query Text': 'select 1', Plan: { 'Node Type': 'Result', 'Actual Rows': -1 } }),
 	JSON.stringify({ logger: 'postgres', record: { message: 'ordinary log' } })
 ])('reports incomplete or unsupported logs explicitly', (message) => {
 	expect(parseQueryPlan(message)).toEqual({ error: expect.any(String) });
+});
+
+test('preserves unknown fields and excludes malformed optional instrumentation with an explicit warning', () => {
+	const result = parseQueryPlan(
+		queryPlanLog({
+			'Query Text': 'SELECT 1',
+			Plan: {
+				'Node Type': 'Future Scan',
+				'Actual Rows': -1,
+				'Actual Total Time': 'invalid',
+				Filter: {},
+				Future: { count: 42 }
+			}
+		})
+	);
+	expect(result.plan?.warnings).toHaveLength(1);
+	expect(result.plan?.step.values['Actual Rows']).toBeUndefined();
+	expect(result.plan?.step.raw.Future).toEqual({ count: 42 });
+	expect(result.plan?.json).toContain('"Actual Rows": -1');
+});
+
+test('malformed optional execution metadata does not hide a valid plan or coerce a numeric query ID', () => {
+	const log = JSON.parse(queryPlanLog());
+	log.record.query_id = 123;
+	const result = parseQueryPlan(JSON.stringify(log));
+	expect(result.plan?.step.operation).toBe('Hash Join');
+	expect(result.plan?.queryId).toBeUndefined();
+	expect(result.plan?.warnings).toContain(
+		'Some execution metadata is invalid and was omitted. See the original log.'
+	);
 });
 
 test('rejects excessively deep trees with a usable error instead of overflowing the renderer', () => {
