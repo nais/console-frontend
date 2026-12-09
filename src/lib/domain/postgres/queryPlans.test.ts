@@ -16,13 +16,13 @@ test('reads nested CNPG auto_explain JSON without inventing timings or losing qu
 				{ operation: 'Seq Scan', details: [{ label: 'Table', value: 'orders' }] },
 				{
 					operation: 'Index Scan',
-					metrics: expect.arrayContaining([{ label: 'Loops', value: 6 }])
+					values: { 'Actual Loops': 6 }
 				}
 			]
 		}
 	});
-	expect(result.plan?.step.metrics).toContainEqual({ label: 'Shared buffer hits', value: 0 });
-	expect(result.plan?.step.metrics.some((metric) => metric.label.includes('time'))).toBe(false);
+	expect(result.plan?.step.values['Shared Hit Blocks']).toBe(0);
+	expect(result.plan?.step.values['Actual Total Time']).toBeUndefined();
 	expect(JSON.parse(result.plan!.json)).toEqual(queryPlanDocument);
 });
 
@@ -39,10 +39,7 @@ test('reads the single Result step format and optional per-loop timings', () => 
 		})
 	);
 	expect(result.plan?.step.children).toEqual([]);
-	expect(result.plan?.step.metrics).toContainEqual({
-		label: 'Total time per loop (ms)',
-		value: 1500.845
-	});
+	expect(result.plan?.step.values['Actual Total Time']).toBe(1500.845);
 });
 
 test.each([

@@ -1,6 +1,6 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import {
-	diagnosticQueryPlanDocument,
+	syntheticScreenshotQueryPlanDocument,
 	queryPlanDocument,
 	queryPlanLog
 } from '../../../../tests/fixtures/queryPlan.js';
@@ -52,15 +52,13 @@ test('keeps SQL folded, does not invent observations, and opens and closes conte
 });
 
 test('finding navigation expands ancestors and focuses the exact step despite repeated operation names', async () => {
-	renderPlan(diagnosticQueryPlanDocument);
-	expect(button('Inspect Aggregate').getAttribute('aria-pressed')).toBe('true');
+	renderPlan(syntheticScreenshotQueryPlanDocument);
+	expect(button('Inspect Result').getAttribute('aria-pressed')).toBe('true');
+	expect(
+		document.querySelector('[aria-label="Diagnostic summaries"]')?.querySelectorAll('button')
+	).toHaveLength(3);
 	expect(document.querySelectorAll('[data-plan-node]')).toHaveLength(9);
-	for (const section of [
-		'Operation details',
-		'Execution timing',
-		'Rows',
-		'All captured step fields'
-	]) {
+	for (const section of ['Execution timing', 'Rows', 'All captured step fields']) {
 		expect(button(section).getAttribute('aria-expanded')).toBe('false');
 	}
 	button('Collapse all').click();

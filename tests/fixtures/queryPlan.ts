@@ -217,3 +217,98 @@ export const diagnosticQueryPlanDocument = {
 		]
 	}
 };
+
+export const syntheticScreenshotQueryPlanDocument = {
+	'Query Text':
+		'WITH recent AS MATERIALIZED (SELECT account_id FROM generate_series(1, 200000) AS account_id) SELECT account_id, total, count(*) OVER (ORDER BY account_id) FROM (SELECT account_id % 100 AS account_id, count(*) AS total FROM recent GROUP BY account_id % 100) AS grouped CROSS JOIN (SELECT pg_sleep(1)) AS delay ORDER BY total DESC LIMIT 15',
+	'Planning Time': 3.7,
+	Plan: {
+		'Node Type': 'Limit',
+		'Actual Rows': 15,
+		'Plan Rows': 15,
+		'Actual Loops': 1,
+		'Actual Total Time': 1240.429,
+		Plans: [
+			{
+				'Node Type': 'Function Scan',
+				'Function Name': 'generate_series',
+				'Parent Relationship': 'InitPlan',
+				'Subplan Name': 'CTE recent',
+				'Actual Rows': 200000,
+				'Plan Rows': 200000,
+				'Actual Loops': 1,
+				'Actual Total Time': 46
+			},
+			{
+				'Node Type': 'Sort',
+				'Parent Relationship': 'Outer',
+				'Actual Rows': 15,
+				'Plan Rows': 20000,
+				'Actual Loops': 1,
+				'Actual Total Time': 1240,
+				Plans: [
+					{
+						'Node Type': 'WindowAgg',
+						'Parent Relationship': 'Outer',
+						'Actual Rows': 100,
+						'Plan Rows': 20000,
+						'Actual Loops': 1,
+						'Actual Total Time': 1239,
+						Plans: [
+							{
+								'Node Type': 'Sort',
+								'Parent Relationship': 'Outer',
+								'Actual Rows': 100,
+								'Plan Rows': 20000,
+								'Actual Loops': 1,
+								'Actual Total Time': 1238,
+								Plans: [
+									{
+										'Node Type': 'Nested Loop',
+										'Join Type': 'Inner',
+										'Parent Relationship': 'Outer',
+										'Actual Rows': 100,
+										'Plan Rows': 20000,
+										'Actual Loops': 1,
+										'Actual Total Time': 1237,
+										Plans: [
+											{
+												'Node Type': 'Result',
+												'Parent Relationship': 'Outer',
+												'Actual Rows': 1,
+												'Plan Rows': 1,
+												'Actual Loops': 1,
+												'Actual Total Time': 1102.15
+											},
+											{
+												'Node Type': 'Aggregate',
+												Strategy: 'Hashed',
+												'Parent Relationship': 'Inner',
+												'Actual Rows': 100,
+												'Plan Rows': 20000,
+												'Actual Loops': 1,
+												'Actual Total Time': 138,
+												Plans: [
+													{
+														'Node Type': 'CTE Scan',
+														'CTE Name': 'recent',
+														'Parent Relationship': 'Outer',
+														'Actual Rows': 200000,
+														'Plan Rows': 200000,
+														'Actual Loops': 1,
+														'Actual Total Time': 99,
+														'Temp Written Blocks': 874
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	}
+};

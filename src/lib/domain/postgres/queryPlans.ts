@@ -7,7 +7,6 @@ export type QueryPlanStep = {
 	raw: Record<string, unknown>;
 	values: Partial<Record<QueryPlanMetric, number>>;
 	details: { label: string; value: string }[];
-	metrics: { label: string; value: number }[];
 	children: QueryPlanStep[];
 };
 
@@ -147,10 +146,6 @@ export function parseQueryPlan(message: string): QueryPlanResult {
 					);
 				} else values[field] = number;
 			}
-			const metrics = (Object.keys(values) as QueryPlanMetric[]).map((field) => ({
-				label: metricFields[field],
-				value: values[field]!
-			}));
 			const children = value.Plans;
 			if (children !== undefined && !Array.isArray(children)) invalidPlan();
 			return {
@@ -159,7 +154,6 @@ export function parseQueryPlan(message: string): QueryPlanResult {
 				raw: value,
 				values,
 				details,
-				metrics,
 				children: children?.map((child, index) => step(child, `${id}.${index}`, depth + 1)) ?? []
 			};
 		}

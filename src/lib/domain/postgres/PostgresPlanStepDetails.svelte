@@ -133,48 +133,61 @@
 	{#if node.rowDifference}
 		<p class="row-observation" title={node.rowDifference.description}>{node.rowDifference.label}</p>
 	{/if}
-	{#if node.step.details.length}
-		<ReadMore header="Operation details" size="small">
-			<dl class="conditions">
-				{#each node.step.details as detail (detail.label)}
-					<dt>{detail.label}</dt>
-					<dd><code>{detail.value}</code></dd>
-				{/each}
-			</dl>
+	<div class="secondary-measurements">
+		{#if node.step.details.length}
+			<ReadMore header="Operation details" size="small">
+				<dl class="conditions">
+					{#each node.step.details as detail (detail.label)}
+						<dt>{detail.label}</dt>
+						<dd><code>{detail.value}</code></dd>
+					{/each}
+				</dl>
+			</ReadMore>
+		{/if}
+		{#each sections as group (group.title)}
+			<ReadMore header={group.title} size="small">
+				<dl class="measurements">
+					{#each group.fields as field (field)}
+						<dt>{metricFields[field]}</dt>
+						<dd>{formatPlanNumber(node.step.values[field]!)}</dd>
+					{/each}
+				</dl>
+				{#if group.title === 'Planner estimates'}
+					<BodyShort size="small">
+						Cost is a planner estimate in arbitrary units, not milliseconds.
+					</BodyShort>
+				{:else if group.title === 'Rows' && node.cardinalityCaveat === 'bitmap'}
+					<BodyShort size="small">
+						BitmapAnd and BitmapOr report zero actual rows because of PostgreSQL instrumentation
+						limitations. No cardinality comparison is made.
+					</BodyShort>
+				{:else if group.title === 'Rows' && node.cardinalityCaveat === 'merge-rescan'}
+					<BodyShort size="small">
+						The inner input of a merge join can count repeated emissions of the same rows. No
+						cardinality comparison is made.
+					</BodyShort>
+				{:else if group.title === 'Rows' && node.earlyStop}
+					<BodyShort size="small">
+						This branch may have stopped early. Output counts need not match full-execution
+						estimates.
+					</BodyShort>
+				{:else if group.title === 'Execution timing'}
+					<BodyShort size="small">
+						Time per loop × loops, including inputs. Not self time or statement wall-clock time.
+					</BodyShort>
+				{:else if group.title === 'Buffers and I/O'}
+					<BodyShort size="small">
+						Block counts include inputs and must not be summed across the tree. Shared reads do not
+						necessarily reach physical disk.
+					</BodyShort>
+				{/if}
+			</ReadMore>
+		{/each}
+		<ReadMore header="All captured step fields" size="small">
+			<CopyButton copyText={rawJson} text="Copy step JSON" size="xsmall" />
+			<pre>{rawJson}</pre>
 		</ReadMore>
-	{/if}
-	{#each sections as group (group.title)}
-		<ReadMore header={group.title} size="small">
-			<dl class="measurements">
-				{#each group.fields as field (field)}
-					<dt>{metricFields[field]}</dt>
-					<dd>{formatPlanNumber(node.step.values[field]!)}</dd>
-				{/each}
-			</dl>
-			{#if group.title === 'Planner estimates'}
-				<BodyShort size="small">
-					Cost is a planner estimate in arbitrary units, not milliseconds.
-				</BodyShort>
-			{:else if group.title === 'Rows' && node.earlyStop}
-				<BodyShort size="small">
-					This branch may have stopped early. Output counts need not match full-execution estimates.
-				</BodyShort>
-			{:else if group.title === 'Execution timing'}
-				<BodyShort size="small">
-					Time per loop × loops, including inputs. Not self time or statement wall-clock time.
-				</BodyShort>
-			{:else if group.title === 'Buffers and I/O'}
-				<BodyShort size="small">
-					Block counts include inputs and must not be summed across the tree. Shared reads do not
-					necessarily reach physical disk.
-				</BodyShort>
-			{/if}
-		</ReadMore>
-	{/each}
-	<ReadMore header="All captured step fields" size="small">
-		<CopyButton copyText={rawJson} text="Copy step JSON" size="xsmall" />
-		<pre>{rawJson}</pre>
-	</ReadMore>
+	</div>
 </section>
 
 <style>
@@ -184,6 +197,16 @@
 		align-content: start;
 		min-width: 0;
 		padding: var(--nais-space-16);
+	}
+	.secondary-measurements {
+		display: grid;
+		gap: 0;
+	}
+	.secondary-measurements :global(.sh-readmore-btn) {
+		padding-block: var(--nais-space-2);
+	}
+	.secondary-measurements :global(.sh-readmore-content) {
+		color: var(--foreground);
 	}
 	.inspector-header {
 		display: flex;

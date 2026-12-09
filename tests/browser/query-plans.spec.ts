@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { diagnosticQueryPlanDocument, queryPlanLog } from '../fixtures/queryPlan.js';
+import { syntheticScreenshotQueryPlanDocument, queryPlanLog } from '../fixtures/queryPlan.js';
 
 async function mockPlans(page: Page, document?: unknown) {
 	await page.route('**/api/loki/api/v1/query_range?*', (route) =>
@@ -50,21 +50,24 @@ test('execution inspection and return work by keyboard at a narrow viewport', as
 	await page.getByRole('button', { name: 'Back to executions', exact: true }).click();
 	await expect(view).toBeFocused();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-	expect(requests.every((url) => new URL(url).origin === 'http://127.0.0.1:4175')).toBe(true);
+	expect(requests.every((url) => new URL(url).origin === new URL(page.url()).origin)).toBe(true);
 });
 
 test('diagnostic links reveal the correct branch and measured bars share a node-based scale', async ({
 	page
 }) => {
-	await mockPlans(page, diagnosticQueryPlanDocument);
+	await mockPlans(page, syntheticScreenshotQueryPlanDocument);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto('/tests/browser/query-plans.html');
 	await page.getByRole('button', { name: 'View plan', exact: true }).click();
 	const tree = page.getByRole('region', { name: 'Execution plan tree' });
 	const initialTreeBox = (await tree.boundingBox())!;
-	await expect(page.getByRole('region', { name: 'Selected step: Aggregate' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Selected step: Result' })).toBeVisible();
 	const summaries = page.getByRole('group', { name: 'Diagnostic summaries' }).getByRole('button');
 	const cards = await summaries.all();
+	expect(cards).toHaveLength(3);
+	await expect(cards[0]).toHaveAccessibleName('Measured time in Result');
+	await expect(tree.getByText('Inclusive time', { exact: true })).toBeVisible();
 	const firstCard = (await cards[0].boundingBox())!;
 	for (const card of cards) {
 		const box = (await card.boundingBox())!;
@@ -113,6 +116,32 @@ test('diagnostic links reveal the correct branch and measured bars share a node-
 	expect(mobile.x).toBeGreaterThanOrEqual(0);
 	expect(mobile.x + mobile.width).toBeLessThanOrEqual(320);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('all observations remain available beyond the three primary summaries and select their operation', async ({
+	page
+}) => {
+	await mockPlans(page, syntheticScreenshotQueryPlanDocument);
+	await page.goto('/tests/browser/query-plans.html');
+	await page.getByRole('button', { name: 'View plan', exact: true }).click();
+	const all = page.getByRole('button', { name: /^All observations \(/ });
+	await expect(all).toHaveAttribute('aria-expanded', 'false');
+	await expect(
+		page.getByRole('button', { name: 'Measured time in Aggregate', exact: true })
+	).toBeHidden();
+	await all.click();
+	const secondary = page.getByRole('button', { name: 'Measured time in Aggregate', exact: true });
+	await secondary.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Inspect Aggregate', exact: true })).toBeFocused();
+	await expect(page.getByRole('region', { name: 'Selected step: Aggregate' })).toContainText(
+		'138 ms'
+	);
+	await expect(
+		page
+			.getByRole('group', { name: 'Diagnostic summaries' })
+			.getByRole('button', { name: 'Aggregate: 200× over', exact: true })
+	).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('deep plans with long targets remain keyboard-inspectable without widening the page', async ({

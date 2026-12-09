@@ -1,8 +1,27 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Alert, BodyShort, Button, CopyButton, Heading, Tooltip } from '#lib/shadcn/ui/index.js';
-	import { ChevronDownIcon, ChevronRightIcon, InformationIcon } from '#lib/icons/index.js';
+	import {
+		Alert,
+		BodyShort,
+		Button,
+		CopyButton,
+		Heading,
+		ReadMore,
+		Tooltip
+	} from '#lib/shadcn/ui/index.js';
+	import {
+		ChevronDownIcon,
+		ChevronRightIcon,
+		InformationIcon,
+		TimerIcon,
+		ArrowsUpDownIcon,
+		ArrowCirclepathIcon,
+		DatabaseIcon,
+		BucketIcon,
+		FunnelIcon,
+		CheckmarkIcon
+	} from '#lib/icons/index.js';
 	import type { QueryPlanStep, QueryPlan } from './queryPlans.js';
 	import {
 		analyzeQueryPlan,
@@ -16,12 +35,29 @@
 	const uid = $props.id();
 	let element: HTMLElement | undefined;
 	let analysis = $derived(analyzeQueryPlan(plan));
-	let selectedId = $state<string | undefined>(untrack(() => analysis.findings[0]?.nodeId));
+	let selectedId = $state<string | undefined>(untrack(() => analysis.primaryFindings[0]?.nodeId));
 	let selected = $derived(selectedId ? analysis.byId.get(selectedId) : undefined);
 	let hasTimings = $derived(analysis.nodes.some((node) => node.accumulatedMs !== undefined));
 	let diagnostics = $derived(
-		new Map(analysis.findings.map((finding) => [finding.nodeId, finding]))
+		new Map([...analysis.findings].reverse().map((finding) => [finding.nodeId, finding]))
 	);
+	let rowFindings = $derived(
+		new Set(
+			analysis.findings
+				.filter((finding) => finding.kind === 'rows')
+				.map((finding) => finding.nodeId)
+		)
+	);
+	const findingIcons = {
+		time: TimerIcon,
+		repeated: ArrowCirclepathIcon,
+		rows: ArrowsUpDownIcon,
+		reads: DatabaseIcon,
+		temp: BucketIcon,
+		spill: BucketIcon,
+		batches: DatabaseIcon,
+		filter: FunnelIcon
+	};
 	let sqlOpen = $state(false);
 	let planningMs = $derived(
 		typeof plan.raw['Planning Time'] === 'number' &&
@@ -169,6 +205,7 @@
 			{/if}
 			<Button
 				class="step-select"
+				id="{uid}-node-{step.id}"
 				variant="tertiary-neutral"
 				size="xsmall"
 				data-plan-node={step.id}
@@ -185,17 +222,18 @@
 							.filter(Boolean)
 							.join(' · ')}
 					>
-						{#if finding}<InformationIcon
-								class="diagnostic-marker"
-								aria-label={finding.title}
-							/>{/if}
+						{#if finding}
+							{const FindingIcon = $derived(findingIcons[finding.kind])}
+							<FindingIcon class="diagnostic-marker" aria-hidden="true" />{/if}
 						<span class="operation">{step.operation}</span>
 						{#if node.relationship && !['Outer', 'Inner'].includes(node.relationship)}
 							<span class="relationship">{node.relationship}</span>
 						{/if}
 						{#if node.depth > 6}<span>Level {node.depth + 1}</span>{/if}
 						{#if step.values['Actual Loops'] === 0}<span>Never executed</span>{/if}
-						{#if node.rowDifference}<span class="difference">{node.rowDifference.label}</span>{/if}
+						{#if rowFindings.has(node.id) && node.rowDifference}<span class="difference">
+								{node.rowDifference.label}
+							</span>{/if}
 						{#if node.context}<span class="context">{node.context}</span>{/if}
 					</span>
 					<span class="numeric">
@@ -268,7 +306,7 @@
 				size="xsmall"
 				aria-label="Full SQL"
 				aria-expanded={sqlOpen}
-				aria-controls="{uid}-sql"
+				aria-controls={sqlOpen ? `${uid}-sql` : undefined}
 				onclick={() => (sqlOpen = !sqlOpen)}
 			>
 				{sqlOpen ? 'Collapse' : 'Expand'}
@@ -278,31 +316,82 @@
 	</div>
 	{#each plan.warnings as warning (warning)}<Alert variant="warning">{warning}</Alert>{/each}
 	{#if analysis.findings.length}
-		<div class="diagnostic-summaries" role="group" aria-label="Diagnostic summaries">
-			{#each analysis.findings as finding (finding.id)}
-				{const card = $derived(summary(finding))}
-				<Tooltip content={finding.description}>
-					{#snippet children({ props })}
-						<Button
-							{...props}
-							class="diagnostic-summary"
-							variant="secondary"
-							aria-label={finding.title}
-							aria-pressed={selectedId === finding.nodeId}
-							onclick={() => void reveal(finding.nodeId)}
-						>
-							<span class={['summary-content', { anomaly: finding.anomaly }]}>
-								<span class="summary-label">{card.label}</span>
-								<strong class="summary-value">{card.value}</strong>
-								<span class="summary-operation">
-									{analysis.byId.get(finding.nodeId)!.step.operation}
+		<div class="observations">
+			<div class="diagnostic-summaries" role="group" aria-label="Diagnostic summaries">
+				{#each analysis.primaryFindings as finding (finding.id)}
+					{const card = $derived(summary(finding))}
+					{const FindingIcon = $derived(findingIcons[finding.kind])}
+					<Tooltip content={finding.description}>
+						{#snippet children({ props })}
+							<Button
+								{...props}
+								class="diagnostic-summary"
+								variant="secondary"
+								aria-label={finding.title}
+								aria-pressed={selectedId === finding.nodeId}
+								aria-controls="{uid}-tree {uid}-details"
+								onclick={() => void reveal(finding.nodeId)}
+							>
+								<span class={['summary-content', { anomaly: finding.anomaly }]}>
+									<span class="summary-label"><FindingIcon aria-hidden="true" />{card.label}</span>
+									<strong class="summary-value">{card.value}</strong>
+									<span class="summary-operation">
+										{#if selectedId === finding.nodeId}<CheckmarkIcon aria-hidden="true" /><span
+												class="sr-only"
+											>
+												Selected operation:
+											</span>{/if}
+										{analysis.byId.get(finding.nodeId)!.step.operation}
+									</span>
+									<span class="summary-evidence">{card.evidence}</span>
 								</span>
-								<span class="summary-evidence">{card.evidence}</span>
-							</span>
-						</Button>
-					{/snippet}
-				</Tooltip>
-			{/each}
+							</Button>
+						{/snippet}
+					</Tooltip>
+				{/each}
+			</div>
+			<ReadMore header="All observations ({analysis.findings.length})" size="small">
+				<ul class="additional-findings">
+					{#each analysis.findings as finding (finding.id)}
+						<li>
+							<Button
+								variant="tertiary"
+								size="small"
+								icon={findingIcons[finding.kind]}
+								aria-pressed={selectedId === finding.nodeId}
+								aria-controls="{uid}-tree {uid}-details"
+								onclick={() => void reveal(finding.nodeId)}
+							>
+								{finding.title}
+							</Button>
+							<p>{finding.description}</p>
+						</li>
+					{/each}
+				</ul>
+				<ReadMore header="How observations are selected" size="small">
+					<BodyShort size="small">
+						Recorded serial timing comes first when it is at least 100 ms and a quarter of the
+						largest serial node total. Other evidence is ordered by category and compared only in
+						matching units, not with a universal severity score. The three summaries favour
+						different nodes and kinds of evidence; all observations remain available in this list.
+					</BodyShort>
+					<BodyShort size="small">
+						A surviving descendant can replace an ancestor timing observation only when it records
+						80–100% of that ancestor's accumulated time in a comparable serial scope with equal loop
+						counts. Reads and temporary writes require identical counters. Counters are never
+						summed. Comparisons do not cross parallel, asynchronous, InitPlan, SubPlan or CTE
+						boundaries. Repeated work, spills, hash batches and filters are local evidence and are
+						kept separately.
+					</BodyShort>
+					<BodyShort size="small">
+						Row observations require at least a 10× and 1,000-row per-loop difference. Matching row
+						observations can be folded through known row-preserving unary operations. Early stopping
+						can explain fewer output rows; merge-join inner re-emissions and BitmapAnd/BitmapOr zero
+						counts are not ordinary cardinality measurements. These observations do not establish
+						stale statistics, self time or an I/O bottleneck.
+					</BodyShort>
+				</ReadMore>
+			</ReadMore>
 		</div>
 	{:else}
 		<BodyShort size="small">
@@ -324,10 +413,12 @@
 				<div class={['tree-content', { timed: hasTimings }]}>
 					<div class={['columns', { timed: hasTimings }]} aria-hidden="true">
 						<span>Operation</span><span>Rows</span><span>Est.</span>{#if hasTimings}<span>
-								Time × loops
+								Inclusive time
 							</span>{/if}
 					</div>
-					<ul class="tree" aria-labelledby="{uid}-steps">{@render branch(plan.step)}</ul>
+					<ul class="tree" id="{uid}-tree" aria-labelledby="{uid}-steps">
+						{@render branch(plan.step)}
+					</ul>
 				</div>
 			</div>
 			<div class="inspector-slot" id="{uid}-details">
@@ -425,17 +516,39 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--nais-space-64) * 3)), 1fr));
 		gap: var(--nais-space-12);
 	}
+	.observations {
+		display: grid;
+		gap: var(--nais-space-4);
+	}
+	.observations :global(.sh-readmore-content) {
+		color: var(--foreground);
+	}
+	.additional-findings {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: var(--nais-space-12);
+	}
+	.additional-findings p {
+		font-size: var(--sh-font-size-sm);
+	}
 	.diagnostic-summaries :global(.sh-tooltip-anchor) {
 		min-width: 0;
 	}
 	.diagnostic-summaries :global(.diagnostic-summary) {
 		width: 100%;
-		height: calc(var(--nais-space-64) + var(--nais-space-48));
+		min-height: calc(var(--nais-space-64) + var(--nais-space-48));
+		height: auto;
 		padding: var(--nais-space-8) var(--nais-space-16);
 		border-color: var(--border);
 		box-shadow: none;
 		text-align: left;
 		color: var(--foreground);
+	}
+	.diagnostic-summaries :global(.diagnostic-summary[aria-pressed='true']) {
+		border-color: var(--info);
+		background: var(--info-muted);
 	}
 	.diagnostic-summaries :global(.diagnostic-summary .sh-ui-btn__label) {
 		width: 100%;
@@ -460,11 +573,20 @@
 	.summary-operation {
 		font-weight: var(--sh-font-weight-semibold);
 	}
+	.summary-label,
+	.summary-operation {
+		display: flex;
+		align-items: center;
+		gap: var(--nais-space-6);
+	}
+	.summary-content :global(svg) {
+		width: var(--nais-space-16);
+		height: var(--nais-space-16);
+		flex-shrink: 0;
+	}
 	.summary-content > span,
 	.summary-value {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 	}
 	.summary-evidence {
 		font-size: var(--sh-font-size-sm);

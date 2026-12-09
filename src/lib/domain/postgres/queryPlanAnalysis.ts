@@ -35,6 +35,7 @@ export type AnalyzedPlanStep = {
 	relationship?: string;
 	earlyStop: boolean;
 	parallel: boolean;
+	cardinalityCaveat?: 'bitmap' | 'merge-rescan';
 	accumulatedMs?: number;
 	emittedRows?: number;
 	rowDifference?: RowDifference;
@@ -47,10 +48,14 @@ export type PlanFinding = {
 	title: string;
 	description: string;
 	anomaly: boolean;
-	priority: number;
 };
 
-function cardinality(step: QueryPlanStep, earlyStop: boolean): RowDifference | undefined {
+function cardinality(
+	step: QueryPlanStep,
+	earlyStop: boolean,
+	caveat: AnalyzedPlanStep['cardinalityCaveat']
+): RowDifference | undefined {
+	if (caveat) return;
 	const actual = metric(step, 'Actual Rows');
 	const estimated = metric(step, 'Plan Rows');
 	const loops = metric(step, 'Actual Loops');
@@ -82,6 +87,83 @@ function fullyConsumesInput(step: QueryPlanStep) {
 	);
 }
 
+function serialTiming(node: AnalyzedPlanStep) {
+	return !node.parallel && node.step.raw['Async Capable'] !== true;
+}
+
+function separateScope(node: AnalyzedPlanStep) {
+	return (
+		!serialTiming(node) ||
+		node.step.raw['Subplan Name'] !== undefined ||
+		node.step.raw['CTE Name'] !== undefined ||
+		['CTE Scan', 'WorkTable Scan', 'Recursive Union'].includes(node.step.operation) ||
+		(node.relationship !== undefined && !['Outer', 'Inner', 'Member'].includes(node.relationship))
+	);
+}
+
+function comparableInput(parent: AnalyzedPlanStep, child: AnalyzedPlanStep) {
+	const loops = metric(parent.step, 'Actual Loops');
+	return (
+		!separateScope(parent) &&
+		!separateScope(child) &&
+		['Outer', 'Inner', 'Member'].includes(child.relationship ?? '') &&
+		loops !== undefined &&
+		loops > 0 &&
+		loops === metric(child.step, 'Actual Loops')
+	);
+}
+
+function sameCardinality(parent: AnalyzedPlanStep, child: AnalyzedPlanStep) {
+	return (
+		parent.step.children.length === 1 &&
+		[
+			'Result',
+			'Sort',
+			'Incremental Sort',
+			'WindowAgg',
+			'Materialize',
+			'Memoize',
+			'Subquery Scan'
+		].includes(parent.step.operation) &&
+		parent.step.raw.Filter === undefined &&
+		parent.step.raw['Run Condition'] === undefined &&
+		parent.rowDifference?.direction === child.rowDifference?.direction &&
+		metric(parent.step, 'Actual Rows') === metric(child.step, 'Actual Rows') &&
+		metric(parent.step, 'Plan Rows') === metric(child.step, 'Plan Rows')
+	);
+}
+
+function deduplicate(findings: PlanFinding[], byId: Map<string, AnalyzedPlanStep>) {
+	const suppressed = new Set<string>();
+	const candidates = new Set(findings.map((finding) => finding.id));
+	for (const source of [...findings].reverse()) {
+		if (suppressed.has(source.id) || !['time', 'rows', 'reads', 'temp'].includes(source.kind))
+			continue;
+		const node = byId.get(source.nodeId)!;
+		let child = node;
+		let parent = child.parentId ? byId.get(child.parentId) : undefined;
+		while (parent && comparableInput(parent, child)) {
+			if (source.kind === 'rows' && !sameCardinality(parent, child)) break;
+			const id = `${parent.id}-${source.kind}`;
+			if (candidates.has(id)) {
+				let redundant = source.kind === 'rows';
+				if (source.kind === 'time') {
+					redundant =
+						node.accumulatedMs! >= parent.accumulatedMs! * 0.8 &&
+						node.accumulatedMs! <= parent.accumulatedMs!;
+				} else if (source.kind === 'reads' || source.kind === 'temp') {
+					const field = source.kind === 'reads' ? 'Shared Read Blocks' : 'Temp Written Blocks';
+					redundant = metric(node.step, field) === metric(parent.step, field);
+				}
+				if (redundant) suppressed.add(id);
+			}
+			child = parent;
+			parent = child.parentId ? byId.get(child.parentId) : undefined;
+		}
+	}
+	return findings.filter((finding) => !suppressed.has(finding.id));
+}
+
 export function analyzeQueryPlan(plan: QueryPlan) {
 	const nodes: AnalyzedPlanStep[] = [];
 	const byId = new Map<string, AnalyzedPlanStep>();
@@ -89,7 +171,8 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 		step: QueryPlanStep,
 		parent: AnalyzedPlanStep | undefined,
 		earlyStop: boolean,
-		parallel: boolean
+		parallel: boolean,
+		mergeRescan: boolean
 	) {
 		const relationship =
 			typeof step.raw['Parent Relationship'] === 'string'
@@ -123,34 +206,60 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 			].join(' '),
 			context,
 			relationship,
-			earlyStop,
+			earlyStop:
+				earlyStop || (step.operation === 'WindowAgg' && step.raw['Run Condition'] !== undefined),
+			cardinalityCaveat: ['BitmapAnd', 'BitmapOr'].includes(step.operation)
+				? 'bitmap'
+				: mergeRescan
+					? 'merge-rescan'
+					: undefined,
 			parallel:
 				parallel ||
 				step.raw['Parallel Aware'] === true ||
 				step.operation.startsWith('Gather') ||
-				Array.isArray(step.raw.Workers),
+				(Array.isArray(step.raw.Workers) && step.raw.Workers.length > 0) ||
+				(metric(step, 'Workers Launched') ?? 0) > 0 ||
+				(metric(step, 'Workers Launched') === undefined &&
+					(metric(step, 'Workers Planned') ?? 0) > 0),
 			accumulatedMs:
 				metric(step, 'Actual Loops') === 0
 					? undefined
 					: product(metric(step, 'Actual Total Time'), metric(step, 'Actual Loops')),
-			emittedRows: product(metric(step, 'Actual Rows'), metric(step, 'Actual Loops')),
-			rowDifference: cardinality(step, earlyStop)
+			emittedRows: product(metric(step, 'Actual Rows'), metric(step, 'Actual Loops'))
 		};
+		node.rowDifference = cardinality(step, node.earlyStop, node.cardinalityCaveat);
 		nodes.push(node);
 		byId.set(node.id, node);
 		for (const child of step.children) {
-			const special = ['InitPlan', 'SubPlan'].includes(String(child.raw['Parent Relationship']));
+			const relationship = child.raw['Parent Relationship'];
+			const special =
+				['InitPlan', 'SubPlan'].includes(String(relationship)) ||
+				child.raw['Subplan Name'] !== undefined ||
+				child.raw['CTE Name'] !== undefined;
+			const innerMayStop =
+				step.operation === 'Nested Loop' &&
+				(['Semi', 'Anti'].includes(String(step.raw['Join Type'])) ||
+					step.raw['Inner Unique'] === true) &&
+				relationship !== 'Outer';
 			const mayStop =
 				special ||
 				step.operation === 'Limit' ||
 				step.operation === 'Merge Join' ||
-				['Semi', 'Anti'].includes(String(step.raw['Join Type'])) ||
-				step.raw['Inner Unique'] === true ||
+				innerMayStop ||
+				(step.operation === 'WindowAgg' && step.raw['Run Condition'] !== undefined) ||
 				(earlyStop && !fullyConsumesInput(step));
-			visit(child, node, mayStop, node.parallel);
+			visit(
+				child,
+				node,
+				mayStop,
+				node.parallel,
+				!special &&
+					((mergeRescan && !fullyConsumesInput(step)) ||
+						(step.operation === 'Merge Join' && relationship !== 'Outer'))
+			);
 		}
 	}
-	visit(plan.step, undefined, false, false);
+	visit(plan.step, undefined, false, false, false);
 	const maxTime = nodes.reduce((max, node) => Math.max(max, node.accumulatedMs ?? 0), 0);
 	const candidates: PlanFinding[] = [];
 	function add(
@@ -158,7 +267,6 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 		kind: PlanFinding['kind'],
 		title: string,
 		description: string,
-		priority: number,
 		anomaly = false
 	) {
 		candidates.push({
@@ -167,7 +275,6 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 			kind,
 			title,
 			description,
-			priority,
 			anomaly
 		});
 	}
@@ -180,16 +287,14 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				'rows',
 				`${step.operation}: ${node.rowDifference.label}`,
 				node.rowDifference.description,
-				90,
 				true
 			);
-		if (node.accumulatedMs !== undefined && node.accumulatedMs >= Math.max(100, maxTime * 0.1)) {
+		if (node.accumulatedMs !== undefined && node.accumulatedMs >= 100) {
 			add(
 				node,
 				'time',
 				`Measured time in ${step.operation}`,
-				`${formatPlanDuration(node.accumulatedMs, true)} accumulated inclusive time (${formatPlanNumber(metric(step, 'Actual Total Time')!)} ms per loop × ${formatPlanNumber(metric(step, 'Actual Loops')!)} loops). Includes input operations; this is not self time or a share of statement duration.${node.parallel ? ' Parallel work can overlap.' : ''}`,
-				80
+				`${formatPlanDuration(node.accumulatedMs, true)} accumulated inclusive time (${formatPlanNumber(metric(step, 'Actual Total Time')!)} ms per loop × ${formatPlanNumber(metric(step, 'Actual Loops')!)} loops). Includes input operations; this is not self time or a share of statement duration.${node.parallel ? ' Parallel work can overlap.' : ''}`
 			);
 		}
 		const loops = metric(step, 'Actual Loops');
@@ -198,8 +303,7 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				node,
 				'repeated',
 				`Repeated work in ${step.operation}`,
-				`${formatPlanNumber(loops)} loops × ${formatPlanNumber(metric(step, 'Actual Total Time')!)} ms per loop = ${formatPlanDuration(node.accumulatedMs!, true)} accumulated inclusive time. Repetition can be intentional; inspect the surrounding join.`,
-				85
+				`${formatPlanNumber(loops)} loops × ${formatPlanNumber(metric(step, 'Actual Total Time')!)} ms per loop = ${formatPlanDuration(node.accumulatedMs!, true)} accumulated inclusive time. Repetition can be intentional; inspect the surrounding join.`
 			);
 		}
 		if (step.raw['Sort Space Type'] === 'Disk' || (metric(step, 'Disk Usage') ?? 0) > 0) {
@@ -209,7 +313,6 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				'spill',
 				`${step.operation} used disk space`,
 				`${step.operation} recorded disk-backed work${space === undefined ? '' : ` using ${formatPlanNumber(space)} kB`}${typeof step.raw['Sort Method'] === 'string' ? ` (${step.raw['Sort Method']})` : ''}. This is evidence of disk-backed work, not a measured disk delay.`,
-				100,
 				true
 			);
 		}
@@ -220,7 +323,6 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				'batches',
 				'Hash used multiple batches',
 				`${formatPlanNumber(batches)} hash batches were recorded. Inspect memory and temporary block activity; batching alone does not measure I/O delay.`,
-				95,
 				true
 			);
 		const removed = product(metric(step, 'Rows Removed by Filter'), loops);
@@ -234,8 +336,7 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				node,
 				'filter',
 				`Many rows filtered by ${step.operation}`,
-				`${formatPlanNumber(removed)} rows removed by the filter across all loops, compared with ${formatPlanNumber(node.emittedRows)} rows emitted. Rows emitted are not the total number scanned.`,
-				70
+				`${formatPlanNumber(removed)} rows removed by the filter across all loops, compared with ${formatPlanNumber(node.emittedRows)} rows emitted. Rows emitted are not the total number scanned.`
 			);
 		}
 		for (const [field, kind, title, threshold] of [
@@ -248,45 +349,84 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 					node,
 					kind,
 					`${title} in ${step.operation}`,
-					`${formatPlanNumber(value)} blocks recorded, including descendant operations. ${kind === 'reads' ? 'A shared block read is not necessarily a physical disk read.' : 'Temporary block activity does not by itself establish I/O latency.'}`,
-					60
+					`${formatPlanNumber(value)} blocks recorded, including descendant operations. ${kind === 'reads' ? 'A shared block read is not necessarily a physical disk read.' : 'Temporary block activity does not by itself establish I/O latency.'}`
 				);
 		}
 	}
-	const ancestorsWithFinding = new Set<string>();
-	for (const finding of candidates) {
-		let parent = byId.get(finding.nodeId)?.parentId;
-		while (parent) {
-			const ancestor = byId.get(parent)!;
-			const source = byId.get(finding.nodeId)!;
-			if (
-				finding.kind !== 'rows' ||
-				(ancestor.rowDifference?.direction === source.rowDifference?.direction &&
-					metric(ancestor.step, 'Actual Rows') === metric(source.step, 'Actual Rows') &&
-					metric(ancestor.step, 'Plan Rows') === metric(source.step, 'Plan Rows'))
-			)
-				ancestorsWithFinding.add(`${parent}-${finding.kind}`);
-			parent = byId.get(parent)?.parentId;
+	const serialTime = nodes.reduce(
+		(max, node) => (serialTiming(node) ? Math.max(max, node.accumulatedMs ?? 0) : max),
+		0
+	);
+	const significantTime = (finding: PlanFinding) => {
+		const node = byId.get(finding.nodeId)!;
+		return (
+			['time', 'repeated'].includes(finding.kind) &&
+			serialTiming(node) &&
+			(node.accumulatedMs ?? 0) >= Math.max(100, serialTime * 0.25)
+		);
+	};
+	const order: PlanFinding['kind'][] = [
+		'rows',
+		'spill',
+		'batches',
+		'filter',
+		'reads',
+		'temp',
+		'repeated',
+		'time'
+	];
+	function magnitude(finding: PlanFinding) {
+		const node = byId.get(finding.nodeId)!;
+		const values = node.step.values;
+		switch (finding.kind) {
+			case 'rows':
+				return Math.abs(values['Actual Rows']! - values['Plan Rows']!);
+			case 'spill':
+				return values['Sort Space Used'] ?? values['Disk Usage'] ?? 0;
+			case 'batches':
+				return values['Hash Batches']!;
+			case 'filter':
+				return product(values['Rows Removed by Filter'], values['Actual Loops'])!;
+			case 'reads':
+				return values['Shared Read Blocks']!;
+			case 'temp':
+				return values['Temp Written Blocks']!;
+			case 'time':
+			case 'repeated':
+				return serialTiming(node) ? node.accumulatedMs! : 0;
 		}
 	}
-	for (const node of nodes) {
-		if (ancestorsWithFinding.has(`${node.id}-rows`)) node.rowDifference = undefined;
+	const findings = deduplicate(candidates, byId).sort((a, b) => {
+		const first = significantTime(a),
+			second = significantTime(b);
+		if (first !== second) return first ? -1 : 1;
+		if (first && second) {
+			const time = byId.get(b.nodeId)!.accumulatedMs! - byId.get(a.nodeId)!.accumulatedMs!;
+			if (time) return time;
+		}
+		return (
+			order.indexOf(a.kind) - order.indexOf(b.kind) ||
+			magnitude(b) - magnitude(a) ||
+			(a.kind === 'rows' ? byId.get(b.nodeId)!.depth - byId.get(a.nodeId)!.depth : 0)
+		);
+	});
+	const primaryFindings: PlanFinding[] = [];
+	const selectedNodes = new Set<string>();
+	const selectedKinds = new Set<PlanFinding['kind']>();
+	for (const diverse of [true, false]) {
+		for (const finding of findings) {
+			if (primaryFindings.length === 3) break;
+			if (
+				selectedNodes.has(finding.nodeId) ||
+				(diverse && selectedKinds.has(finding.kind) && !significantTime(finding))
+			)
+				continue;
+			primaryFindings.push(finding);
+			selectedNodes.add(finding.nodeId);
+			selectedKinds.add(finding.kind);
+		}
 	}
-	const findings = candidates
-		.filter((finding) => !ancestorsWithFinding.has(finding.id))
-		.filter(
-			(finding) =>
-				finding.kind !== 'time' ||
-				!candidates.some((other) => other.nodeId === finding.nodeId && other.kind === 'repeated')
-		)
-		.sort(
-			(a, b) =>
-				b.priority - a.priority ||
-				(byId.get(b.nodeId)?.accumulatedMs ?? 0) - (byId.get(a.nodeId)?.accumulatedMs ?? 0) ||
-				a.nodeId.localeCompare(b.nodeId)
-		)
-		.slice(0, 5);
-	return { nodes, byId, findings, maxTime };
+	return { nodes, byId, findings, primaryFindings, maxTime };
 }
 
 export type QueryPlanAnalysis = ReturnType<typeof analyzeQueryPlan>;
