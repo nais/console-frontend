@@ -1,0 +1,153 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { queryPlanDocument, queryPlanLog } from '../../../../tests/fixtures/queryPlan.js';
+import { fetchLogPage, type LogPage } from '#lib/domain/logs/loki.js';
+import PostgresQueryPlans from './PostgresQueryPlans.svelte';
+
+vi.mock('#lib/domain/logs/loki.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/domain/logs/loki.js')>()),
+	fetchLogPage: vi.fn()
+}));
+
+let component: ReturnType<typeof PostgresQueryPlans> | undefined;
+const entry = { timestamp: '1796809566000000000', message: queryPlanLog(), labels: {} };
+
+beforeEach(() => {
+	vi.resetAllMocks();
+	vi.mocked(fetchLogPage).mockResolvedValue({ entries: [entry], warnings: [] });
+});
+
+afterEach(async () => {
+	if (component) await unmount(component);
+	component = undefined;
+	document.body.replaceChildren();
+});
+
+async function renderPage(autoExplain = true) {
+	component = mount(PostgresQueryPlans, {
+		target: document.body,
+		props: {
+			team: 'team',
+			environment: 'dev-gcp',
+			tenant: 'nav',
+			name: 'database',
+			postgresId: 'opaque-postgres-id',
+			autoExplain
+		}
+	});
+	flushSync();
+	await vi.waitFor(() => expect(document.body.textContent).not.toContain('Loading query plans...'));
+}
+
+function button(text: string) {
+	const element = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+		(item) => item.textContent?.replace(/\s+/g, ' ').trim() === text
+	);
+	if (!element) throw new Error(`Missing button: ${text}`);
+	return element;
+}
+
+test('loads scoped plans and expands execution steps, preserving the raw log', async () => {
+	await renderPage();
+	expect(fetchLogPage).toHaveBeenCalledWith(
+		expect.objectContaining({
+			postgresId: 'opaque-postgres-id',
+			limit: 50,
+			query: expect.stringContaining('|= "duration:" |= "plan:"'),
+			signal: expect.any(AbortSignal)
+		})
+	);
+	expect(document.body.textContent).toContain(queryPlanDocument['Query Text']);
+	expect(document.body.textContent).not.toContain('Execution steps');
+	button('View plan').click();
+	flushSync();
+	expect(button('Hide').getAttribute('aria-expanded')).toBe('true');
+	expect(document.body.textContent).toContain('1,500.845 ms');
+	expect(document.body.textContent).toContain('-9223372036854775807');
+	expect(document.body.textContent).toContain('Hash Join');
+	expect(document.body.textContent).not.toContain('Actual Startup Time');
+	button('Index Scan accounts accounts_pkey').click();
+	flushSync();
+	expect(document.body.textContent).toContain('Loops');
+	expect(button('Original log')).toBeDefined();
+	button('Hide').click();
+	flushSync();
+	expect(document.body.textContent).not.toContain('Execution steps');
+});
+
+test('keeps historical plans available when logging is configured off and shows parsing errors', async () => {
+	vi.mocked(fetchLogPage).mockResolvedValue({
+		entries: [{ ...entry, message: '{"logger":"postgres","record":' }],
+		warnings: ['Log results are limited.']
+	});
+	await renderPage(false);
+	expect(document.body.textContent).toContain('configured off');
+	expect(document.body.textContent).toContain('Log results are limited.');
+	button('View log').click();
+	flushSync();
+	expect(document.body.textContent).toContain('may have been truncated');
+	expect(button('Original log')).toBeDefined();
+});
+
+test('paginates within a fixed range and clears old results when the time period changes', async () => {
+	vi.mocked(fetchLogPage)
+		.mockResolvedValueOnce({ entries: [entry], warnings: [], nextEnd: entry.timestamp })
+		.mockResolvedValueOnce({
+			entries: [{ ...entry, timestamp: '1796809565000000000' }],
+			warnings: []
+		})
+		.mockResolvedValueOnce({ entries: [], warnings: [] });
+	await renderPage();
+	const firstRequest = vi.mocked(fetchLogPage).mock.calls[0][0];
+	button('Load older plans').click();
+	flushSync();
+	await vi.waitFor(() => expect(fetchLogPage).toHaveBeenCalledTimes(2));
+	flushSync();
+	expect(vi.mocked(fetchLogPage).mock.calls[1][0]).toMatchObject({
+		start: firstRequest.start,
+		end: entry.timestamp,
+		postgresId: 'opaque-postgres-id'
+	});
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelectorAll('tbody tr')).toHaveLength(2);
+	});
+	const select = document.querySelector('select')!;
+	select.value = '60';
+	select.dispatchEvent(new Event('change', { bubbles: true }));
+	flushSync();
+	await vi.waitFor(() => expect(document.body.textContent).toContain('No query plans found'));
+	expect(document.body.textContent).not.toContain(queryPlanDocument['Query Text']);
+	const request = vi.mocked(fetchLogPage).mock.calls[2][0];
+	expect(BigInt(request.end) - BigInt(request.start)).toBe(3_600_000_000_000n);
+});
+
+test('aborts stale requests and surfaces failures without claiming an empty result', async () => {
+	let resolveOld: ((page: LogPage) => void) | undefined;
+	vi.mocked(fetchLogPage)
+		.mockImplementationOnce(() => new Promise((resolve) => (resolveOld = resolve)))
+		.mockRejectedValueOnce(new Error('Access denied.'));
+	component = mount(PostgresQueryPlans, {
+		target: document.body,
+		props: {
+			team: 'team',
+			environment: 'dev',
+			tenant: 'nav',
+			name: 'db',
+			postgresId: 'id',
+			autoExplain: true
+		}
+	});
+	flushSync();
+	const oldRequest = vi.mocked(fetchLogPage).mock.calls[0][0];
+	const select = document.querySelector('select')!;
+	select.value = '60';
+	select.dispatchEvent(new Event('change', { bubbles: true }));
+	flushSync();
+	await vi.waitFor(() => expect(document.body.textContent).toContain('Access denied.'));
+	expect(oldRequest.signal?.aborted).toBe(true);
+	resolveOld?.({ entries: [entry], warnings: [] });
+	await Promise.resolve();
+	flushSync();
+	expect(document.body.textContent).not.toContain(queryPlanDocument['Query Text']);
+	expect(document.body.textContent).not.toContain('No query plans found');
+});

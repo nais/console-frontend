@@ -5,7 +5,7 @@
 	import PostgresExtensionFields from '#lib/domain/postgres/PostgresExtensionFields.svelte';
 	import { quantityInUnits } from '#lib/domain/postgres/forms.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import { Alert, BodyShort, Button } from '#lib/shadcn/ui/index.js';
+	import { Alert, BodyShort, Button, ReadMore, Switch } from '#lib/shadcn/ui/index.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -15,6 +15,7 @@
 		$EditPostgres.data?.team.environment.environment.availableValues.postgresExtensions.values
 	);
 	let submitting = $state(false);
+	const uid = $props.id();
 	let backupRetentionDays = $derived(
 		form?.backupRetentionDays ?? String(postgres?.backupRetentionDays ?? '')
 	);
@@ -47,6 +48,33 @@
 			currentDiskSize={quantityInUnits(postgres.resources.diskSize, 'GiB')}
 			highAvailability={form?.highAvailability ?? postgres.highAvailability}
 		/>
+		<div>
+			<input type="hidden" name="autoExplainPresent" value="true" />
+			<input
+				type="hidden"
+				name="initialAutoExplain"
+				value={String(form?.initialAutoExplain ?? postgres.autoExplain)}
+			/>
+			<Switch
+				name="autoExplain"
+				checked={form?.autoExplain ?? postgres.autoExplain}
+				aria-describedby="{uid}-auto-explain-description"
+			>
+				Automatic query plan logging (auto_explain)
+			</Switch>
+			<BodyShort size="small" id="{uid}-auto-explain-description">
+				Logs JSON execution plans for queries taking at least one second. Both enabling and
+				disabling require a rolling restart. Saving confirms the configured value, not that the
+				restart has completed.
+			</BodyShort>
+			<ReadMore header="Logging overhead and sensitive data" size="small">
+				<BodyShort>
+					Plans include actual row counts and buffer usage. Instrumentation adds overhead even for
+					queries below the one-second threshold. Parameter values are not logged separately, but
+					SQL text and execution plans may contain sensitive values.
+				</BodyShort>
+			</ReadMore>
+		</div>
 		<PostgresExtensionFields
 			available={availableExtensions}
 			selected={form?.extensions ?? postgres.extensions}

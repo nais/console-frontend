@@ -62,6 +62,14 @@
 			href: `${resolve('/(console)/team/[team]/[env]/postgres/[postgres]/(single)/queries', page.params as never)}${metricsSearch}`
 		},
 		{
+			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/query-plans',
+			label: 'Query plans',
+			href: resolve(
+				'/(console)/team/[team]/[env]/postgres/[postgres]/(single)/query-plans',
+				page.params as never
+			)
+		},
+		{
 			value: '/(console)/team/[team]/[env]/postgres/[postgres]/(single)/logs',
 			label: 'Logs',
 			href: resolve(

@@ -185,6 +185,8 @@
 					</dd>
 					<dt>Postgres version</dt>
 					<dd>{postgres.majorVersion}</dd>
+					<dt>Automatic query plan logging (configured)</dt>
+					<dd>{postgres.autoExplain ? 'Enabled' : 'Disabled'}</dd>
 					<dt>Extensions</dt>
 					<dd>
 						{#if postgres.extensions.length > 0}

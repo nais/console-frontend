@@ -37,6 +37,7 @@ async function renderPage({
 	},
 	state = 'AVAILABLE',
 	extensions = [],
+	autoExplain = false,
 	workloads = [],
 	recovery = null,
 	viewerIsMember = false,
@@ -45,6 +46,7 @@ async function renderPage({
 	configuration?: Configuration;
 	state?: string;
 	extensions?: string[];
+	autoExplain?: boolean;
 	workloads?: WorkloadUsage[];
 	recovery?: {
 		sourcePostgres: string;
@@ -68,6 +70,7 @@ async function renderPage({
 						state,
 						configuration,
 						highAvailability: false,
+						autoExplain,
 						majorVersion: '18',
 						extensions,
 						recovery,
@@ -105,6 +108,16 @@ function parameterPanel(body: string) {
 }
 
 describe('Postgres overview', () => {
+	test.each([
+		{ autoExplain: true, label: 'Enabled' },
+		{ autoExplain: false, label: 'Disabled' }
+	])('shows configured query plan logging as $label', async ({ autoExplain, label }) => {
+		const { body } = await renderPage({ autoExplain });
+		expect(body).toMatch(
+			new RegExp(`<dt>Automatic query plan logging \\(configured\\)</dt>\\s*<dd>${label}</dd>`)
+		);
+	});
+
 	test.each(['Application', 'Job'] as const)(
 		'links to the consuming %s workload',
 		async (__typename) => {

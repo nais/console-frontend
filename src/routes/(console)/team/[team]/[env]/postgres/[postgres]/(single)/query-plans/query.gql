@@ -1,0 +1,10 @@
+query PostgresQueryPlans($team: Slug!, $env: String!, $name: String!) {
+	team(slug: $team) {
+		environment(name: $env) {
+			postgres(name: $name) {
+				id
+				autoExplain
+			}
+		}
+	}
+}
