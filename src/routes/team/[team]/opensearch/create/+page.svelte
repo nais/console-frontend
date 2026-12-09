@@ -9,13 +9,15 @@
 		OpenSearchTier,
 		type OpenSearchTier$options
 	} from '$houdini';
+	import { callerID, creationPermissions } from '#lib/domain/persistence/creationAccess.js';
+	import { createAccessCheck } from '#lib/domain/persistence/creationAccess.svelte.js';
+	import CreationSubmit from '#lib/domain/persistence/CreationSubmit.svelte';
 	import { openSearchPlanCosts, storageRequirements } from '#lib/utils/aivencost.js';
 	import { majorVersionLabel } from '#lib/utils/formatters.js';
 	import {
 		Alert,
 		BodyLong,
 		BodyShort,
-		Button,
 		Checkbox,
 		ErrorMessage,
 		ReadMore,
@@ -26,7 +28,7 @@
 
 	let { data }: PageProps = $props();
 
-	const { CreateOpenSearchEnvironments } = $derived(data);
+	const { CreateOpenSearchEnvironments, UserInfo } = $derived(data);
 
 	const environments = $derived(
 		($CreateOpenSearchEnvironments.data?.team.environments ?? []).filter(
@@ -35,6 +37,16 @@
 	);
 
 	const form = $derived(page.form);
+	let name = $derived(form?.name ?? '');
+	let environment = $derived(form?.environment ?? environments.at(0)?.environment.name ?? '');
+	const currentCaller = $derived(callerID($UserInfo.data?.me));
+	const access = createAccessCheck(creationPermissions.openSearch, () => ({
+		callerID: currentCaller,
+		teamSlug: data.teamSlug,
+		environmentName: environment,
+		resourceName: name,
+		proposedLabels: []
+	}));
 
 	let tier = $derived((form?.tier as OpenSearchTier$options) ?? OpenSearchTier.SINGLE_NODE);
 
@@ -115,21 +127,34 @@
 	}
 </script>
 
-<form method="POST" use:enhance>
+<form
+	method="POST"
+	use:enhance={({ cancel }) => {
+		if (!access.allowed) cancel();
+	}}
+>
 	<BodyLong style="margin-bottom: var(--nais-space-16);">
 		This will create a new OpenSearch instance for <span style="font-weight: bold;">
 			{data.teamSlug}
 		</span>.
 	</BodyLong>
 
-	<TextField size="small" label="Instance name" name="name" required value={form?.name ?? ''} />
+	<TextField
+		size="small"
+		label="Instance name"
+		name="name"
+		required
+		value={name}
+		oninput={(event) => (name = event.currentTarget.value)}
+	/>
 
 	<Select
 		size="small"
 		label="Environment"
 		name="environment"
 		required
-		value={form?.environment ?? environments.at(0)?.environment.name}
+		value={environment}
+		onchange={(event) => (environment = event.currentTarget.value)}
 	>
 		{#each environments ?? [] as env (env.environment.name)}
 			<option value={env.environment.name}>{env.environment.name}</option>
@@ -252,7 +277,7 @@
 		</Alert>
 	{/if}
 
-	<Button type="submit">Create OpenSearch instance</Button>
+	<CreationSubmit {access}>Create OpenSearch instance</CreationSubmit>
 </form>
 
 <style>

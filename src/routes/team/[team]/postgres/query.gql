@@ -14,7 +14,6 @@ query TeamPostgres(
 ) {
 	team(slug: $team) {
 		environments {
-			gcpProjectID
 			environment {
 				name
 			}

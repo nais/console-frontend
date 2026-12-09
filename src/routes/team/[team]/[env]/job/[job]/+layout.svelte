@@ -6,7 +6,7 @@
 	import JobActions from './JobActions.svelte';
 
 	let { data, children }: LayoutProps = $props();
-	let { JobLayout, viewerIsMember } = $derived(data);
+	let { JobLayout, workloadAccess } = $derived(data);
 	let job = $derived($JobLayout?.data?.team?.environment?.job ?? null);
 
 	let routeId = $derived(page.route.id ?? '');
@@ -57,7 +57,11 @@
 	let visibleTabs = $derived(tabs.some((tab) => tab.value === routeId) ? tabs : []);
 </script>
 
-<JobActions {viewerIsMember} {job} />
+{#if job}
+	{#key job.id}
+		<JobActions {workloadAccess} {job} />
+	{/key}
+{/if}
 
 {#if visibleTabs.length > 0}
 	<ShTabs items={visibleTabs} activeValue={routeId} variant="line">

@@ -18,6 +18,5 @@ query TeamAccessPermissions($team: Slug) @cache(policy: NetworkOnly) {
 		permission
 		allowed
 		decision
-		preview
 	}
 }

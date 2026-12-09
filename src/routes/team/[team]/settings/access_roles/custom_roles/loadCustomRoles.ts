@@ -6,6 +6,11 @@ import {
 	load_TeamCustomRolePermissionCatalogue
 } from '$houdini';
 import { ViewerAccessDecision } from '$houdini/graphql/enums';
+import {
+	creationPermissions,
+	loadCreationAvailability,
+	requireCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { error, type LoadEvent } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 import { hasApproval } from '../conditions';
@@ -38,7 +43,8 @@ export async function loadCustomRoles(event: LoadEvent, team?: string) {
 		}, 'Unable to load custom roles. Try refreshing the page.');
 		return {
 			mode: selection.mode,
-			roles: roles.filter((role) => isScopedCustomRole(role, team))
+			roles: roles.filter((role) => isScopedCustomRole(role, team)),
+			...(await loadCreationAvailability(event, team, creationPermissions.role))
 		};
 	}
 
@@ -59,6 +65,7 @@ export async function loadCustomRoles(event: LoadEvent, team?: string) {
 	};
 
 	if (selection.mode === 'create') {
+		await requireCreationAvailability(event, team, creationPermissions.role);
 		return { mode: selection.mode, permissions: await loadPermissions() };
 	}
 

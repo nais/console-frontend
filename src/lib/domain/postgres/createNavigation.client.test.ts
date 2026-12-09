@@ -5,8 +5,9 @@ import { readable } from 'svelte/store';
 import { parseLocalDateTime } from './recovery.js';
 import CreatePage from '../../../routes/team/[team]/postgres/create/+page.svelte';
 
-const { goto, enhanced, page } = vi.hoisted(() => ({
+const { goto, enhanced, page, fetchAccess } = vi.hoisted(() => ({
 	goto: vi.fn(),
+	fetchAccess: vi.fn(),
 	enhanced: { submit: undefined as ((input: { cancel: () => void }) => unknown) | undefined },
 	page: {
 		url: new URL(
@@ -16,6 +17,12 @@ const { goto, enhanced, page } = vi.hoisted(() => ({
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/state', () => ({ page }));
+vi.mock('$houdini', async () => ({
+	...(await import('$houdini/graphql/enums')),
+	ResourceCreationAccessStore: class {
+		fetch = fetchAccess;
+	}
+}));
 vi.mock('$app/forms', () => ({
 	enhance: (_form: HTMLFormElement, submit: typeof enhanced.submit) => {
 		enhanced.submit = submit;
@@ -24,7 +31,24 @@ vi.mock('$app/forms', () => ({
 }));
 
 let component: ReturnType<typeof CreatePage> | undefined;
+function accessResult(allowed = true) {
+	return {
+		data: {
+			me: { __typename: 'User', id: 'caller-id' },
+			viewerAccess: [
+				{
+					permission: 'postgres.create',
+					allowed,
+					decision: allowed ? 'ALLOWED' : 'DENIED',
+					availability: null
+				}
+			]
+		}
+	};
+}
+
 beforeEach(() => {
+	fetchAccess.mockResolvedValue(accessResult());
 	page.url = new URL(
 		'https://console.test/team/test/postgres/create?mode=clone&environment=dev&source=original'
 	);
@@ -41,6 +65,7 @@ function initialData() {
 		teamSlug: 'test',
 		selectedEnvironment: 'dev',
 		recoveryMode: true,
+		UserInfo: readable({ data: { me: { __typename: 'User', id: 'caller-id' } } }),
 		CreatePostgresEnvironments: readable({
 			data: { team: { environments: [{ environment: { name: 'dev' }, gcpProjectID: 'project' }] } },
 			errors: null
@@ -110,6 +135,50 @@ function edit(name: string, value: string) {
 	flushSync();
 }
 
+function submitButton() {
+	return document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+}
+
+async function waitForAccess() {
+	await vi.waitFor(() => {
+		flushSync();
+		expect(submitButton().disabled).toBe(false);
+	});
+}
+
+test('Postgres checks the submitted name and labels and invalidates approval when labels change', async () => {
+	mountWithState();
+	edit('name', ' recovery-draft ');
+	await waitForAccess();
+	const next = Promise.withResolvers<ReturnType<typeof accessResult>>();
+	fetchAccess.mockReturnValue(next.promise);
+	edit('label_key', 'tier');
+	edit('label_value', 'restricted');
+	expect(submitButton().disabled).toBe(true);
+	expect(fetchAccess).toHaveBeenLastCalledWith({
+		policy: 'NetworkOnly',
+		variables: {
+			checks: [
+				{
+					permission: 'postgres.create',
+					teamSlug: 'test',
+					environmentName: 'dev',
+					resourceName: 'recovery-draft',
+					proposedLabels: [{ key: 'tier', value: 'restricted' }],
+					checkAvailability: false,
+					requireDirectTeamGrant: false
+				}
+			]
+		}
+	});
+	next.resolve(accessResult(false));
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.body.textContent).toContain('Requires postgres.create for this draft in dev.');
+	});
+	expect(submitButton().disabled).toBe(true);
+});
+
 function timeToggle() {
 	return [...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find(
 		(element) => element.textContent?.includes('Specify time')
@@ -169,6 +238,7 @@ test.each([true, false])(
 		edit('diskSize', '20');
 		form.querySelector<HTMLInputElement>('input[name="highAvailability"]')!.click();
 		flushSync();
+		await waitForAccess();
 		const complete = enhanced.submit!({ cancel: vi.fn() }) as (input: {
 			result: unknown;
 			update: () => Promise<void>;
@@ -443,6 +513,8 @@ test.each(['transport', 'action'])(
 			props: { data: initialData(), form: null, params: { team: 'test' } }
 		});
 		flushSync();
+		edit('name', 'recovery-draft');
+		await waitForAccess();
 		const cancel = vi.fn();
 		const complete = enhanced.submit!({ cancel }) as (input: {
 			result: unknown;
@@ -493,8 +565,9 @@ describe('clone tabs and local time', () => {
 		expect(tab('Empty database').tabIndex).toBe(-1);
 		expect(tab('Empty database').tagName).toBe('BUTTON');
 	});
-	test('keeps the time disclosure collapsed by default and submits no target time', () => {
+	test('keeps the time disclosure collapsed by default and submits no target time', async () => {
 		mountWithState();
+		edit('name', 'recovery-draft');
 		expect(timeToggle().getAttribute('aria-expanded')).toBe('false');
 		expect(document.querySelector('input[name="targetTime"]')).toBeNull();
 		expect(document.querySelector('input[name="targetInstant"]')).toBeNull();
@@ -503,12 +576,11 @@ describe('clone tabs and local time', () => {
 		const submitted = new FormData(document.querySelector('form')!);
 		expect(submitted.has('targetTime')).toBe(false);
 		expect(submitted.has('targetInstant')).toBe(false);
-		expect(document.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
-			false
-		);
+		await waitForAccess();
 	});
-	test('sends the absolute instant for the typed time once expanded', () => {
+	test('sends the absolute instant for the typed time once expanded', async () => {
 		mountWithState();
+		edit('name', 'recovery-draft');
 		toggleTime();
 		expect(timeToggle().getAttribute('aria-expanded')).toBe('true');
 		const instant = () =>
@@ -522,9 +594,7 @@ describe('clone tabs and local time', () => {
 		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		const expected = parseLocalDateTime('2021-01-02T13:00', zone);
 		expect(instant()).toBe('instant' in expected ? expected.instant.toISOString() : 'x');
-		expect(document.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
-			false
-		);
+		await waitForAccess();
 	});
 	test('collapsing after typing discards the time so no stale value is submitted', () => {
 		mountWithState();

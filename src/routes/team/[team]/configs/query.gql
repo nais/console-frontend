@@ -7,13 +7,7 @@ query Configs(
 	$before: Cursor
 	$after: Cursor
 ) {
-	me {
-		... on User {
-			isAdmin
-		}
-	}
 	team(slug: $team) {
-		viewerIsMember
 		configs(
 			first: $first
 			last: $last

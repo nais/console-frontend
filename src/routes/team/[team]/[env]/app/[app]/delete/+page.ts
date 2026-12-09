@@ -1,13 +1,10 @@
 import { load_DeleteAppPage } from '$houdini';
+import { appPermissions, requireWorkloadActionAccess } from '#lib/domain/workload/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { error } from '@sveltejs/kit';
 
 export async function load(event) {
-	const pd = await event.parent();
-
-	if (!pd.viewerIsMember) {
-		error(403, 'You are not allowed to view this page');
-	}
+	const { workloadAccess } = await event.parent();
+	requireWorkloadActionAccess(workloadAccess, appPermissions.delete);
 
 	return {
 		...(await addPageMeta(event, { title: `Delete ${event.params.app}` })),

@@ -2,6 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { callerID, creationPermissions } from '#lib/domain/persistence/creationAccess.js';
+	import { createAccessCheck } from '#lib/domain/persistence/creationAccess.svelte.js';
+	import CreationSubmit from '#lib/domain/persistence/CreationSubmit.svelte';
 	import {
 		CLONE_LATEST_POINT_BUFFER_MINUTES,
 		formatLocalTime,
@@ -12,7 +15,7 @@
 		truncateToSeconds
 	} from '#lib/domain/postgres/recovery.js';
 	import LabelRows from '#lib/domain/labels/LabelRows.svelte';
-	import { labelRowsHaveErrors, type LabelRow } from '#lib/domain/labels/labels.js';
+	import { labelRowsHaveErrors, toLabelInput, type LabelRow } from '#lib/domain/labels/labels.js';
 	import PostgresBackupRetentionField from '#lib/domain/postgres/PostgresBackupRetentionField.svelte';
 	import { backupRestorable, backupRestoreError } from '#lib/domain/postgres/backups.js';
 	import { backupRetention } from '#lib/domain/postgres/backupRetention.js';
@@ -39,7 +42,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let { CreatePostgresEnvironments } = $derived(data);
+	let { CreatePostgresEnvironments, UserInfo } = $derived(data);
 	let environments = $derived(
 		($CreatePostgresEnvironments.data?.team.environments ?? []).filter(
 			(environment) => !!environment.gcpProjectID
@@ -153,6 +156,14 @@
 	);
 	let labelRows = $state<LabelRow[]>(untrack(() => form?.labelRows ?? [{ key: '', value: '' }]));
 	let labelsInvalid = $derived(labelRowsHaveErrors(labelRows));
+	const currentCaller = $derived(callerID($UserInfo.data?.me));
+	const access = createAccessCheck(creationPermissions.postgres, () => ({
+		callerID: currentCaller,
+		teamSlug: data.teamSlug,
+		environmentName: selectedEnvironment.trim(),
+		resourceName: databaseName.trim(),
+		proposedLabels: labelsInvalid ? undefined : toLabelInput(labelRows)
+	}));
 	const uid = $props.id();
 </script>
 
@@ -163,7 +174,7 @@
 	<form
 		method="POST"
 		use:enhance={({ cancel }) => {
-			if (changingSelection || navigationError || submitting || outcomeUnknown) {
+			if (!access.allowed || changingSelection || navigationError || submitting || outcomeUnknown) {
 				cancel();
 				return;
 			}
@@ -473,8 +484,8 @@
 						<a href="/team/{encodeURIComponent(data.teamSlug)}/postgres">Review team databases</a> before
 						starting another creation request.
 					</BodyShort>{/if}
-				<Button
-					type="submit"
+				<CreationSubmit
+					{access}
 					loading={submitting}
 					disabled={outcomeUnknown ||
 						!!navigationError ||
@@ -489,7 +500,7 @@
 									!options.postgresMajorVersions.values.length)}
 				>
 					{recovering ? 'Clone database' : restoringBackup ? 'Restore database' : 'Create Postgres'}
-				</Button>
+				</CreationSubmit>
 			</div>
 		</Tabs>
 	</form>

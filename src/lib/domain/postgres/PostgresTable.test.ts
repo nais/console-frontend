@@ -1,5 +1,5 @@
 import { page } from '$app/state';
-import { TeamPostgresStore } from '$houdini';
+import { TeamPostgresStore, type ResourceCreationAccess$result } from '$houdini';
 import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
@@ -41,6 +41,7 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock('$houdini', () => ({
+	AccessAvailability: { AVAILABLE: 'AVAILABLE', NEEDS_INPUT: 'NEEDS_INPUT' },
 	TeamPostgresStore: class {
 		subscribe = readable({
 			data: {
@@ -63,16 +64,43 @@ vi.mock('$houdini', () => ({
 	}
 }));
 
-async function renderPage() {
+async function renderPage(
+	availability: ResourceCreationAccess$result['viewerAccess'][number]['availability'] = null
+) {
+	const caller = { __typename: 'User', id: 'user-1' };
 	return render(PostgresPage, {
 		props: {
 			params: { team: 'test' },
-			data: { TeamPostgres: new TeamPostgresStore() } as ComponentProps<typeof PostgresPage>['data']
+			data: {
+				TeamPostgres: new TeamPostgresStore(),
+				teamSlug: 'test',
+				ResourceCreationAccess: readable({
+					data: { me: caller, viewerAccess: [{ permission: 'postgres.create', availability }] },
+					errors: null,
+					variables: {
+						checks: [{ permission: 'postgres.create', teamSlug: 'test', checkAvailability: true }]
+					}
+				}),
+				UserInfo: readable({ data: { me: caller } })
+			} as ComponentProps<typeof PostgresPage>['data']
 		}
 	});
 }
 
 describe('Postgres table', () => {
+	test.each([
+		['AVAILABLE', true],
+		['NEEDS_INPUT', true],
+		['UNAVAILABLE', false]
+	] as const)('uses server availability %s for the Create link', async (availability, enabled) => {
+		fixture.nodes = [];
+		fixture.backups = [];
+		const { body } = await renderPage(availability);
+
+		expect(body).toContain('Create Postgres');
+		expect(body.includes('href="/team/test/postgres/create"')).toBe(enabled);
+	});
+
 	test.each([
 		['AVAILABLE', 'success', 'available'],
 		['DEGRADED', 'danger', 'degraded'],

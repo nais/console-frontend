@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import type { UserInfo$result } from '$houdini';
+	import {
+		callerID,
+		creationDisabledReason,
+		creationPermissions
+	} from '#lib/domain/persistence/creationAccess.js';
 	import { PlusIcon } from '#lib/icons/index.js';
 	import {
 		Alert,
@@ -13,6 +19,8 @@
 		Thead,
 		Tr
 	} from '#lib/shadcn/ui/index.js';
+	import GraphErrors from '#lib/ui/GraphErrors.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import type { ActionData } from './$types';
 	import type { loadCustomRoles } from './loadCustomRoles';
 	import { accessRolesPath, customRolesPath } from '../teamGrant';
@@ -21,10 +29,12 @@
 	let {
 		data,
 		form,
+		caller,
 		team
 	}: {
 		data: Awaited<ReturnType<typeof loadCustomRoles>>;
 		form: ActionData;
+		caller: UserInfo$result['me'] | undefined;
 		team?: string;
 	} = $props();
 	const uid = $props.id();
@@ -32,6 +42,12 @@
 	const catalogue = $derived(customRolesPath(team));
 	const roleLink = (id: string) => `${catalogue}?${new URLSearchParams({ role: id })}`;
 	const roleGrants = (id: string) => `${grants}?${new URLSearchParams({ role: id })}`;
+	const ResourceCreationAccess = $derived(
+		data.mode === 'list' ? data.ResourceCreationAccess : undefined
+	);
+	const creationReason = $derived(
+		creationDisabledReason($ResourceCreationAccess, caller, team, creationPermissions.role)
+	);
 	let deleting = $state(false);
 </script>
 
@@ -43,6 +59,7 @@
 	</p>
 
 	{#if data.mode === 'list'}
+		<GraphErrors errors={$ResourceCreationAccess?.errors} />
 		<div class="section-header">
 			<div>
 				<Heading as="h2" size="medium" id={`${uid}-title`}>Custom roles</Heading>
@@ -50,7 +67,14 @@
 					Define which permissions a role includes. To give someone a role, use role assignments.
 				</BodyLong>
 			</div>
-			<Button as="a" href={roleLink('new')} icon={PlusIcon}>Create custom role</Button>
+			<ButtonWithDisabledReason
+				as="a"
+				href={roleLink('new')}
+				icon={PlusIcon}
+				reason={creationReason}
+			>
+				Create custom role
+			</ButtonWithDisabledReason>
 		</div>
 		{#if data.roles.length}
 			<div class="table-scroll">
@@ -154,6 +178,7 @@
 			{#key data.mode === 'create' ? 'new' : data.role.id}
 				<CustomRoleForm
 					role={data.mode === 'edit' ? data.role : undefined}
+					createScope={data.mode === 'create' ? { team, callerID: callerID(caller) } : undefined}
 					permissions={data.permissions}
 					cancelHref={catalogue}
 					{form}

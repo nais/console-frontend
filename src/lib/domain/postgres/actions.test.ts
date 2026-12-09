@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 const {
 	access,
+	exactAccess,
 	create,
 	update,
 	remove,
@@ -12,6 +13,7 @@ const {
 	recoveryBackup
 } = vi.hoisted(() => ({
 	access: { fetch: vi.fn() },
+	exactAccess: { fetch: vi.fn() },
 	create: { mutate: vi.fn() },
 	update: { mutate: vi.fn() },
 	remove: { mutate: vi.fn() },
@@ -22,7 +24,11 @@ const {
 	recoveryBackup: { fetch: vi.fn() }
 }));
 
-vi.mock('$houdini', () => ({
+vi.mock('$houdini', async () => ({
+	...(await import('$houdini/graphql/enums')),
+	ResourceCreationAccessStore: class {
+		fetch = exactAccess.fetch;
+	},
 	PostgresRecoverySourceStore: class {
 		fetch = recoverySource.fetch;
 	},
@@ -110,6 +116,13 @@ beforeEach(() => {
 	});
 	access.fetch.mockResolvedValue({
 		data: { me: { __typename: 'User', isAdmin: false }, team: { viewerIsMember: true } }
+	});
+	exactAccess.fetch.mockResolvedValue({
+		data: {
+			viewerAccess: [
+				{ permission: 'postgres.create', allowed: true, decision: 'ALLOWED', availability: null }
+			]
+		}
 	});
 	environmentCheck.fetch.mockResolvedValue({
 		data: {
@@ -1029,20 +1042,69 @@ describe('Postgres management actions', () => {
 		});
 	});
 
-	test('blocks all management actions for a non-member', async () => {
+	test('blocks update and delete for a non-member under the existing management policy', async () => {
 		access.fetch.mockResolvedValue({
 			data: { me: { __typename: 'User', isAdmin: false }, team: { viewerIsMember: false } }
 		});
-		await expect(createActions.default(createEvent({}))).rejects.toMatchObject({ status: 403 });
 		await expect(updateActions.default(updateEvent({}))).rejects.toMatchObject({ status: 403 });
 		await expect(
 			deleteActions.default(deleteEvent({ name: 'dev/database' }))
 		).rejects.toMatchObject({
 			status: 403
 		});
-		expect(create.mutate).not.toHaveBeenCalled();
 		expect(update.mutate).not.toHaveBeenCalled();
 		expect(remove.mutate).not.toHaveBeenCalled();
+	});
+
+	test('checks the exact Postgres creation target before loading options or writing', async () => {
+		exactAccess.fetch.mockResolvedValue({
+			data: {
+				viewerAccess: [
+					{ permission: 'postgres.create', allowed: false, decision: 'DENIED', availability: null }
+				]
+			}
+		});
+		const event = createEvent({
+			name: ' database ',
+			environment: 'dev',
+			majorVersion: '18',
+			label_key: 'tier',
+			label_value: 'restricted'
+		});
+		await expect(createActions.default(event)).rejects.toMatchObject({ status: 403 });
+		expect(exactAccess.fetch).toHaveBeenCalledExactlyOnceWith({
+			event,
+			policy: 'NetworkOnly',
+			variables: {
+				checks: [
+					{
+						permission: 'postgres.create',
+						teamSlug: 'test',
+						environmentName: 'dev',
+						resourceName: 'database',
+						proposedLabels: [{ key: 'tier', value: 'restricted' }],
+						checkAvailability: false,
+						requireDirectTeamGrant: false
+					}
+				]
+			}
+		});
+		expect(environmentCheck.fetch).not.toHaveBeenCalled();
+		expect(create.mutate).not.toHaveBeenCalled();
+	});
+
+	test('uses the creation permission instead of team membership and surfaces a mutation denial', async () => {
+		access.fetch.mockResolvedValue({
+			data: { me: { __typename: 'User', isAdmin: false }, team: { viewerIsMember: false } }
+		});
+		create.mutate.mockResolvedValue({ errors: [{ message: 'Creation permission was revoked.' }] });
+		await expect(
+			createActions.default(
+				createEvent({ name: 'database', environment: 'dev', majorVersion: '18' })
+			)
+		).resolves.toMatchObject({ data: { error: 'Creation permission was revoked.' } });
+		expect(access.fetch).not.toHaveBeenCalled();
+		expect(create.mutate).toHaveBeenCalledOnce();
 	});
 
 	test('allows an administrator who is not a member', async () => {

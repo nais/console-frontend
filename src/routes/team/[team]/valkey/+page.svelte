@@ -1,13 +1,18 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { AccessAvailability, OrderDirection, ValkeyOrderField } from '$houdini';
+	import { OrderDirection, ValkeyOrderField } from '$houdini';
 	import { docURL } from '#lib/doc.js';
 	import IssueSeverityTags from '#lib/domain/issues/IssueSeverityTags.svelte';
+	import {
+		creationDisabledReason,
+		creationPermissions
+	} from '#lib/domain/persistence/creationAccess.js';
 	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import ValkeyIcon from '#lib/icons/ValkeyIcon.svelte';
 	import WarningIcon from '#lib/icons/WarningIcon.svelte';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -20,15 +25,7 @@
 	import { capitalizeFirstLetter } from '#lib/utils/formatters.js';
 	import { countIssuesBySeverity } from '#lib/utils/issueCounts.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import {
-		Button,
-		StatusIndicator,
-		Tag,
-		Td,
-		Th,
-		Tr,
-		type TableSortState
-	} from '#lib/shadcn/ui/index.js';
+	import { StatusIndicator, Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
 	import { FunnelIcon, PlusIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 	import CreatePage from './create/+page.svelte';
@@ -38,22 +35,7 @@
 
 	let { data }: PageProps = $props();
 	let filtersOpen = $state(false);
-	let { Valkeys, CreateValkeyAvailability, UserInfo, viewerIsMember } = $derived(data);
-
-	const caller = $derived($UserInfo.data?.me);
-	const accessCaller = $derived($CreateValkeyAvailability.data?.me);
-	const createAvailability = $derived(
-		caller &&
-			'id' in caller &&
-			accessCaller &&
-			'id' in accessCaller &&
-			caller.id === accessCaller.id &&
-			$CreateValkeyAvailability.variables?.team === data.teamSlug &&
-			!$CreateValkeyAvailability.fetching &&
-			!$CreateValkeyAvailability.errors?.length
-			? $CreateValkeyAvailability.data?.viewerAccess[0]
-			: undefined
-	);
+	let { Valkeys, ResourceCreationAccess, UserInfo } = $derived(data);
 
 	const currentSortField: ValkeyOrderFieldOptions = $derived(
 		(Object.values(ValkeyOrderField).find((f) =>
@@ -92,11 +74,12 @@
 		url: `/team/${data.teamSlug}/valkey/create`,
 		page: CreatePage,
 		header: 'Create Valkey',
-		visible: createAvailability?.preview !== true || viewerIsMember,
-		disabled:
-			createAvailability?.preview !== true &&
-			createAvailability?.availability !== AccessAvailability.AVAILABLE &&
-			createAvailability?.availability !== AccessAvailability.NEEDS_INPUT
+		reason: creationDisabledReason(
+			$ResourceCreationAccess,
+			$UserInfo.data?.me,
+			data.teamSlug,
+			creationPermissions.valkey
+		)
 	});
 
 	const selectedEnvironments: string[] = $derived(
@@ -137,7 +120,7 @@
 </script>
 
 <GraphErrors errors={$Valkeys.errors} />
-<GraphErrors errors={$CreateValkeyAvailability.errors} />
+<GraphErrors errors={$ResourceCreationAccess.errors} />
 
 {#if $Valkeys.data}
 	<div class="layout-two-column">
@@ -149,19 +132,17 @@
 				count={$Valkeys.data.team.valkeys.pageInfo.totalCount}
 			>
 				{#snippet actions()}
-					{#if create.visible}
-						<Button
-							variant="secondary"
-							size="small"
-							as="a"
-							href={create.url}
-							disabled={create.disabled}
-							icon={PlusIcon}
-							onclick={create.disabled ? undefined : pageModalClick}
-						>
-							{create.buttonText}
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						variant="secondary"
+						size="small"
+						as="a"
+						href={create.url}
+						reason={create.reason}
+						icon={PlusIcon}
+						onclick={pageModalClick}
+					>
+						{create.buttonText}
+					</ButtonWithDisabledReason>
 					<button
 						type="button"
 						class="sidebar-toggle"

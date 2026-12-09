@@ -2,10 +2,9 @@ import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { fromStore, writable } from 'svelte/store';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
-	CreateValkeyAvailabilityStore,
 	CreateValkeyEnvironmentsStore,
 	UserInfoStore,
-	type CreateValkeyAccess$result
+	type ResourceCreationAccess$result
 } from '$houdini';
 import CreatePage from './+page.svelte';
 
@@ -19,25 +18,32 @@ vi.mock('$app/state', () => ({ page }));
 vi.mock('$app/forms', () => ({ enhance }));
 vi.mock('$houdini', async () => ({
 	...(await import('$houdini/graphql/enums')),
-	CreateValkeyAccessStore: class {
+	ResourceCreationAccessStore: class {
 		fetch = fetchAccess;
 	},
-	CreateValkeyAvailabilityStore: class {},
 	CreateValkeyEnvironmentsStore: class {},
 	UserInfoStore: class {}
 }));
 
-type Status = CreateValkeyAccess$result['viewerAccess'][number];
+type Status = ResourceCreationAccess$result['viewerAccess'][number];
 type PageData = ComponentProps<typeof CreatePage>['data'];
 
 function response(
 	status: Partial<Status> = {},
 	callerID = 'user-1'
-): { data: CreateValkeyAccess$result; errors: null } {
+): { data: ResourceCreationAccess$result; errors: null } {
 	return {
 		data: {
 			me: { __typename: 'User', id: callerID },
-			viewerAccess: [{ preview: false, allowed: true, decision: 'ALLOWED', ...status }]
+			viewerAccess: [
+				{
+					permission: 'valkeys.create',
+					allowed: true,
+					decision: 'ALLOWED',
+					availability: null,
+					...status
+				}
+			]
 		},
 		errors: null
 	};
@@ -57,11 +63,7 @@ afterEach(async () => {
 	document.body.replaceChildren();
 });
 
-async function renderPage(
-	preview = false,
-	viewerIsMember = true,
-	availability: 'AVAILABLE' | 'UNAVAILABLE' = 'AVAILABLE'
-) {
+async function renderPage(viewerIsMember = true) {
 	const UserInfo = Object.assign(
 		new UserInfoStore(),
 		writable({ data: { me: { __typename: 'User', id: 'user-1' } } })
@@ -70,18 +72,6 @@ async function renderPage(
 		teamSlug: 'my-team',
 		viewerIsMember,
 		UserInfo,
-		CreateValkeyAvailability: Object.assign(
-			new CreateValkeyAvailabilityStore(),
-			writable({
-				data: {
-					me: { __typename: 'User', id: 'user-1' },
-					viewerAccess: [{ preview, availability }]
-				},
-				errors: null,
-				variables: { team: 'my-team' },
-				fetching: false
-			})
-		),
 		CreateValkeyEnvironments: Object.assign(
 			new CreateValkeyEnvironmentsStore(),
 			writable({
@@ -141,70 +131,57 @@ test('only hides environments ending in -fss, regardless of GCP project ID', asy
 	]);
 });
 
-test.each(['AVAILABLE', 'UNAVAILABLE'] as const)(
-	'preview %s preserves legacy member access',
-	async (availability) => {
-		await renderPage(true, true, availability);
-		const allowed = availability === 'AVAILABLE';
-		fetchAccess.mockResolvedValue(
-			response({ preview: true, allowed, decision: allowed ? 'ALLOWED' : 'DENIED' })
-		);
-		expect(submitButton().disabled).toBe(false);
-		await input('name', 'cache');
-		expect(submitButton().disabled).toBe(false);
-	}
-);
-
-test('a preview allow does not grant access to a non-member', async () => {
-	await renderPage(true, false);
-	fetchAccess.mockResolvedValue(response({ preview: true }));
-	await input('name', 'cache');
-	expect(submitButton().disabled).toBe(true);
-});
-
-test('known preview mode keeps legacy behavior while a target check loads or fails', async () => {
-	await renderPage(true);
-	const pending = Promise.withResolvers<ReturnType<typeof response>>();
-	fetchAccess.mockReturnValueOnce(pending.promise);
-	await input('name', 'cache');
-	expect(submitButton().disabled).toBe(false);
-	pending.reject(new Error('Preview unavailable'));
-	await tick();
-	flushSync();
-	expect(submitButton().disabled).toBe(false);
-	expect(document.body.textContent).toContain('Preview unavailable');
-});
+function expectedCheck(teamSlug = 'my-team') {
+	return {
+		policy: 'NetworkOnly',
+		variables: {
+			checks: [
+				{
+					permission: 'valkeys.create',
+					teamSlug,
+					environmentName: 'dev-gcp',
+					resourceName: 'cache',
+					proposedLabels: [],
+					checkAvailability: false,
+					requireDirectTeamGrant: false
+				}
+			]
+		}
+	};
+}
 
 test.each([
 	{ allowed: true, decision: 'ALLOWED', disabled: false },
 	{ allowed: false, decision: 'DENIED', disabled: true },
 	{ allowed: false, decision: 'UNRESOLVED_ATTRIBUTES', disabled: true }
 ] as const)('enforced $decision gates submission', async ({ allowed, decision, disabled }) => {
-	await renderPage(false, false);
+	await renderPage(false);
 	fetchAccess.mockResolvedValue(response({ allowed, decision }));
 	await input('name', 'cache');
 	expect(submitButton().disabled).toBe(disabled);
-	expect(fetchAccess).toHaveBeenCalledExactlyOnceWith({
-		policy: 'NetworkOnly',
-		variables: { team: 'my-team', environment: 'dev-gcp', name: 'cache' }
-	});
+	expect(fetchAccess).toHaveBeenCalledExactlyOnceWith(expectedCheck());
 });
 
-test('availability without exact inputs and a fresh approval does not enable submission', async () => {
+test('submission needs exact inputs and a fresh approval', async () => {
 	await renderPage();
 	expect(submitButton().disabled).toBe(true);
+	expect(document.body.textContent).not.toContain(
+		'Enter an instance name and select an environment'
+	);
 	expect(fetchAccess).not.toHaveBeenCalled();
 
 	const pending = Promise.withResolvers<ReturnType<typeof response>>();
 	fetchAccess.mockReturnValueOnce(pending.promise);
 	await input('name', 'cache');
 	expect(submitButton().disabled).toBe(true);
-	expect(document.body.textContent).toContain('Checking access...');
+	expect(submitButton().getAttribute('aria-busy')).toBe('true');
+	expect(document.body.textContent).not.toContain('Checking access...');
 
 	pending.resolve(response());
 	await tick();
 	flushSync();
 	expect(submitButton().disabled).toBe(false);
+	expect(submitButton().hasAttribute('aria-busy')).toBe(false);
 
 	await input('name', '');
 	expect(submitButton().disabled).toBe(true);
@@ -246,7 +223,7 @@ test('ignores a late allow for a previous target', async () => {
 	await tick();
 	flushSync();
 	expect(submitButton().disabled).toBe(true);
-	expect(document.body.textContent).toContain('You do not have permission');
+	expect(document.body.textContent).toContain('Requires valkeys.create for this draft in dev-gcp.');
 });
 
 test('returning to a previously allowed name requires a fresh check', async () => {
@@ -272,11 +249,9 @@ test('switching team invalidates an allow even with the same form inputs', async
 	props.set({ ...data, teamSlug: 'other-team' });
 	flushSync();
 	expect(submitButton().disabled).toBe(true);
-	await input('name', 'cache');
-	expect(fetchAccess).toHaveBeenLastCalledWith({
-		policy: 'NetworkOnly',
-		variables: { team: 'other-team', environment: 'dev-gcp', name: 'cache' }
-	});
+	await tick();
+	flushSync();
+	expect(fetchAccess).toHaveBeenLastCalledWith(expectedCheck('other-team'));
 	expect(submitButton().disabled).toBe(false);
 });
 
@@ -287,11 +262,16 @@ test('switching caller invalidates an allow and rejects responses for the old ca
 	UserInfo.set({ data: { me: { __typename: 'User', id: 'user-2' } } });
 	flushSync();
 	expect(submitButton().disabled).toBe(true);
-	await input('name', 'cache');
+	await tick();
+	flushSync();
 	expect(submitButton().disabled).toBe(true);
 	expect(document.body.textContent).toContain('Your session has changed');
 	fetchAccess.mockResolvedValueOnce(response({}, 'user-2'));
-	await input('name', 'cache');
+	[...document.querySelectorAll('button')]
+		.find((button) => button.textContent?.trim() === 'Retry access check')!
+		.click();
+	await tick();
+	flushSync();
 	expect(submitButton().disabled).toBe(false);
 });
 

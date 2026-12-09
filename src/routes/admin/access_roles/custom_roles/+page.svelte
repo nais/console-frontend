@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const UserInfo = $derived(data.UserInfo);
 </script>
 
-<CustomRoles {data} {form} />
+<CustomRoles {data} {form} caller={$UserInfo.data?.me} />

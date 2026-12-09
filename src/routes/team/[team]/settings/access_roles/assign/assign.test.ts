@@ -127,23 +127,21 @@ function event(
 	};
 	return partial as Parameters<typeof actions.default>[0];
 }
-function access(allowed: boolean, preview = false, admin = false) {
+function access(allowed: boolean, admin = false) {
 	return {
 		data: {
 			me: { id: 'caller' },
 			viewerAccess: [
-				{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED', preview },
+				{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED' },
 				{
 					permission: 'iam.bindings.manage',
 					allowed,
-					decision: allowed ? 'ALLOWED' : 'DENIED',
-					preview
+					decision: allowed ? 'ALLOWED' : 'DENIED'
 				},
 				{
 					permission: 'iam.bindings.manage_admins',
 					allowed: admin,
-					decision: admin ? 'ALLOWED' : 'DENIED',
-					preview
+					decision: admin ? 'ALLOWED' : 'DENIED'
 				}
 			]
 		},
@@ -320,17 +318,14 @@ test.each([
 	}
 );
 
-test.each([true, false])(
-	'a fresh server denial prevents mutation in preview=%s',
-	async (preview) => {
-		mocks.permissions.mockResolvedValue(access(false, preview));
-		expect(await actions.default(event())).toMatchObject({
-			status: 403,
-			data: { recipientID: 'user-id', assignments: [{ environments: ['dev', 'prod'] }] }
-		});
-		expect(mocks.mutate).not.toHaveBeenCalled();
-	}
-);
+test('a fresh server denial prevents mutation', async () => {
+	mocks.permissions.mockResolvedValue(access(false));
+	expect(await actions.default(event())).toMatchObject({
+		status: 403,
+		data: { recipientID: 'user-id', assignments: [{ environments: ['dev', 'prod'] }] }
+	});
+	expect(mocks.mutate).not.toHaveBeenCalled();
+});
 
 test('permission query failure does not approve the request', async () => {
 	mocks.permissions.mockResolvedValue({ data: null, errors: [{ message: 'Unavailable' }] });
@@ -346,7 +341,7 @@ test('one unapproved administrative role blocks the entire selection', async () 
 });
 
 test('saves ordinary and administrative roles together when both checks approve', async () => {
-	mocks.permissions.mockResolvedValue(access(true, false, true));
+	mocks.permissions.mockResolvedValue(access(true, true));
 	await expect(
 		actions.default(event({}, ['dev', 'prod'], ['role-id', 'admin-role']))
 	).rejects.toMatchObject({ status: 303 });

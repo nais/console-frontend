@@ -54,6 +54,23 @@ When `true`, Console hides legacy deploy keys and deployment history, omits lega
 GraphQL fields, and redirects team and workload deployment-history routes to their
 overviews. Activity logs and modern deployment metadata remain available.
 
+### Creation permissions
+
+Valkey, OpenSearch, Postgres, Secrets, Configs, and custom roles use `viewerAccess` to decide
+whether to offer their create forms. Submit requires a separate check for the current draft.
+Disabled Create and Submit buttons show the required permission on hover or keyboard focus when
+access is denied. Custom role checks distinguish team and tenant scope. The API authorizes the
+final mutation.
+
+### Workload actions
+
+Application and job action menus check `viewerAccess` for the specific workload ID. Restart,
+trigger, update, and delete are checked independently. Stop, resize, image changes, and environment
+variable edits use the workload's update permission. Disabled actions show the required permission
+or a separate blocker on hover or keyboard focus.
+Direct links to edit and delete pages check the same permissions. These checks are advisory;
+the API still authorizes every mutation.
+
 ### v0s vulnerabilities
 
 Console uses v0s for vulnerability views, workload health, and assessments. There is no v13s

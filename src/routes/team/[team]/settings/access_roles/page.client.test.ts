@@ -123,12 +123,11 @@ async function renderPage(
 	const permissions: TeamAccessPermissions$result = {
 		me: { __typename: 'User', id: 'caller-id' },
 		viewerAccess: [
-			{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED', preview: false },
+			{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED' },
 			{
 				permission: 'iam.bindings.manage',
 				allowed,
-				decision: allowed ? 'ALLOWED' : 'DENIED',
-				preview: false
+				decision: allowed ? 'ALLOWED' : 'DENIED'
 			}
 		]
 	};

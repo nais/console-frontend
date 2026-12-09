@@ -38,6 +38,9 @@
 	const portalTarget = $derived(
 		anchorElement?.closest('[data-dialog-content], dialog, .sh-theme-root') ?? undefined
 	);
+	const dismissBehavior = $derived(
+		anchorElement?.closest('[role="menu"]') ? 'defer-otherwise-close' : 'close'
+	);
 	let hovered = $state(false);
 	let focused = $state(false);
 	let dismissed = $state(false);
@@ -81,14 +84,12 @@
 			}
 			function describe() {
 				const children = [...element.querySelectorAll<HTMLElement>(selector)];
-				const hasEnabledChild = children.some(
-					(child) => !child.matches(':disabled, [aria-disabled="true"]')
-				);
-				interactiveChild = hasEnabledChild;
-				if (!hasEnabledChild && rest.tabindex === undefined && element.tabIndex !== 0) {
+				const hasFocusableChild = children.some((child) => !child.matches(':disabled'));
+				interactiveChild = hasFocusableChild;
+				if (!hasFocusableChild && rest.tabindex === undefined && element.tabIndex !== 0) {
 					element.tabIndex = 0;
 				} else if (
-					hasEnabledChild &&
+					hasFocusableChild &&
 					rest.tabindex === undefined &&
 					element.hasAttribute('tabindex')
 				) {
@@ -191,6 +192,8 @@
 				side={placement}
 				sideOffset={6}
 				collisionPadding={8}
+				interactOutsideBehavior={dismissBehavior}
+				escapeKeydownBehavior={dismissBehavior}
 				onmouseenter={() => setHovered(true)}
 				onmouseleave={() => setHovered(false)}
 			>

@@ -1,13 +1,26 @@
+import type { LoadEvent } from '@sveltejs/kit';
+import { readable } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { actions } from './+page.server';
 import { readCatalogue } from './customRoles';
+import { loadCustomRoles } from './loadCustomRoles';
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), mutate: vi.fn() }));
-vi.mock('$houdini', () => ({
+const mocks = vi.hoisted(() => ({
+	fetch: vi.fn(),
+	mutate: vi.fn(),
+	availability: vi.fn(),
+	bindings: vi.fn(),
+	catalogue: vi.fn()
+}));
+vi.mock('$houdini', async () => ({
+	...(await import('$houdini/graphql/enums')),
 	graphql: () => ({ mutate: mocks.mutate }),
 	TeamCustomRoleStore: class {
 		fetch = mocks.fetch;
-	}
+	},
+	load_ResourceCreationAccess: mocks.availability,
+	load_TeamAccessPermissions: mocks.bindings,
+	load_TeamCustomRolePermissionCatalogue: mocks.catalogue
 }));
 
 const role = {
@@ -141,3 +154,62 @@ test('loads later catalogue pages and rejects a stalled cursor rather than retur
 		status: 502
 	});
 });
+
+test.each([
+	{ team: 'team-a', availability: 'UNAVAILABLE' },
+	{ team: undefined, availability: 'NEEDS_INPUT' }
+])(
+	'uses $availability to gate the direct create page at scope $team',
+	async ({ team, availability }) => {
+		const loadEvent = { url: new URL(`${path}?role=new`, 'http://localhost') } as LoadEvent;
+		mocks.bindings.mockResolvedValue({
+			TeamAccessPermissions: readable({
+				data: {
+					viewerAccess: [{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED' }]
+				}
+			})
+		});
+		mocks.availability.mockResolvedValue({
+			ResourceCreationAccess: readable({
+				data: {
+					viewerAccess: [
+						{
+							permission: 'iam.roles.create',
+							allowed: false,
+							decision: 'UNRESOLVED_ATTRIBUTES',
+							availability
+						}
+					]
+				}
+			})
+		});
+		mocks.catalogue.mockResolvedValue({
+			TeamCustomRolePermissionCatalogue: readable({
+				data: {
+					accessPermissions: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } }
+				}
+			})
+		});
+		const result = loadCustomRoles(loadEvent, team);
+		if (availability === 'UNAVAILABLE') {
+			await expect(result).rejects.toMatchObject({ status: 403 });
+			expect(mocks.catalogue).not.toHaveBeenCalled();
+		} else {
+			await expect(result).resolves.toEqual({ mode: 'create', permissions: [] });
+		}
+		expect(mocks.availability).toHaveBeenCalledExactlyOnceWith({
+			event: loadEvent,
+			variables: {
+				checks: [
+					{
+						permission: 'iam.roles.create',
+						checkAvailability: true,
+						requireDirectTeamGrant: false,
+						...(team ? { teamSlug: team } : {})
+					}
+				]
+			},
+			blocking: true
+		});
+	}
+);

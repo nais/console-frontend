@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { TeamCustomRolePermissionCatalogue$result } from '$houdini';
+	import CreationSubmit from '#lib/domain/persistence/CreationSubmit.svelte';
+	import { creationPermissions } from '#lib/domain/persistence/creationAccess.js';
+	import { createAccessCheck } from '#lib/domain/persistence/creationAccess.svelte.js';
 	import {
 		Alert,
 		BodyShort,
@@ -23,11 +26,13 @@
 
 	let {
 		role,
+		createScope,
 		permissions,
 		cancelHref,
 		form
 	}: {
 		role?: Role;
+		createScope?: { team?: string; callerID: string | undefined };
 		permissions: readonly Permission[];
 		cancelHref: string;
 		form: ActionData;
@@ -46,6 +51,14 @@
 	let view = $state('browse');
 	let results: HTMLDivElement | undefined = $state();
 	let saving = $state(false);
+	const roleName = $derived(name.trim());
+	const validName = $derived(!!roleName && new TextEncoder().encode(roleName).length <= 120);
+	const access = createAccessCheck(creationPermissions.role, () => ({
+		callerID: createScope?.callerID,
+		teamSlug: createScope?.team,
+		resourceName: validName ? roleName : ''
+	}));
+	const canCreate = $derived(validName && selected.length > 0 && access.allowed);
 
 	const originalPermissions = new Set(original.permissions);
 	const selectedPermissions = $derived(new Set(selected));
@@ -113,7 +126,7 @@
 	method="POST"
 	class="role-form"
 	use:enhance={({ cancel }) => {
-		if (saving) return cancel();
+		if (saving || (!role && !canCreate)) return cancel();
 		saving = true;
 		return async ({ update }) => {
 			try {
@@ -251,9 +264,13 @@
 
 	<div class="actions">
 		<Button as="a" href={cancelHref} variant="tertiary">Cancel</Button>
-		<Button type="submit" loading={saving} disabled={saving}>
-			{role ? 'Save changes' : 'Create custom role'}
-		</Button>
+		{#if role}
+			<Button type="submit" loading={saving} disabled={saving}>Save changes</Button>
+		{:else}
+			<CreationSubmit {access} loading={saving} disabled={saving || !validName || !selected.length}>
+				Create custom role
+			</CreationSubmit>
+		{/if}
 	</div>
 </form>
 

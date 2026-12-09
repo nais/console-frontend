@@ -2,6 +2,11 @@
 	import { page } from '$app/state';
 	import { graphql, type Manifest as ManifestFragment } from '$houdini';
 	import Manifest from '#lib/domain/resources/Manifest.svelte';
+	import {
+		appPermissions,
+		workloadActionDisabledReason,
+		type WorkloadAccess
+	} from '#lib/domain/workload/actionAccess.js';
 	import ActionConfirm from '#lib/ui/ActionConfirm.svelte';
 	import HeaderActions from '#lib/ui/HeaderActions.svelte';
 	import PageModal, { pageModalClick } from '#lib/ui/PageModal.svelte';
@@ -28,15 +33,30 @@
 	} from '#lib/icons/index.js';
 
 	interface Props {
-		viewerIsMember: boolean;
-		app: (ManifestFragment & { deletionStartedAt: Date | null }) | null;
+		workloadAccess: WorkloadAccess | null;
+		app: ManifestFragment & { id: string; deletionStartedAt: Date | null };
 	}
 
-	let { viewerIsMember, app }: Props = $props();
+	let { workloadAccess, app }: Props = $props();
 
 	let application = $derived(page.params.app);
 	let environment = $derived(page.params.env);
 	let teamSlug = $derived(page.params.team);
+	const deletionReason = $derived(
+		app.deletionStartedAt === null
+			? undefined
+			: 'Unavailable while this application is being deleted.'
+	);
+	const updateDisabledReason = $derived(
+		workloadActionDisabledReason(workloadAccess, app.id, appPermissions.update)
+	);
+	const restartDisabledReason = $derived(
+		workloadActionDisabledReason(workloadAccess, app.id, appPermissions.restart, deletionReason)
+	);
+	const stopDisabledReason = $derived(updateDisabledReason ?? deletionReason);
+	const deleteDisabledReason = $derived(
+		workloadActionDisabledReason(workloadAccess, app.id, appPermissions.delete)
+	);
 
 	const restartAppMutation = graphql(`
 		mutation RestartApp($team: Slug!, $environment: String!, $application: String!) {
@@ -119,60 +139,60 @@
 				Actions
 			</Button>
 		{/snippet}
-		{#if viewerIsMember}
-			<ActionMenuItem
-				icon={ArrowCirclepathIcon}
-				onselect={openRestart}
-				disabled={app?.deletionStartedAt !== null}
-			>
-				Restart
-			</ActionMenuItem>
-			<ActionMenuItem
-				icon={StopIcon}
-				onselect={openStop}
-				disabled={app?.deletionStartedAt !== null}
-			>
-				Stop
-			</ActionMenuItem>
-			<ActionMenuItem
-				icon={ArrowsUpDownIcon}
-				href="/team/{teamSlug}/{environment}/app/{application}/resize"
-				onselect={pageModalClick}
-			>
-				Resize
-			</ActionMenuItem>
-			<ActionMenuItem
-				icon={PencilWritingIcon}
-				href="/team/{teamSlug}/{environment}/app/{application}/env"
-				onselect={pageModalClick}
-			>
-				Set environment variables
-			</ActionMenuItem>
-			<ActionMenuItem
-				icon={PackageIcon}
-				href="/team/{teamSlug}/{environment}/app/{application}/image"
-				onselect={pageModalClick}
-			>
-				Set image version
-			</ActionMenuItem>
-		{/if}
+		<ActionMenuItem
+			icon={ArrowCirclepathIcon}
+			onselect={openRestart}
+			disabledReason={restartDisabledReason}
+		>
+			Restart
+		</ActionMenuItem>
+		<ActionMenuItem icon={StopIcon} onselect={openStop} disabledReason={stopDisabledReason}>
+			Stop
+		</ActionMenuItem>
+		<ActionMenuItem
+			icon={ArrowsUpDownIcon}
+			href="/team/{teamSlug}/{environment}/app/{application}/resize"
+			onselect={pageModalClick}
+			disabledReason={updateDisabledReason}
+		>
+			Resize
+		</ActionMenuItem>
+		<ActionMenuItem
+			icon={PencilWritingIcon}
+			href="/team/{teamSlug}/{environment}/app/{application}/env"
+			onselect={pageModalClick}
+			disabledReason={updateDisabledReason}
+		>
+			Set environment variables
+		</ActionMenuItem>
+		<ActionMenuItem
+			icon={PackageIcon}
+			href="/team/{teamSlug}/{environment}/app/{application}/image"
+			onselect={pageModalClick}
+			disabledReason={updateDisabledReason}
+		>
+			Set image version
+		</ActionMenuItem>
 		<ActionMenuItem icon={FileTextIcon} onselect={() => (showManifest = true)}>
 			View manifest
 		</ActionMenuItem>
-		{#if viewerIsMember}
-			<ActionMenuDivider />
-			<ActionMenuItem
-				href="/team/{teamSlug}/{environment}/app/{application}/delete"
-				icon={TrashIcon}
-				variant="danger"
-			>
-				Delete
-			</ActionMenuItem>
-		{/if}
+		<ActionMenuDivider />
+		<ActionMenuItem
+			href="/team/{teamSlug}/{environment}/app/{application}/delete"
+			icon={TrashIcon}
+			variant="danger"
+			disabledReason={deleteDisabledReason}
+		>
+			Delete
+		</ActionMenuItem>
 	</ActionMenu>
 </HeaderActions>
 
-<ActionConfirm bind:open={restart} onconfirm={submitRestart}>
+<ActionConfirm
+	bind:open={restart}
+	onconfirm={submitRestart}
+	confirmDisabled={!!restartDisabledReason}
+>
 	{#snippet header()}
 		<Heading as="h2" size="medium">Restart {application}</Heading>
 	{/snippet}
@@ -183,7 +203,7 @@
 	Are you sure?
 </ActionConfirm>
 
-<ActionConfirm bind:open={stop} onconfirm={submitStop}>
+<ActionConfirm bind:open={stop} onconfirm={submitStop} confirmDisabled={!!stopDisabledReason}>
 	{#snippet header()}
 		<Heading as="h2" size="medium">Stop {application}</Heading>
 	{/snippet}
@@ -200,9 +220,7 @@
 	{#snippet header()}
 		<Heading as="h2" size="small">Manifest &ndash; {application}</Heading>
 	{/snippet}
-	{#if app}
-		<Manifest workload={app} />
-	{/if}
+	<Manifest workload={app} />
 </Modal>
 
 {#if page.state.modalHref?.includes('/resize')}

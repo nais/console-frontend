@@ -2,10 +2,10 @@ import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
-	CreateValkeyAvailabilityStore,
+	ResourceCreationAccessStore,
 	UserInfoStore,
 	ValkeysStore,
-	type CreateValkeyAvailability$result
+	type ResourceCreationAccess$result
 } from '$houdini';
 import { pushState } from '$app/navigation';
 import ValkeysPage from './+page.svelte';
@@ -27,12 +27,12 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
 vi.mock('$houdini', async () => ({
 	...(await import('$houdini/graphql/enums')),
-	CreateValkeyAvailabilityStore: class {},
+	ResourceCreationAccessStore: class {},
 	UserInfoStore: class {},
 	ValkeysStore: class {}
 }));
 
-type Status = CreateValkeyAvailability$result['viewerAccess'][number];
+type Availability = ResourceCreationAccess$result['viewerAccess'][number]['availability'];
 type PageData = ComponentProps<typeof ValkeysPage>['data'];
 let component: ReturnType<typeof ValkeysPage> | undefined;
 
@@ -52,15 +52,26 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-async function renderPage(status: Status, viewerIsMember = true) {
-	const accessData: CreateValkeyAvailability$result = {
+function variables(teamSlug: string) {
+	return { checks: [{ permission: 'valkeys.create', teamSlug, checkAvailability: true }] };
+}
+
+async function renderPage(availability: Availability, viewerIsMember = true) {
+	const accessData: ResourceCreationAccess$result = {
 		me: { __typename: 'User', id: 'user-1' },
-		viewerAccess: [status]
+		viewerAccess: [
+			{
+				permission: 'valkeys.create',
+				allowed: false,
+				decision: 'UNRESOLVED_ATTRIBUTES',
+				availability
+			}
+		]
 	};
 	const accessState = writable({
 		data: accessData,
 		errors: null as { message: string }[] | null,
-		variables: { team: 'my-team' },
+		variables: variables('my-team'),
 		fetching: false
 	});
 	const UserInfo = Object.assign(
@@ -71,7 +82,7 @@ async function renderPage(status: Status, viewerIsMember = true) {
 		teamSlug: 'my-team',
 		viewerIsMember,
 		UserInfo,
-		CreateValkeyAvailability: Object.assign(new CreateValkeyAvailabilityStore(), accessState),
+		ResourceCreationAccess: Object.assign(new ResourceCreationAccessStore(), accessState),
 		Valkeys: Object.assign(
 			new ValkeysStore(),
 			writable({
@@ -111,11 +122,14 @@ function createButton() {
 }
 
 test('disables Create Valkey when no eligible environment is available', async () => {
-	await renderPage({ preview: false, availability: 'UNAVAILABLE' });
+	await renderPage('UNAVAILABLE');
 	const button = createButton();
 	expect(button).toBeDefined();
 	expect(button?.getAttribute('aria-disabled')).toBe('true');
 	expect(button?.hasAttribute('href')).toBe(false);
+	expect(button?.closest('[tabindex="0"]')?.getAttribute('aria-label')).toBe(
+		'Requires valkeys.create in an eligible environment on this team.'
+	);
 	button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 	expect(pushState).not.toHaveBeenCalled();
 });
@@ -123,56 +137,46 @@ test('disables Create Valkey when no eligible environment is available', async (
 test.each(['AVAILABLE', 'NEEDS_INPUT'] as const)(
 	'%s enables Create Valkey even for a non-member',
 	async (availability) => {
-		await renderPage({ preview: false, availability }, false);
+		await renderPage(availability, false);
 		expect(createButton()?.getAttribute('aria-disabled')).toBeNull();
 		expect(createButton()?.getAttribute('href')).toBe('/team/my-team/valkey/create');
+		expect(createButton()?.closest('[tabindex="0"]')).toBeNull();
 	}
 );
-
-test.each(['AVAILABLE', 'UNAVAILABLE'] as const)(
-	'preview %s preserves the enabled member button',
-	async (availability) => {
-		await renderPage({ preview: true, availability });
-		expect(createButton()?.getAttribute('aria-disabled')).toBeNull();
-		expect(createButton()?.hasAttribute('href')).toBe(true);
-	}
-);
-
-test('preview availability keeps the legacy button hidden for non-members', async () => {
-	await renderPage({ preview: true, availability: 'AVAILABLE' }, false);
-	expect(createButton()).toBeUndefined();
-});
 
 test('missing availability does not enable Create Valkey', async () => {
-	await renderPage({ preview: false, availability: null });
+	await renderPage(null);
 	expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
 });
 
 test('loading invalidates the previously approved list-page button', async () => {
-	const { accessState } = await renderPage({ preview: false, availability: 'AVAILABLE' });
+	const { accessState } = await renderPage('AVAILABLE');
 	accessState.update((value) => ({ ...value, fetching: true }));
 	flushSync();
 	expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
 });
 
 test('query errors disable Create Valkey and are displayed', async () => {
-	const { accessState } = await renderPage({ preview: false, availability: 'AVAILABLE' });
+	const { accessState } = await renderPage('AVAILABLE');
 	accessState.update((value) => ({ ...value, errors: [{ message: 'Access unavailable' }] }));
 	flushSync();
 	expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
 	expect(document.body.textContent).toContain('Access unavailable');
+	expect(createButton()?.closest('[tabindex="0"]')?.getAttribute('aria-label')).toBe(
+		'Unable to check creation permissions. Refresh to try again.'
+	);
 });
 
 test('changing caller invalidates the previous list-page approval', async () => {
-	const { UserInfo } = await renderPage({ preview: false, availability: 'AVAILABLE' });
+	const { UserInfo } = await renderPage('AVAILABLE');
 	UserInfo.set({ data: { me: { __typename: 'User', id: 'user-2' } } });
 	flushSync();
 	expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
 });
 
 test('an approval for a different team cannot enable the list-page button', async () => {
-	const { accessState } = await renderPage({ preview: false, availability: 'AVAILABLE' });
-	accessState.update((value) => ({ ...value, variables: { team: 'other-team' } }));
+	const { accessState } = await renderPage('AVAILABLE');
+	accessState.update((value) => ({ ...value, variables: variables('other-team') }));
 	flushSync();
 	expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
 });

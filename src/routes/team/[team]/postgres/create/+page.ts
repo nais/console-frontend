@@ -7,19 +7,21 @@ import {
 	load_PostgresRecoverySource
 } from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
+import {
+	creationPermissions,
+	requireCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { parseCloneMode } from '#lib/domain/postgres/recovery.js';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 
 export async function load(event) {
 	const parent = await event.parent();
-	if (!parent.viewerIsMember && !parent.isAdmin) {
-		error(403, 'You do not have permission to manage Postgres for this team.');
-	}
 	const mode = parseCloneMode(event.url.searchParams.get('mode'));
 	if (mode === 'backup' && !parent.viewerIsMember) {
 		error(403, 'Only team members can view Postgres backups.');
 	}
+	await requireCreationAvailability(event, event.params.team, creationPermissions.postgres);
 	const environments = await load_CreatePostgresEnvironments({
 		event,
 		blocking: true,

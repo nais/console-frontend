@@ -6,7 +6,7 @@
 	import AppActions from './AppActions.svelte';
 
 	let { data, children }: LayoutProps = $props();
-	let { AppLayout, viewerIsMember } = $derived(data);
+	let { AppLayout, workloadAccess } = $derived(data);
 
 	let app = $derived($AppLayout?.data?.team?.environment?.application ?? null);
 
@@ -74,7 +74,9 @@
 </script>
 
 {#if app}
-	<AppActions {viewerIsMember} {app} />
+	{#key app.id}
+		<AppActions {workloadAccess} {app} />
+	{/key}
 {/if}
 
 {#if visibleTabs.length > 0}

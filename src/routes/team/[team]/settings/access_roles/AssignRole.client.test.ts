@@ -161,7 +161,6 @@ afterEach(async () => {
 
 async function renderForm(
 	allowed = true,
-	preview = false,
 	formData?: AssignmentResult,
 	nodes = roleNodes,
 	hasMoreRoles = false,
@@ -171,14 +170,13 @@ async function renderForm(
 	const permissions: TeamAccessPermissions$result = {
 		me: { __typename: 'User', id: 'caller-id' },
 		viewerAccess: [
-			{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED', preview },
+			{ permission: 'iam.bindings.read', allowed: true, decision: 'ALLOWED' },
 			{
 				permission: 'iam.bindings.manage',
 				allowed,
-				decision: allowed ? 'ALLOWED' : 'DENIED',
-				preview
+				decision: allowed ? 'ALLOWED' : 'DENIED'
 			},
-			{ permission: 'iam.bindings.manage_admins', allowed: false, decision: 'DENIED', preview }
+			{ permission: 'iam.bindings.manage_admins', allowed: false, decision: 'DENIED' }
 		]
 	};
 	const access = writable({
@@ -315,7 +313,7 @@ test('offers All tenant users first and loads that group’s grant revision', as
 		data: { accessGrants: grantResult('', 'tenant-revision').data.node.accessGrants },
 		errors: null
 	});
-	await renderForm(true, false, undefined, roleNodes, false, true);
+	await renderForm(true, undefined, roleNodes, false, true);
 	const picker = field('Assign to') as HTMLSelectElement;
 	expect(picker.options[0].text).toBe('All tenant users');
 
@@ -387,7 +385,7 @@ test('a grant read error blocks saving until an explicit successful reload', asy
 });
 
 test('groups roles and previews a permission search result without selecting it', async () => {
-	await renderForm(true, false, undefined, [
+	await renderForm(true, undefined, [
 		...roleNodes,
 		{
 			...roleNodes[0],
@@ -432,7 +430,7 @@ test('groups roles and previews a permission search result without selecting it'
 });
 
 test('adds a role from a later catalogue page without leaving the draft', async () => {
-	const { roles } = await renderForm(true, false, undefined, roleNodes, true);
+	const { roles } = await renderForm(true, undefined, roleNodes, true);
 	mocks.moreRoles.mockImplementationOnce(async () => {
 		roles.update((value) => ({
 			...value,
@@ -599,7 +597,7 @@ test('ignores a stale user result that would select an obsolete email', async ()
 	expect(matches()).toEqual([]);
 });
 test('stages per-role conditions and expiry separately and discards cancelled edits', async () => {
-	await renderForm(true, false, undefined, [...roleNodes, additionalRole]);
+	await renderForm(true, undefined, [...roleNodes, additionalRole]);
 	await chooseUser();
 	await addRole('Application editor');
 	await roleAction('Edit Valkey writer');
@@ -639,8 +637,8 @@ test('stages per-role conditions and expiry separately and discards cancelled ed
 	expect(submitButton().disabled).toBe(false);
 });
 
-test.each([true, false])('denied access disables the POST form in preview=%s', async (preview) => {
-	await renderForm(false, preview);
+test('denied access disables the POST form', async () => {
+	await renderForm(false);
 	await input('User name or email', 'user@example.com');
 	expect(submitButton().disabled).toBe(true);
 });
@@ -665,7 +663,7 @@ test('denied roles cannot be added, and pending permissions invalidate approval'
 });
 
 test('keeps form indices aligned after removal and cannot submit an empty draft', async () => {
-	await renderForm(true, false, undefined, [...roleNodes, additionalRole]);
+	await renderForm(true, undefined, [...roleNodes, additionalRole]);
 	await chooseUser();
 	await addRole('Application editor');
 	await roleAction('Edit Application editor');
@@ -861,7 +859,7 @@ test('searches tenant accounts and ignores stale results after switching recipie
 });
 
 test('restores each assignment and the recipient after a server error', async () => {
-	await renderForm(true, false, {
+	await renderForm(true, {
 		recipientType: 'user',
 		recipientID: 'user-id',
 		recipient: 'user@example.com',

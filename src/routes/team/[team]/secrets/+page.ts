@@ -1,6 +1,10 @@
 import { load_Secrets, OrderDirection, SecretOrderField } from '$houdini';
 import type { SecretFilter } from '$houdini/graphql/inputs';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	loadCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
@@ -34,6 +38,7 @@ export async function load(event) {
 	const before = event.url.searchParams.get('before') || '';
 
 	return {
+		...(await loadCreationAvailability(event, event.params.team, creationPermissions.secret)),
 		...(await addPageMeta(event, {
 			title: 'Secrets',
 			pageHeaderTitle: '',

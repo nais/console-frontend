@@ -3,11 +3,16 @@
 	import { OpenSearchOrderField, OrderDirection } from '$houdini';
 	import { docURL } from '#lib/doc.js';
 	import IssueSeverityTags from '#lib/domain/issues/IssueSeverityTags.svelte';
+	import {
+		creationDisabledReason,
+		creationPermissions
+	} from '#lib/domain/persistence/creationAccess.js';
 	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import OpenSearchIcon from '#lib/icons/OpenSearchIcon.svelte';
 	import WarningIcon from '#lib/icons/WarningIcon.svelte';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -20,15 +25,7 @@
 	import { capitalizeFirstLetter } from '#lib/utils/formatters.js';
 	import { countIssuesBySeverity } from '#lib/utils/issueCounts.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import {
-		Button,
-		StatusIndicator,
-		Tag,
-		Td,
-		Th,
-		Tr,
-		type TableSortState
-	} from '#lib/shadcn/ui/index.js';
+	import { StatusIndicator, Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
 	import { FunnelIcon, PlusIcon } from '#lib/icons/index.js';
 	import CreatePage from '../opensearch/create/+page.svelte';
 	import type { PageProps } from './$types';
@@ -39,7 +36,7 @@
 
 	let { data }: PageProps = $props();
 	let filtersOpen = $state(false);
-	let { OpenSearch, viewerIsMember } = $derived(data);
+	let { OpenSearch, ResourceCreationAccess, UserInfo } = $derived(data);
 
 	const currentSortField: OpenSearchOrderFieldOptions = $derived(
 		(Object.values(OpenSearchOrderField).find((f) =>
@@ -78,7 +75,12 @@
 		url: `/team/${$OpenSearch.data?.team.slug}/opensearch/create`,
 		page: CreatePage,
 		header: 'Create OpenSearch',
-		viewerIsMember: viewerIsMember
+		reason: creationDisabledReason(
+			$ResourceCreationAccess,
+			$UserInfo.data?.me,
+			data.teamSlug,
+			creationPermissions.openSearch
+		)
 	});
 
 	const selectedEnvironments: string[] = $derived(
@@ -119,6 +121,7 @@
 </script>
 
 <GraphErrors errors={$OpenSearch.errors} />
+<GraphErrors errors={$ResourceCreationAccess.errors} />
 
 {#if $OpenSearch.data}
 	<div class="layout-two-column">
@@ -130,18 +133,17 @@
 				count={$OpenSearch.data.team.openSearches.pageInfo.totalCount}
 			>
 				{#snippet actions()}
-					{#if create && create.viewerIsMember}
-						<Button
-							variant="secondary"
-							size="small"
-							as="a"
-							href={create.url}
-							icon={PlusIcon}
-							onclick={pageModalClick}
-						>
-							{create.buttonText}
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						variant="secondary"
+						size="small"
+						as="a"
+						href={create.url}
+						reason={create.reason}
+						icon={PlusIcon}
+						onclick={pageModalClick}
+					>
+						{create.buttonText}
+					</ButtonWithDisabledReason>
 					<button
 						type="button"
 						class="sidebar-toggle"

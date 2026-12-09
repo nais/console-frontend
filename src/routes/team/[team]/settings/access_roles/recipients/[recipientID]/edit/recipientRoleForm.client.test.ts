@@ -61,14 +61,12 @@ test.each([
 							{
 								permission: 'iam.bindings.manage',
 								allowed: true,
-								decision: 'ALLOWED',
-								preview: false
+								decision: 'ALLOWED'
 							},
 							{
 								permission: 'iam.bindings.manage_admins',
 								allowed: true,
-								decision: 'ALLOWED',
-								preview: false
+								decision: 'ALLOWED'
 							}
 						]
 					},

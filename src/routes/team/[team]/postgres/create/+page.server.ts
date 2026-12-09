@@ -6,6 +6,10 @@ import {
 } from '$houdini';
 import { parseCloneMode, parseInstant, resolveCloneTarget } from '#lib/domain/postgres/recovery.js';
 import { labelRowsHaveErrors, rowsFromArrays, toLabelInput } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	requireExactCreationAccess
+} from '#lib/domain/persistence/creationAccess.js';
 import { requirePostgresAccess } from '#lib/domain/postgres/access.server.js';
 import {
 	backupRetentionError,
@@ -59,7 +63,6 @@ const environmentsQuery = graphql(`
 
 export const actions = {
 	default: async (event) => {
-		await requirePostgresAccess(event, event.params.team);
 		const data = await event.request.formData();
 		const labelRows = rowsFromArrays(
 			data.getAll('label_key').map((value) => (typeof value === 'string' ? value : '')),
@@ -91,6 +94,14 @@ export const actions = {
 		if (!values.name || !values.environment || (mode === 'empty' && !values.majorVersion)) {
 			return fail(400, { ...values, errors, error: 'Name, environment and version are required.' });
 		}
+		if (restoringBackup) await requirePostgresAccess(event, event.params.team);
+		const labels = toLabelInput(labelRows);
+		await requireExactCreationAccess(event, creationPermissions.postgres, {
+			teamSlug: event.params.team,
+			environmentName: values.environment,
+			resourceName: values.name,
+			proposedLabels: labels
+		});
 		const environmentsResult = await environmentsQuery.fetch({
 			event,
 			variables: { team: event.params.team },
@@ -305,7 +316,7 @@ export const actions = {
 						extensions: recovering || restoringBackup ? cloneInput?.extensions : values.extensions,
 						recovery,
 						backupName,
-						labels: toLabelInput(labelRows),
+						labels,
 						backupRetentionDays: parseBackupRetention(values.backupRetentionDays),
 						...(recovering || restoringBackup
 							? {

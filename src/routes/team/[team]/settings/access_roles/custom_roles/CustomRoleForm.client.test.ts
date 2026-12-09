@@ -1,8 +1,15 @@
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import CustomRoleForm from './CustomRoleForm.svelte';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+const fetchAccess = vi.hoisted(() => vi.fn());
+vi.mock('$houdini', async () => ({
+	...(await import('$houdini/graphql/enums')),
+	ResourceCreationAccessStore: class {
+		fetch = fetchAccess;
+	}
+}));
 
 const permissions = [
 	{ name: 'applications.restart', targetKind: 'Application', description: 'Restart running apps.' },
@@ -24,6 +31,7 @@ let component: ReturnType<typeof CustomRoleForm>;
 afterEach(async () => {
 	await unmount(component);
 	document.body.replaceChildren();
+	fetchAccess.mockReset();
 });
 
 function render(props: Partial<Parameters<typeof CustomRoleForm>[1]> = {}) {
@@ -115,6 +123,74 @@ test('finds application and job permissions when searching for workloads', () =>
 	expect(visiblePermissions()).toEqual(['applications.restart', 'jobs.restart']);
 });
 
+test.each(['team-a', undefined])(
+	'requires an exact approval for a new role at scope %s',
+	async (team) => {
+		const response = {
+			errors: null,
+			data: {
+				me: { __typename: 'User', id: 'user-1' },
+				viewerAccess: [
+					{
+						permission: 'iam.roles.create',
+						allowed: true,
+						decision: 'ALLOWED',
+						availability: null
+					}
+				]
+			}
+		};
+		fetchAccess.mockResolvedValueOnce(response);
+		const form = render({ createScope: { team, callerID: 'user-1' } });
+		const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
+		const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+		const setName = (value: string) =>
+			flushSync(() => {
+				name.value = value;
+				name.dispatchEvent(new Event('input', { bubbles: true }));
+			});
+
+		expect(submit.disabled).toBe(true);
+		setName(' Operators ');
+		await tick();
+		expect(fetchAccess).toHaveBeenCalledExactlyOnceWith({
+			policy: 'NetworkOnly',
+			variables: {
+				checks: [
+					{
+						permission: 'iam.roles.create',
+						resourceName: 'Operators',
+						checkAvailability: false,
+						requireDirectTeamGrant: false,
+						...(team ? { teamSlug: team } : {})
+					}
+				]
+			}
+		});
+		expect(submit.disabled).toBe(true);
+		flushSync(() => checkbox('applications.restart').click());
+		expect(submit.disabled).toBe(false);
+
+		const pending = Promise.withResolvers<typeof response>();
+		fetchAccess.mockReturnValueOnce(pending.promise);
+		setName('Different role');
+		expect(submit.disabled).toBe(true);
+		pending.resolve({
+			...response,
+			data: {
+				...response.data,
+				viewerAccess: [{ ...response.data.viewerAccess[0], allowed: false, decision: 'DENIED' }]
+			}
+		});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(submit.disabled).toBe(true);
+			expect(form.textContent).toContain(
+				`Requires iam.roles.create ${team ? 'on this team' : 'at tenant scope'}.`
+			);
+		});
+	}
+);
 test('reviews edits from a failed save and can restore a permission no longer in the catalogue', () => {
 	const original = {
 		name: 'Operators',

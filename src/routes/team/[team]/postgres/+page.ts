@@ -1,5 +1,9 @@
 import { load_TeamPostgres } from '$houdini';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	loadCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
 const rows = 25;
@@ -16,6 +20,7 @@ export async function load(event) {
 	const { viewerIsMember } = await event.parent();
 
 	return {
+		...(await loadCreationAvailability(event, event.params.team, creationPermissions.postgres)),
 		...(await addPageMeta(event, {
 			title: 'Postgres',
 			pageHeaderTitle: '',

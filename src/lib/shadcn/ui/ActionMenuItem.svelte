@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Tooltip } from '@nais/ui';
 	import { DropdownMenu, mergeProps } from 'bits-ui';
 	import type { Component, Snippet } from 'svelte';
 	import type { HTMLAnchorAttributes, HTMLAttributes, HTMLButtonAttributes } from 'svelte/elements';
@@ -6,6 +7,7 @@
 	interface CommonProps extends Omit<HTMLAttributes<HTMLElement>, 'onselect'> {
 		variant?: 'default' | 'danger';
 		disabled?: boolean;
+		disabledReason?: string;
 		icon?: Snippet | Component<Record<string, unknown>>;
 		children: Snippet;
 		[key: string]: unknown;
@@ -19,7 +21,8 @@
 
 	const {
 		variant = 'default',
-		disabled = false,
+		disabled: explicitlyDisabled = false,
+		disabledReason,
 		onselect,
 		href,
 		id,
@@ -29,6 +32,8 @@
 		...rest
 	}: Props = $props();
 	const attributes: Record<string, unknown> = $derived(rest);
+	const disabled = $derived(explicitlyDisabled || !!disabledReason);
+	const skipDisabledItem = $derived(disabled && !disabledReason);
 </script>
 
 {#snippet renderIcon()}
@@ -43,39 +48,51 @@
 	{/if}
 {/snippet}
 
-<DropdownMenu.Item {disabled} id={id ?? undefined}>
+{#snippet item(props: Record<string, unknown>)}
+	{#if href !== undefined}
+		<a
+			{...mergeProps(attributes, props, {
+				onclick: (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
+					if (disabled) {
+						event.preventDefault();
+						return;
+					}
+					onselect?.(event);
+				}
+			})}
+			href={disabled ? undefined : href}
+			aria-disabled={disabled}
+			class={['sh-action-menu-item', `variant-${variant}`, { disabled }, className]}
+		>
+			{@render renderIcon()}
+			<span>{@render children()}</span>
+		</a>
+	{:else}
+		<button
+			{...mergeProps(attributes, props, {
+				onclick: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+					if (!disabled) onselect?.(event);
+				}
+			})}
+			type="button"
+			disabled={skipDisabledItem}
+			aria-disabled={disabled}
+			class={['sh-action-menu-item', `variant-${variant}`, { disabled }, className]}
+		>
+			{@render renderIcon()}
+			<span>{@render children()}</span>
+		</button>
+	{/if}
+{/snippet}
+
+<DropdownMenu.Item disabled={skipDisabledItem} closeOnSelect={!disabled} id={id ?? undefined}>
 	{#snippet child({ props })}
-		{#if href !== undefined}
-			<a
-				{...mergeProps(attributes, props, {
-					onclick: (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
-						if (disabled) {
-							event.preventDefault();
-							return;
-						}
-						onselect?.(event);
-					}
-				})}
-				href={disabled ? undefined : href}
-				class={['sh-action-menu-item', `variant-${variant}`, { disabled }, className]}
-			>
-				{@render renderIcon()}
-				<span>{@render children()}</span>
-			</a>
+		{#if disabledReason}
+			<Tooltip content={disabledReason} placement="left" style="display: flex">
+				{@render item(props)}
+			</Tooltip>
 		{:else}
-			<button
-				{...mergeProps(attributes, props, {
-					onclick: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
-						if (!disabled) onselect?.(event);
-					}
-				})}
-				type="button"
-				{disabled}
-				class={['sh-action-menu-item', `variant-${variant}`, { disabled }, className]}
-			>
-				{@render renderIcon()}
-				<span>{@render children()}</span>
-			</button>
+			{@render item(props)}
 		{/if}
 	{/snippet}
 </DropdownMenu.Item>

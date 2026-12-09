@@ -1,0 +1,17 @@
+query ResourceCreationAccess($checks: [ViewerAccessCheckInput!]!) @cache(policy: NetworkOnly) {
+	me {
+		__typename
+		... on User {
+			id
+		}
+		... on ServiceAccount {
+			id
+		}
+	}
+	viewerAccess(checks: $checks) {
+		permission
+		allowed
+		decision
+		availability
+	}
+}

@@ -8,6 +8,7 @@
 	import Configs from '#lib/domain/resources/Configs.svelte';
 	import Secrets from '#lib/domain/resources/Secrets.svelte';
 	import ServiceAccountBinding from '#lib/domain/resources/ServiceAccountBinding.svelte';
+	import { appPermissions, canPerformWorkloadAction } from '#lib/domain/workload/actionAccess.js';
 	import ApplicationScalingStatus from '#lib/domain/workload/ApplicationScalingStatus.svelte';
 	import { countReadyInstances } from '#lib/domain/workload/applicationReadiness.js';
 	import RecentWorkloadEvents from '#lib/domain/workload/RecentWorkloadEvents.svelte';
@@ -122,7 +123,11 @@
 						/>
 						<ApplicationScalingStatus
 							scaling={instanceDiagnostics.resources.scaling}
-							resizeHref={data.viewerIsMember
+							resizeHref={canPerformWorkloadAction(
+								data.workloadAccess,
+								app.id,
+								appPermissions.update
+							)
 								? `/team/${teamSlug}/${environment}/app/${app.name}/resize`
 								: undefined}
 						/>

@@ -1,6 +1,10 @@
 import { ConfigOrderField, load_Configs, OrderDirection } from '$houdini';
 import type { ConfigFilter } from '$houdini/graphql/inputs';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	loadCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
@@ -34,6 +38,7 @@ export async function load(event) {
 	const before = event.url.searchParams.get('before') || '';
 
 	return {
+		...(await loadCreationAvailability(event, event.params.team, creationPermissions.config)),
 		...(await addPageMeta(event, {
 			title: 'Configs',
 			pageHeaderTitle: '',

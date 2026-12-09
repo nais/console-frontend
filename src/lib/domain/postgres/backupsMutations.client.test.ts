@@ -110,6 +110,8 @@ function mountPage(
 					get teamSlug() {
 						return page.params.team;
 					},
+					ResourceCreationAccess: readable({ data: null, errors: null }),
+					UserInfo: readable({ data: null }),
 					TeamPostgres: {
 						...readable({
 							data: {

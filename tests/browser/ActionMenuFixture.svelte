@@ -69,6 +69,23 @@
 		<div class="outside-control">
 			<Button onclick={() => (selected = 'outside')}>After menu</Button>
 		</div>
+		<ActionMenu>
+			{#snippet trigger(props)}<Button {...props}>Workload actions</Button>{/snippet}
+			<ActionMenuItem
+				disabledReason="No restart permission."
+				onselect={() => (selected = 'restart')}
+			>
+				Restart
+			</ActionMenuItem>
+			<ActionMenuItem
+				href="#destination"
+				disabledReason="No update permission."
+				onselect={() => (selected = 'resize')}
+			>
+				Resize
+			</ActionMenuItem>
+			<ActionMenuItem onselect={() => (selected = 'manifest')}>View manifest</ActionMenuItem>
+		</ActionMenu>
 		<output aria-label="Selected action">{selected}</output>
 		<output aria-label="Selected order">{order}</output>
 		<output aria-label="Radio callback">{radioSelection}</output>

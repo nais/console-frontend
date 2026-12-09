@@ -1,6 +1,10 @@
 import { load_OpenSearch, OpenSearchOrderField, OpenSearchTier, OrderDirection } from '$houdini';
 import type { OpenSearchFilter } from '$houdini/graphql/inputs';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	loadCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { error } from '@sveltejs/kit';
@@ -39,6 +43,7 @@ export async function load(event) {
 	const labels = parseLabelsParam(url.searchParams.get('labels'));
 
 	return {
+		...(await loadCreationAvailability(event, event.params.team, creationPermissions.openSearch)),
 		...(await addPageMeta(event, {
 			title: 'OpenSearch Instances',
 			pageHeaderTitle: '',

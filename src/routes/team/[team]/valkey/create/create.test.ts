@@ -1,10 +1,10 @@
 import { get, readable } from 'svelte/store';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
-	CreateValkeyAvailabilityStore,
-	load_CreateValkeyAvailability,
+	ResourceCreationAccessStore,
+	load_ResourceCreationAccess,
 	load_CreateValkeyEnvironments,
-	type CreateValkeyAvailability$result
+	type ResourceCreationAccess$result
 } from '$houdini';
 import { load } from './+page';
 import { actions } from './+page.server';
@@ -15,7 +15,7 @@ vi.mock('$app/env', () => ({ browser: false, dev: false }));
 vi.mock('$app/environment', () => ({ browser: false, building: false }));
 vi.mock('$houdini', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$houdini')>()),
-	load_CreateValkeyAvailability: vi.fn(),
+	load_ResourceCreationAccess: vi.fn(),
 	load_CreateValkeyEnvironments: vi.fn(),
 	graphql: () => ({ mutate })
 }));
@@ -28,17 +28,23 @@ beforeEach(() => {
 });
 
 function access(
-	preview: boolean,
-	availability: CreateValkeyAvailability$result['viewerAccess'][number]['availability']
+	availability: ResourceCreationAccess$result['viewerAccess'][number]['availability']
 ) {
-	const store = new CreateValkeyAvailabilityStore();
+	const store = new ResourceCreationAccessStore();
 	return Object.assign(
 		store,
 		readable({
 			...get(store),
 			data: {
 				me: { __typename: 'User', id: 'user-1' },
-				viewerAccess: [{ preview, availability }]
+				viewerAccess: [
+					{
+						permission: 'valkeys.create',
+						allowed: false,
+						decision: 'UNRESOLVED_ATTRIBUTES',
+						availability
+					}
+				]
 			}
 		})
 	);
@@ -52,45 +58,44 @@ function event(viewerIsMember: boolean) {
 	return partial as Parameters<typeof load>[0];
 }
 
-test.each(['AVAILABLE', 'UNAVAILABLE'] as const)(
-	'preview %s preserves the create-page membership gate',
-	async (availability) => {
-		vi.mocked(load_CreateValkeyAvailability).mockResolvedValue({
-			CreateValkeyAvailability: access(true, availability)
-		});
-		await expect(load(event(false))).rejects.toMatchObject({ status: 403 });
-		expect(load_CreateValkeyEnvironments).not.toHaveBeenCalled();
-	}
-);
-
 test.each(['AVAILABLE', 'NEEDS_INPUT'] as const)(
-	'enforced %s lets a non-member open the form',
+	'%s lets a non-member open the form',
 	async (availability) => {
 		const currentEvent = event(false);
-		const query = { CreateValkeyAvailability: access(false, availability) };
-		vi.mocked(load_CreateValkeyAvailability).mockResolvedValue(query);
-		const result = await load(currentEvent);
-		expect(result.CreateValkeyAvailability).toBe(query.CreateValkeyAvailability);
-		expect(load_CreateValkeyAvailability).toHaveBeenCalledExactlyOnceWith({
+		vi.mocked(load_ResourceCreationAccess).mockResolvedValue({
+			ResourceCreationAccess: access(availability)
+		});
+		await load(currentEvent);
+		expect(load_CreateValkeyEnvironments).toHaveBeenCalledOnce();
+		expect(load_ResourceCreationAccess).toHaveBeenCalledExactlyOnceWith({
 			event: currentEvent,
-			variables: { team: 'my-team' },
+			variables: {
+				checks: [
+					{
+						permission: 'valkeys.create',
+						teamSlug: 'my-team',
+						checkAvailability: true,
+						requireDirectTeamGrant: false
+					}
+				]
+			},
 			blocking: true
 		});
 	}
 );
 
-test('enforced unavailable denies opening the form directly', async () => {
-	vi.mocked(load_CreateValkeyAvailability).mockResolvedValue({
-		CreateValkeyAvailability: access(false, 'UNAVAILABLE')
+test('unavailable denies opening the form directly', async () => {
+	vi.mocked(load_ResourceCreationAccess).mockResolvedValue({
+		ResourceCreationAccess: access('UNAVAILABLE')
 	});
 	await expect(load(event(true))).rejects.toMatchObject({ status: 403 });
 	expect(load_CreateValkeyEnvironments).not.toHaveBeenCalled();
 });
 
-test('preflight errors do not fall back to legacy approval', async () => {
-	const query = new CreateValkeyAvailabilityStore();
-	vi.mocked(load_CreateValkeyAvailability).mockResolvedValue({
-		CreateValkeyAvailability: Object.assign(
+test('preflight errors prevent opening the form', async () => {
+	const query = new ResourceCreationAccessStore();
+	vi.mocked(load_ResourceCreationAccess).mockResolvedValue({
+		ResourceCreationAccess: Object.assign(
 			query,
 			readable({
 				...get(query),

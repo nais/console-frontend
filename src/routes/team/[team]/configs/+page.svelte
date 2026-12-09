@@ -4,8 +4,15 @@
 	import { docURL } from '#lib/doc.js';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import LabelFacets from '#lib/domain/labels/LabelFacets.svelte';
+	import {
+		callerID,
+		creationDisabledReason,
+		creationPermissions
+	} from '#lib/domain/persistence/creationAccess.js';
+	import CreateKeyValueResource from '#lib/domain/resources/CreateKeyValueResource.svelte';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -15,24 +22,24 @@
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import { getConfigPermissions } from '#lib/utils/configPermissions.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import { Button, Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
+	import { Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
 	import { FileTextIcon, FunnelIcon, PlusIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
-	import CreateConfig, { type EnvironmentType } from './CreateConfig.svelte';
 
 	type ConfigOrderFieldOptions = (typeof ConfigOrderField)[keyof typeof ConfigOrderField];
 	type OrderDirectionOptions = (typeof OrderDirection)[keyof typeof OrderDirection];
 
 	let { data }: PageProps = $props();
-	let { Configs, teamSlug } = $derived(data);
-	let viewerIsMember = $derived($Configs.data?.team.viewerIsMember ?? false);
-	let isAdmin = $derived(
-		$Configs.data?.me?.__typename === 'User' ? $Configs.data.me.isAdmin : false
+	let { Configs, ResourceCreationAccess, UserInfo, teamSlug } = $derived(data);
+	const creationReason = $derived(
+		creationDisabledReason(
+			$ResourceCreationAccess,
+			$UserInfo.data?.me,
+			teamSlug,
+			creationPermissions.config
+		)
 	);
-	let permissions = $derived(getConfigPermissions(viewerIsMember, isAdmin));
-	let canMutate = $derived(permissions.canMutate);
 
 	let filter = $state(page.url.searchParams.get('nameFilter') ?? '');
 
@@ -130,33 +137,19 @@
 	let filtersOpen = $state(false);
 
 	const environments = $derived.by(() => {
+		const team = $Configs.data?.team;
 		return (
-			$Configs.data?.team.environments
-				.map((env) => {
-					return {
-						name: env.environment.name,
-						configs:
-							$Configs.data?.team.configs.edges
-								.filter(
-									({ node }) => node.teamEnvironment.environment.name === env.environment.name
-								)
-								.map(({ node }) => {
-									return {
-										name: node.name,
-										lastModifiedAt: node.lastModifiedAt ? new Date(node.lastModifiedAt) : null
-									};
-								}) || []
-					};
-				})
-				.filter((env) => env !== undefined) ?? ([] as EnvironmentType[])
+			team?.environments.map(({ environment }) => ({
+				name: environment.name,
+				existingNames: team.configs.edges
+					.filter(({ node }) => node.teamEnvironment.environment.name === environment.name)
+					.map(({ node }) => node.name)
+			})) ?? []
 		);
 	});
-
-	const open = () => {
-		createConfigOpen = true;
-	};
 </script>
 
+<GraphErrors errors={$ResourceCreationAccess.errors} />
 {#if $Configs.errors}
 	<GraphErrors errors={$Configs.errors} />
 {:else if $Configs.data}
@@ -170,11 +163,15 @@
 				count={configs.pageInfo.totalCount}
 			>
 				{#snippet actions()}
-					{#if canMutate}
-						<Button variant="secondary" size="small" onclick={() => open()} icon={PlusIcon}>
-							Create Config
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						variant="secondary"
+						size="small"
+						reason={creationReason}
+						onclick={() => (createConfigOpen = true)}
+						icon={PlusIcon}
+					>
+						Create Config
+					</ButtonWithDisabledReason>
 					<button
 						type="button"
 						class="sidebar-toggle"
@@ -335,7 +332,13 @@
 			</SurfaceCard>
 		</CollapsibleSidebar>
 	</div>
-	{#if createConfigOpen}
-		<CreateConfig team={teamSlug} bind:open={createConfigOpen} {environments} />
+	{#if createConfigOpen && !creationReason}
+		<CreateKeyValueResource
+			kind="config"
+			team={teamSlug}
+			callerID={callerID($UserInfo.data?.me)}
+			bind:open={createConfigOpen}
+			{environments}
+		/>
 	{/if}
 {/if}

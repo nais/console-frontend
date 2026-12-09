@@ -1,12 +1,10 @@
-import {
-	load_CreateValkeyAvailability,
-	load_Valkeys,
-	OrderDirection,
-	ValkeyOrderField,
-	ValkeyTier
-} from '$houdini';
+import { load_Valkeys, OrderDirection, ValkeyOrderField, ValkeyTier } from '$houdini';
 import type { ValkeyFilter } from '$houdini/graphql/inputs';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
+import {
+	creationPermissions,
+	loadCreationAvailability
+} from '#lib/domain/persistence/creationAccess.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { error } from '@sveltejs/kit';
@@ -44,11 +42,7 @@ export async function load(event) {
 	const labels = parseLabelsParam(event.url.searchParams.get('labels'));
 
 	return {
-		...(await load_CreateValkeyAvailability({
-			event,
-			variables: { team: event.params.team },
-			blocking: true
-		})),
+		...(await loadCreationAvailability(event, event.params.team, creationPermissions.valkey)),
 		...(await addPageMeta(event, {
 			title: 'Valkey Instances',
 			pageHeaderTitle: '',

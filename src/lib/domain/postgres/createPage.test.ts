@@ -21,7 +21,13 @@ vi.mock('$app/state', () => ({
 	page: { url: new URL('https://console.test/team/test/postgres/create') }
 }));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: async () => ({}) }));
-vi.mock('$houdini', () => ({
+vi.mock('$houdini', async () => ({
+	...(await import('$houdini/graphql/enums')),
+	load_ResourceCreationAccess: vi.fn(async () => ({
+		ResourceCreationAccess: readable({
+			data: { viewerAccess: [{ permission: 'postgres.create', availability: 'NEEDS_INPUT' }] }
+		})
+	})),
 	load_CreatePostgresEnvironments: loadEnvironments,
 	load_PostgresAvailableValues: loadOptions,
 	load_PostgresRecoverySources: loadSources,
@@ -107,6 +113,7 @@ async function renderPage({
 					}
 				},
 				teamSlug: 'test',
+				UserInfo: readable({ data: null }),
 				CreatePostgresEnvironments: readable({ data: { team: { environments } }, errors: null }),
 				postgresOptions: environments.slice(0, 2).map(({ environment }) => ({
 					environment: environment.name,
@@ -189,7 +196,7 @@ describe('Postgres creation loading', () => {
 			)
 		}));
 		const data = await load({
-			parent: async () => ({ viewerIsMember: true }),
+			parent: async () => ({ viewerIsMember: false, isAdmin: false }),
 			params: { team: 'test' },
 			url: new URL('https://console.test/team/test/postgres/create')
 		} as Parameters<typeof load>[0]);

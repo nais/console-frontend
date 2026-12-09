@@ -1,0 +1,8 @@
+query WorkloadActionAccess($checks: [ViewerAccessCheckInput!]!) @cache(policy: NetworkOnly) {
+	viewerAccess(checks: $checks) {
+		permission
+		allowed
+		decision
+		availability
+	}
+}

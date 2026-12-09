@@ -45,14 +45,12 @@ function permissions(allowed: boolean, manage = false) {
 			{
 				permission: 'iam.bindings.read',
 				allowed,
-				decision: allowed ? 'ALLOWED' : 'DENIED',
-				preview: true
+				decision: allowed ? 'ALLOWED' : 'DENIED'
 			},
 			{
 				permission: 'iam.bindings.manage',
 				allowed: manage,
-				decision: manage ? 'ALLOWED' : 'DENIED',
-				preview: true
+				decision: manage ? 'ALLOWED' : 'DENIED'
 			}
 		]
 	};

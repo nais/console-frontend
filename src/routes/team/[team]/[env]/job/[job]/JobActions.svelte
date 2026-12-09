@@ -1,5 +1,10 @@
 <script lang="ts">
 	import Manifest from '#lib/domain/resources/Manifest.svelte';
+	import {
+		jobPermissions,
+		workloadActionDisabledReason,
+		type WorkloadAccess
+	} from '#lib/domain/workload/actionAccess.js';
 	import ActionConfirm from '#lib/ui/ActionConfirm.svelte';
 	import HeaderActions from '#lib/ui/HeaderActions.svelte';
 	import PageModal, { pageModalClick } from '#lib/ui/PageModal.svelte';
@@ -25,15 +30,29 @@
 	} from '#lib/icons/index.js';
 
 	interface Props {
-		viewerIsMember: boolean;
-		job: (ManifestFragment & { deletionStartedAt: Date | null }) | null;
+		workloadAccess: WorkloadAccess | null;
+		job: ManifestFragment & { id: string; deletionStartedAt: Date | null };
 	}
 
-	let { viewerIsMember, job }: Props = $props();
+	let { workloadAccess, job }: Props = $props();
 
 	let jobName = $derived(page.params.job);
 	let environment = $derived(page.params.env);
 	let teamSlug = $derived(page.params.team);
+	const triggerDisabledReason = $derived(
+		workloadActionDisabledReason(
+			workloadAccess,
+			job.id,
+			jobPermissions.trigger,
+			job.deletionStartedAt === null ? undefined : 'Unavailable while this job is being deleted.'
+		)
+	);
+	const updateDisabledReason = $derived(
+		workloadActionDisabledReason(workloadAccess, job.id, jobPermissions.update)
+	);
+	const deleteDisabledReason = $derived(
+		workloadActionDisabledReason(workloadAccess, job.id, jobPermissions.delete)
+	);
 
 	const triggerRunMutation = graphql(`
 		mutation TriggerJobFromActions(
@@ -120,39 +139,37 @@
 				Actions
 			</Button>
 		{/snippet}
-		{#if viewerIsMember}
-			<ActionMenuItem
-				icon={PlayIcon}
-				disabled={job?.deletionStartedAt !== null}
-				onselect={openTrigger}
-			>
-				Trigger run
-			</ActionMenuItem>
-			<ActionMenuItem
-				icon={PencilWritingIcon}
-				href="/team/{teamSlug}/{environment}/job/{jobName}/env"
-				onselect={pageModalClick}
-			>
-				Set environment variables
-			</ActionMenuItem>
-		{/if}
+		<ActionMenuItem icon={PlayIcon} disabledReason={triggerDisabledReason} onselect={openTrigger}>
+			Trigger run
+		</ActionMenuItem>
+		<ActionMenuItem
+			icon={PencilWritingIcon}
+			href="/team/{teamSlug}/{environment}/job/{jobName}/env"
+			onselect={pageModalClick}
+			disabledReason={updateDisabledReason}
+		>
+			Set environment variables
+		</ActionMenuItem>
 		<ActionMenuItem icon={FileTextIcon} onselect={() => (showManifest = true)}>
 			View manifest
 		</ActionMenuItem>
-		{#if viewerIsMember}
-			<ActionMenuDivider />
-			<ActionMenuItem
-				href="/team/{teamSlug}/{environment}/job/{jobName}/delete"
-				icon={TrashIcon}
-				variant="danger"
-			>
-				Delete job
-			</ActionMenuItem>
-		{/if}
+		<ActionMenuDivider />
+		<ActionMenuItem
+			href="/team/{teamSlug}/{environment}/job/{jobName}/delete"
+			icon={TrashIcon}
+			variant="danger"
+			disabledReason={deleteDisabledReason}
+		>
+			Delete job
+		</ActionMenuItem>
 	</ActionMenu>
 </HeaderActions>
 
-<ActionConfirm bind:open={triggerOpen} onconfirm={submitTrigger} confirmDisabled={!!runNameError}>
+<ActionConfirm
+	bind:open={triggerOpen}
+	onconfirm={submitTrigger}
+	confirmDisabled={!!triggerDisabledReason || !!runNameError}
+>
 	{#snippet header()}
 		<Heading as="h2" size="medium">Trigger run</Heading>
 	{/snippet}
@@ -171,9 +188,7 @@
 	{#snippet header()}
 		<Heading as="h2" size="small">Manifest &ndash; {jobName}</Heading>
 	{/snippet}
-	{#if job}
-		<Manifest workload={job} />
-	{/if}
+	<Manifest workload={job} />
 </Modal>
 
 {#if page.state.modalHref?.includes('/env')}

@@ -3,6 +3,10 @@
 	import { page } from '$app/state';
 	import { docURL } from '#lib/doc.js';
 	import LabelFacets from '#lib/domain/labels/LabelFacets.svelte';
+	import {
+		creationDisabledReason,
+		creationPermissions
+	} from '#lib/domain/persistence/creationAccess.js';
 	import DeletePostgresBackupModal, {
 		type PostgresBackupDeletionTarget
 	} from '#lib/domain/postgres/DeletePostgresBackupModal.svelte';
@@ -12,6 +16,7 @@
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import PostgreSQLIcon from '#lib/icons/PostgreSQLIcon.svelte';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -23,7 +28,6 @@
 	import { onDestroy } from 'svelte';
 	import {
 		Alert,
-		Button,
 		Checkbox,
 		Loader,
 		StatusIndicator,
@@ -37,7 +41,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let { TeamPostgres } = $derived(data);
+	let { TeamPostgres, ResourceCreationAccess, UserInfo } = $derived(data);
 	let filtersOpen = $state(false);
 	let backupToDelete = $state<PostgresBackupDeletionTarget | null>(null);
 	let deletedBackupName = $state<string | null>(null);
@@ -65,11 +69,6 @@
 		const timeout = window.setTimeout(() => (deletedBackupName = null), 30_000);
 		return () => window.clearTimeout(timeout);
 	});
-	let hasSupportedEnvironment = $derived(
-		($TeamPostgres.data?.team.environments ?? []).some(
-			(teamEnvironment) => !!teamEnvironment.gcpProjectID
-		)
-	);
 	const selectedEnvironments = $derived(
 		page.url.searchParams.get('environments')?.split(',').filter(Boolean) ?? []
 	);
@@ -115,6 +114,7 @@
 </script>
 
 <GraphErrors errors={$TeamPostgres.errors} />
+<GraphErrors errors={$ResourceCreationAccess.errors} />
 {#if page.url.searchParams.get('deletionRequested')}
 	<div class="deletion-alert">
 		<Alert variant="success">
@@ -181,17 +181,21 @@
 				count={postgreses.pageInfo.totalCount}
 			>
 				{#snippet actions()}
-					{#if (data.viewerIsMember || data.isAdmin) && hasSupportedEnvironment}
-						<Button
-							as="a"
-							href="/team/{page.params.team}/postgres/create"
-							size="small"
-							variant="secondary"
-							icon={PlusIcon}
-						>
-							Create Postgres
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						as="a"
+						href="/team/{page.params.team}/postgres/create"
+						reason={creationDisabledReason(
+							$ResourceCreationAccess,
+							$UserInfo.data?.me,
+							data.teamSlug,
+							creationPermissions.postgres
+						)}
+						size="small"
+						variant="secondary"
+						icon={PlusIcon}
+					>
+						Create Postgres
+					</ButtonWithDisabledReason>
 					{@render filtersToggle()}
 				{/snippet}
 				{#if postgreses.pageInfo.totalCount > 0}

@@ -5,6 +5,62 @@ test.beforeEach(async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('data-ready', 'true');
 });
 
+test('explains each disabled action on hover and keyboard focus without activating it', async ({
+	page
+}) => {
+	const trigger = page.getByRole('button', { name: 'Workload actions', exact: true });
+	const tooltip = page.getByRole('tooltip');
+	const menu = page.getByRole('menu');
+	const restart = menu.getByRole('menuitem', { name: 'Restart' });
+	const resize = menu.getByRole('menuitem', { name: 'Resize' });
+	const manifest = menu.getByRole('menuitem', { name: 'View manifest' });
+
+	await trigger.hover();
+	await expect(tooltip).toBeHidden();
+	await page.mouse.move(0, 0);
+	await trigger.focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(restart).toBeFocused();
+	await expect(restart).toBeDisabled();
+	await expect(restart).toHaveAccessibleDescription('No restart permission.');
+	await expect(tooltip).toBeVisible();
+	await expect(menu).not.toContainText('No restart permission.');
+	await page.keyboard.press('Enter');
+	await expect(menu).toBeVisible();
+
+	await page.keyboard.press('ArrowDown');
+	await expect(resize).toBeFocused();
+	await expect(resize).toBeDisabled();
+	await expect(resize).toHaveAccessibleDescription('No update permission.');
+	await expect(resize).not.toHaveAttribute('href');
+	await resize.click({ force: true });
+	await expect(page).not.toHaveURL(/#destination$/);
+	await expect(page.getByRole('status', { name: 'Selected action' })).toBeEmpty();
+
+	await restart.hover();
+	await expect(tooltip).toHaveText('No restart permission.');
+	await manifest.hover();
+	await expect(tooltip).toBeHidden();
+	await manifest.click();
+	await expect(page.getByRole('status', { name: 'Selected action' })).toHaveText('manifest');
+	await expect(menu).toBeHidden();
+
+	await trigger.focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(tooltip).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(tooltip).toBeHidden();
+	await expect(trigger).toBeFocused();
+
+	await trigger.focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(tooltip).toBeVisible();
+	await page.getByRole('button', { name: 'After menu', exact: true }).click();
+	await expect(menu).toBeHidden();
+	await expect(tooltip).toBeHidden();
+});
+
 test('supports arrow navigation, disabled-item skipping, Home/End, typeahead and Escape', async ({
 	page
 }) => {
