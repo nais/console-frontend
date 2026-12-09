@@ -612,26 +612,6 @@ query HomeActivity($from: Time!) {
 				resourceType
 				teamSlug
 			}
-			... on TunnelCreatedActivityLogEntry {
-				id
-				createdAt
-				actor
-				message
-				environmentName
-				resourceName
-				resourceType
-				optionalTeamSlug: teamSlug
-			}
-			... on TunnelDeletedActivityLogEntry {
-				id
-				createdAt
-				actor
-				message
-				environmentName
-				resourceName
-				resourceType
-				optionalTeamSlug: teamSlug
-			}
 			... on UnleashInstanceCreatedActivityLogEntry {
 				id
 				createdAt

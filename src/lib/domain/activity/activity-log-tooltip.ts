@@ -62,9 +62,6 @@ export function activityTooltip(typename: string): string {
 		case 'PostgresPersonalAccessCreatedActivityLogEntry':
 		case 'PostgresPersonalAccessConnectionActivityLogEntry':
 			return 'Postgres';
-		case 'TunnelCreatedActivityLogEntry':
-		case 'TunnelDeletedActivityLogEntry':
-			return 'Network tunnel';
 		case 'ValkeyCreatedActivityLogEntry':
 		case 'ValkeyDeletedActivityLogEntry':
 		case 'ValkeyUpdatedActivityLogEntry':

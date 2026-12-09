@@ -2,7 +2,6 @@ import type { Component } from 'svelte';
 
 // Resource icons (same "shapes" you use elsewhere)
 import {
-	ArrowRightLeftIcon,
 	BranchingIcon,
 	BriefcaseClockIcon,
 	CogIcon,
@@ -115,8 +114,6 @@ export const icons: { [typename: string]: Component } = {
 	PostgresGrantAccessActivityLogEntry: PadlockLockedIcon,
 	PostgresPersonalAccessCreatedActivityLogEntry: PadlockLockedIcon,
 	PostgresPersonalAccessConnectionActivityLogEntry: PostgreSQLIcon,
-	TunnelCreatedActivityLogEntry: ArrowRightLeftIcon,
-	TunnelDeletedActivityLogEntry: ArrowRightLeftIcon,
 
 	/* Fallback / infra ops */
 	TeamDeployKeyUpdatedActivityLogEntry: CogIcon,

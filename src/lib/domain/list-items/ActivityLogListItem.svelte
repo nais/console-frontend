@@ -253,33 +253,6 @@
 					... on RepositoryAddedActivityLogEntry {
 						__typename
 					}
-					... on TunnelCreatedActivityLogEntry {
-						id
-						createdAt
-						actor
-						environmentName
-						message
-						resourceName
-						resourceType
-						teamSlug
-						tunnelCreated: data {
-							targetHost
-							tunnelName
-						}
-					}
-					... on TunnelDeletedActivityLogEntry {
-						id
-						createdAt
-						actor
-						environmentName
-						message
-						resourceName
-						resourceType
-						teamSlug
-						tunnelDeleted: data {
-							tunnelName
-						}
-					}
 					... on RepositoryRemovedActivityLogEntry {
 						__typename
 					}
