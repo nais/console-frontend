@@ -58,8 +58,7 @@ const grant: Grant = {
 	roleID: 'role-id',
 	condition: null,
 	expiresAt: null,
-	managed: false,
-	assignmentSource: 'DIRECT'
+	managed: false
 };
 
 function grantPage(nodes: Grant[], nextCursor: string | null = null): Subject['grants'] {
@@ -72,6 +71,7 @@ function grantPage(nodes: Grant[], nextCursor: string | null = null): Subject['g
 
 const repo: Subject = {
 	id: 'repo-subject',
+	scope: 'TEAM',
 	recipient: null,
 	audience: null,
 	repositoryName: 'example/repo',
@@ -89,9 +89,7 @@ const members: Subject = {
 	id: 'members-subject',
 	audience: 'TEAM_MEMBERS',
 	repositoryName: null,
-	grants: grantPage([
-		{ ...grant, id: 'managed-members', managed: true, assignmentSource: 'TEAM_MEMBERSHIP' }
-	])
+	grants: grantPage([{ ...grant, id: 'managed-members', managed: true }])
 };
 
 const roleDetails = Object.fromEntries(
@@ -116,7 +114,11 @@ const roleDetails = Object.fromEntries(
 async function renderPage(
 	allowed: boolean,
 	subjects: Subject[] = [repo],
-	connection: Partial<TeamAccessGrantSubjects$result['team']['accessGrantSubjects']> = {}
+	connection: Partial<TeamAccessGrantSubjects$result['team']['accessGrantSubjects']> = {},
+	access: Pick<PageData, 'canReadInherited' | 'inheritance'> = {
+		canReadInherited: false,
+		inheritance: 'TEAM_ONLY'
+	}
 ) {
 	const permissions: TeamAccessPermissions$result = {
 		me: { __typename: 'User', id: 'caller-id' },
@@ -131,6 +133,7 @@ async function renderPage(
 		]
 	};
 	const data: Partial<PageData> = {
+		...access,
 		teamSlug: 'example',
 		filters: grantSubjectFilters(page.url.searchParams, Date.parse('2027-01-01T10:00:00Z')),
 		roleSearch: page.url.searchParams.get('roleSearch') ?? '',
@@ -177,6 +180,7 @@ test.each([true, false])(
 	'shows a separate assignment action with manage approval=%s, never an inline form',
 	async (allowed) => {
 		await renderPage(allowed, [user, members, repo]);
+		expect(document.querySelector('label:has(select)')).toBeNull();
 		expect(document.querySelector('form:not([role="search"])')).toBeNull();
 		const action = [...document.querySelectorAll('a')].find(
 			(link) => link.textContent?.trim() === 'Assign role'
@@ -198,6 +202,86 @@ test.each([true, false])(
 		);
 	}
 );
+
+test.each([
+	['TEAM_ONLY', 'include', 'include'],
+	['INCLUDE_INHERITED', 'only', 'only'],
+	['INHERITED_ONLY', '', null]
+] as const)(
+	'changes assignment scope from %s without carrying cursors over',
+	async (inheritance, value, expected) => {
+		page.url.search =
+			'?inheritance=old&q=Ada&after=old&before=old&roleAfter=old&roleBefore=old&selectedRoleAfter=old&selectedRoleBefore=old';
+		await renderPage(true, [], {}, { canReadInherited: true, inheritance });
+		const select = [...document.querySelectorAll('label')].find(
+			(label) => label.textContent?.trim() === 'Assignment scope'
+		)?.control as HTMLSelectElement;
+		expect([...select.options].map(({ text }) => text)).toEqual([
+			'Team only',
+			'Include inherited',
+			'Inherited only'
+		]);
+		select.value = value;
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(goto).toHaveBeenCalledOnce();
+		const params = new URLSearchParams(vi.mocked(goto).mock.calls[0][0].toString().slice(1));
+		expect(Object.fromEntries(params)).toEqual(
+			expected ? { q: 'Ada', inheritance: expected } : { q: 'Ada' }
+		);
+	}
+);
+
+test('labels the inherited row for a shared recipient and only lets users edit the team row', async () => {
+	const inherited: Subject = {
+		...user,
+		id: 'inherited-subject',
+		scope: 'TENANT',
+		grants: grantPage([
+			{ ...grant, id: 'inherited', condition: 'resource.environment == "dev"' },
+			{ ...grant, id: 'inherited-secret', roleID: 'secret-role-id' }
+		])
+	};
+	await renderPage(
+		true,
+		[user, inherited],
+		{},
+		{
+			canReadInherited: true,
+			inheritance: 'INCLUDE_INHERITED'
+		}
+	);
+	const rows = [...document.querySelectorAll('.subject-list > li')];
+	expect(rows.map((row) => row.querySelector('h3')?.textContent?.trim())).toEqual([
+		'Ada Example',
+		'Ada Example'
+	]);
+	const [teamRow, inheritedRow] = rows;
+	const roleLabels = (row: Element) =>
+		[...row.querySelectorAll('[aria-label="Roles for Ada Example"] li')].map((role) =>
+			role.textContent?.replace(/\s+/g, ' ').trim()
+		);
+	expect(roleLabels(teamRow)).toEqual(['Valkey editor']);
+	expect(roleLabels(inheritedRow)).toEqual(['Valkey editor (Conditional)', 'Secret viewer']);
+	expect(teamRow.textContent).not.toContain('Inherited from tenant');
+	expect(inheritedRow.textContent?.match(/Inherited from tenant/g)).toHaveLength(1);
+	expect(
+		teamRow.querySelector('[aria-label="Edit assignments for Ada Example"]')?.getAttribute('href')
+	).toBe('/team/example/settings/access_roles/recipients/user-id/edit');
+	expect(inheritedRow.querySelector('a')).toBeNull();
+});
+
+test('labels an inherited row even before any roles are loaded', async () => {
+	await renderPage(
+		true,
+		[{ ...user, scope: 'TENANT', grants: grantPage([], 'role-cursor') }],
+		{},
+		{ canReadInherited: true, inheritance: 'INHERITED_ONLY' }
+	);
+	const row = document.querySelector('.subject-list > li')!;
+	expect(row.textContent).toContain('Inherited from tenant');
+	expect(row.querySelector('a')).toBeNull();
+	expect(row.querySelector('button')?.textContent).toContain('Load more roles');
+});
 
 test('shows inline user and service account identities alongside groups and repositories', async () => {
 	await renderPage(true, [
@@ -226,9 +310,6 @@ test('shows inline user and service account identities alongside groups and repo
 			.querySelector('[aria-label="Edit assignments for Build agent (service account)"]')
 			?.getAttribute('href')
 	).toBe('/team/example/settings/access_roles/recipients/service-id/edit');
-	expect(
-		document.querySelector('[aria-label="Roles for Regular team members"]')?.textContent
-	).toContain('From team membership');
 });
 
 test('shows condition and expiry indicators only on the affected roles', async () => {
@@ -255,9 +336,9 @@ test('shows condition and expiry indicators only on the affected roles', async (
 
 	const roles = document.querySelectorAll('[aria-label="Roles for Ada Example"] li');
 	expect([...roles].map((role) => role.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-		'Valkey editor · Assigned directly',
-		'Secret viewer (Conditional) · Assigned directly',
-		'Application editor (Expires) · Assigned directly'
+		'Valkey editor',
+		'Secret viewer (Conditional)',
+		'Application editor (Expires)'
 	]);
 	expect([...roles].some((role) => role.querySelector('.sr-only'))).toBe(false);
 });
@@ -277,8 +358,7 @@ test('highlights only roles with a single matching grant and keeps the other rol
 					id: 'managed-match',
 					condition,
 					expiresAt,
-					managed: true,
-					assignmentSource: 'MANAGED'
+					managed: true
 				},
 				{ ...grant, id: 'viewer-match', roleID: 'secret-role-id', condition, expiresAt }
 			])
@@ -338,7 +418,7 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 	expect(choice('Valkey editor 0').checked).toBe(true);
 	expect(choice('Application editor 1').checked).toBe(true);
 	expect(choice('Secret viewer 4').checked).toBe(false);
-	expect(choice('Assigned directly 3').checked).toBe(false);
+	expect(choice('Manually assigned 3').checked).toBe(false);
 	expect(choice('Service accounts 1').checked).toBe(true);
 	choice('Users 2').click();
 	expect(goto).toHaveBeenCalledOnce();
@@ -376,7 +456,7 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 	expect(removed.get('role')).toBe('app-role-id');
 });
 
-test('shows every source on one role when its assignments have mixed sources and terms', async () => {
+test('summarizes mixed assignment terms without labeling how roles were assigned', async () => {
 	const condition = 'resource.environment == "dev"';
 	const expiresAt = new Date('2027-01-01T10:00:00Z');
 	await renderPage(true, [
@@ -389,28 +469,29 @@ test('shows every source on one role when its assignments have mixed sources and
 					...grant,
 					id: 'expiring',
 					expiresAt,
-					managed: true,
-					assignmentSource: 'MANAGED'
+					managed: true
 				},
 				{
 					...grant,
 					id: 'membership-assignment',
-					managed: true,
-					assignmentSource: 'TEAM_MEMBERSHIP'
-				}
+					managed: true
+				},
+				{ ...grant, id: 'secret-grant', roleID: 'secret-role-id' }
 			])
 		}
 	]);
 
 	const list = document.querySelector('[aria-label="Roles for Regular team members"]')!;
-	expect(list.querySelectorAll('li')).toHaveLength(1);
+	expect(list.querySelectorAll('li')).toHaveLength(2);
 	expect(list.querySelectorAll('a')).toHaveLength(0);
 	expect(list.textContent).toContain('Valkey editor');
+	expect(list.textContent).toContain('Secret viewer');
 	expect(list.querySelector('.role-restrictions:not(.sr-only)')?.textContent?.trim()).toBe(
 		'(Some assignments: Conditional, Expires)'
 	);
-	expect(list.textContent).toContain(
-		'From team membership · Assigned directly · Managed by its source'
+	const row = list.closest('.subject-list > li')!;
+	expect(row.textContent).not.toMatch(
+		/Assignment sources|From team membership|Manually assigned|System-managed/
 	);
 	expect(list.textContent).not.toContain(condition);
 	expect(list.querySelector('time')).toBeNull();

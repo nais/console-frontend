@@ -1,5 +1,6 @@
-import type { AccessGrantSubjectType$options } from '$houdini';
+import type { AccessGrantSubjectType$options, TeamAccessGrantInheritance$options } from '$houdini';
 import type { AccessGrantSubjectFilter } from '$houdini/graphql/inputs';
+import { assignmentSourceLabels } from './grantAssignmentSource';
 
 export const recipientTypeLabels = {
 	USER: 'Users',
@@ -8,11 +9,29 @@ export const recipientTypeLabels = {
 	REPOSITORY: 'Repositories'
 } satisfies Record<AccessGrantSubjectType$options, string>;
 
-export const grantSourceLabels = { manual: 'Assigned directly', managed: 'Managed assignments' };
+export const grantSourceLabels = {
+	manual: assignmentSourceLabels.DIRECT,
+	managed: 'Managed assignments'
+};
 
 export const recipientCursorReset = { before: '', after: '' };
 export const roleCursorReset = { roleBefore: '', roleAfter: '' };
 export const selectedRoleCursorReset = { selectedRoleBefore: '', selectedRoleAfter: '' };
+
+export type GrantInheritance = TeamAccessGrantInheritance$options;
+
+export const inheritanceQueryValues = {
+	TEAM_ONLY: '',
+	INCLUDE_INHERITED: 'include',
+	INHERITED_ONLY: 'only'
+} satisfies Record<GrantInheritance, string>;
+
+export function requestedGrantInheritance(params: URLSearchParams): GrantInheritance {
+	const value = params.get('inheritance');
+	if (value === inheritanceQueryValues.INCLUDE_INHERITED) return 'INCLUDE_INHERITED';
+	if (value === inheritanceQueryValues.INHERITED_ONLY) return 'INHERITED_ONLY';
+	return 'TEAM_ONLY';
+}
 
 export function grantSubjectFilters(params: URLSearchParams, now = Date.now()) {
 	return {

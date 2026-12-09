@@ -131,7 +131,7 @@ test.each([
 			expect(form.textContent).toContain('Changes apply to everyone in this group');
 			expect(form.textContent).toContain('From team membership');
 		}
-		expect(form.textContent).toContain('Assigned directly');
+		expect(form.textContent).toContain('Manually assigned');
 		expect(form.querySelector('table')?.textContent).toContain('Managed role');
 		expect(rowAction('Edit Managed role')).toBeNull();
 		expect(new FormData(form).getAll('grantID')).toEqual(['editable']);

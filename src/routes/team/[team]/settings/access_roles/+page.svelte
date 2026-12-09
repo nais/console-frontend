@@ -29,6 +29,8 @@
 {#if canRead}
 	<GrantOverview
 		team={data.teamSlug}
+		inheritance={data.inheritance}
+		canReadInherited={data.canReadInherited}
 		canManage={!!canManage}
 		canAssign={!!canAssign}
 		subjects={$TeamAccessGrantSubjects.data?.team.accessGrantSubjects}

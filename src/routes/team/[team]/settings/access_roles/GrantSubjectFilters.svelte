@@ -1,15 +1,17 @@
 <script lang="ts">
 	import type { TeamAccessGrantSubjects$result } from '$houdini';
-	import { Alert, BodyShort, Button } from '#lib/shadcn/ui/index.js';
+	import { Alert, BodyShort, Button, Select } from '#lib/shadcn/ui/index.js';
 	import ListFilters from '#lib/ui/ListFilters.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
 	import {
 		grantSourceLabels,
+		inheritanceQueryValues,
 		recipientCursorReset,
 		recipientTypeLabels,
 		roleCursorReset,
 		selectedRoleCursorReset,
+		type GrantInheritance,
 		type GrantSubjectFilters
 	} from './grantSubjectFilters';
 
@@ -21,12 +23,16 @@
 		filters,
 		facets,
 		roleSearch,
-		tenant = false
+		tenant = false,
+		inheritance = 'TEAM_ONLY',
+		canReadInherited = false
 	}: {
 		filters: GrantSubjectFilters;
 		facets?: Facets;
 		roleSearch: string;
 		tenant?: boolean;
+		inheritance?: GrantInheritance;
+		canReadInherited?: boolean;
 	} = $props();
 	const uid = $props.id();
 	let search = $derived(filters.search);
@@ -46,14 +52,25 @@
 	const recipientChoices = $derived(
 		(facets?.recipientTypes ?? []).map(({ value, count }) => ({
 			value,
-			label: tenant && value === 'GROUP' ? 'Tenant groups' : recipientTypeLabels[value],
+			label:
+				value !== 'GROUP'
+					? recipientTypeLabels[value]
+					: tenant || inheritance === 'INHERITED_ONLY'
+						? 'Tenant groups'
+						: inheritance === 'INCLUDE_INHERITED'
+							? 'Groups'
+							: 'Team groups',
 			count
 		}))
 	);
 	const sourceChoices = $derived(
 		(facets?.managed ?? []).map(({ value, count }) => {
 			const source = value ? 'managed' : 'manual';
-			return { value: source, label: grantSourceLabels[source], count };
+			return {
+				value: source,
+				label: grantSourceLabels[source],
+				count
+			};
 		})
 	);
 
@@ -150,6 +167,17 @@
 			onFilterSubmit={() => changeFilter({ q: search.trim() })}
 			onFilterClear={() => changeFilter({ q: '' })}
 		>
+			{#if canReadInherited && !tenant}
+				<Select
+					label="Assignment scope"
+					value={inheritanceQueryValues[inheritance]}
+					onchange={({ currentTarget }) => changeFilter({ inheritance: currentTarget.value })}
+				>
+					<option value={inheritanceQueryValues.TEAM_ONLY}>Team only</option>
+					<option value={inheritanceQueryValues.INCLUDE_INHERITED}>Include inherited</option>
+					<option value={inheritanceQueryValues.INHERITED_ONLY}>Inherited only</option>
+				</Select>
+			{/if}
 			<details class="filter-section" open>
 				<summary class="section-heading" id={`${uid}-recipientType-heading`}> Assigned to </summary>
 				{@render choices('recipientType', filters.recipientTypes, recipientChoices)}

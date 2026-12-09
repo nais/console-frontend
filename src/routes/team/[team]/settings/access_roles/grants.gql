@@ -1,5 +1,6 @@
 query TeamAccessGrantSubjects(
 	$team: Slug!
+	$inheritance: TeamAccessGrantInheritance
 	$filter: AccessGrantSubjectFilter
 	$first: Int
 	$last: Int
@@ -22,6 +23,7 @@ query TeamAccessGrantSubjects(
 			last: $last
 			after: $after
 			before: $before
+			inheritance: $inheritance
 		) @paginate(mode: SinglePage) {
 			...AccessGrantSubjectsPage @mask_disable
 			facets {
@@ -54,6 +56,7 @@ fragment AccessGrantSubjectsPage on AccessGrantSubjectConnection {
 	edges {
 		node {
 			id
+			scope
 			recipient {
 				__typename
 				... on User {
@@ -119,7 +122,6 @@ fragment AccessGrantListPage on AccessGrantConnection {
 			condition
 			expiresAt
 			managed
-			assignmentSource
 		}
 	}
 	pageInfo {

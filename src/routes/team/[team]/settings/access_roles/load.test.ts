@@ -158,6 +158,39 @@ test('loads only this team with bounded recipient pagination', async () => {
 	});
 });
 
+test.each([
+	['include', 'INCLUDE_INHERITED'],
+	['only', 'INHERITED_ONLY']
+])('passes %s inheritance to GraphQL when tenant read is allowed', async (param, inheritance) => {
+	const input = event(`?inheritance=${param}&after=scope-cursor`);
+	const result = await load(input);
+	expect(result).toMatchObject({ canReadInherited: true, inheritance });
+	expect(load_TeamAccessGrantSubjects).toHaveBeenCalledExactlyOnceWith({
+		event: input,
+		variables: expect.objectContaining({ team: 'example', inheritance, after: 'scope-cursor' }),
+		blocking: true
+	});
+});
+
+test('strips inherited scope and its cursors when the caller can only read team assignments', async () => {
+	vi.mocked(load_TeamAccessPermissions).mockImplementation(async (options) => ({
+		TeamAccessPermissions: permissions(!!options?.variables?.team)
+	}));
+	await expect(
+		load(event('?inheritance=only&before=old&roleAfter=old&selectedRoleAfter=old&q=Ada'))
+	).rejects.toMatchObject({
+		status: 302,
+		location: '/team/example/settings/access_roles?q=Ada'
+	});
+	expect(load_TeamAccessGrantSubjects).not.toHaveBeenCalled();
+
+	const result = await load(event('?q=Ada'));
+	expect(result).toMatchObject({ canReadInherited: false, inheritance: 'TEAM_ONLY' });
+	expect(vi.mocked(load_TeamAccessGrantSubjects).mock.calls[0][0]?.variables).not.toHaveProperty(
+		'inheritance'
+	);
+});
+
 test('applies recipient and grant filters to the server query independently of role option search', async () => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));

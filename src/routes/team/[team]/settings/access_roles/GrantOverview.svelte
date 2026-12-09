@@ -12,11 +12,17 @@
 	import GrantSubject from './GrantSubject.svelte';
 	import GrantSubjectFilters from './GrantSubjectFilters.svelte';
 	import type { GrantDetails } from './grantDetails';
-	import { hasGrantFilters, type GrantSubjectFilters as Filters } from './grantSubjectFilters';
+	import {
+		hasGrantFilters,
+		type GrantInheritance,
+		type GrantSubjectFilters as Filters
+	} from './grantSubjectFilters';
 	import { accessRolesPath, customRolesPath } from './teamGrant';
 
 	let {
 		team,
+		inheritance = 'TEAM_ONLY',
+		canReadInherited = false,
 		canManage,
 		canAssign,
 		subjects,
@@ -27,6 +33,8 @@
 		roleSearch
 	}: {
 		team?: string;
+		inheritance?: GrantInheritance;
+		canReadInherited?: boolean;
 		canManage: boolean;
 		canAssign: boolean;
 		subjects?: TeamAccessGrantSubjects$result['team']['accessGrantSubjects'];
@@ -38,11 +46,28 @@
 	} = $props();
 	let filtersOpen = $state(false);
 	const filtered = $derived(hasGrantFilters(filters));
+	const emptyMessage = $derived(
+		filtered
+			? 'No role assignments match these filters.'
+			: inheritance === 'INHERITED_ONLY'
+				? 'No role assignments are inherited from the tenant.'
+				: inheritance === 'INCLUDE_INHERITED'
+					? 'No team or inherited role assignments.'
+					: `No roles are currently assigned ${team ? 'on this team' : 'at tenant scope'}.`
+	);
 </script>
 
 <BodyLong spacing>
-	An access role is a set of permissions. Assignments {team ? 'on this team' : 'at tenant scope'}
-	are grouped by who they’re assigned to. This list doesn’t show everyone’s effective access.
+	{#if inheritance === 'TEAM_ONLY'}
+		An access role is a set of permissions. Assignments {team ? 'on this team' : 'at tenant scope'}
+		are grouped by who they’re assigned to. This list doesn’t show everyone’s effective access.
+	{:else}
+		{#if inheritance === 'INCLUDE_INHERITED'}
+			Rows without the “Inherited from tenant” label show roles assigned on this team.
+		{/if}
+		Inherited assignments are read-only here. Resource conditions can limit where they apply. This list
+		doesn’t show everyone’s effective access.
+	{/if}
 </BodyLong>
 <GraphErrors {errors} />
 <div class="layout-two-column">
@@ -90,11 +115,7 @@
 				{/key}
 			{:else if subjects}
 				<ListItem>
-					<BodyLong>
-						{filtered
-							? 'No role assignments match these filters.'
-							: `No roles are currently assigned ${team ? 'on this team' : 'at tenant scope'}.`}
-					</BodyLong>
+					<BodyLong>{emptyMessage}</BodyLong>
 				</ListItem>
 			{/if}
 		</Collection>
@@ -112,7 +133,14 @@
 	</div>
 	<CollapsibleSidebar bind:open={filtersOpen}>
 		<SurfaceCard title="Filters">
-			<GrantSubjectFilters {filters} facets={subjects?.facets} {roleSearch} tenant={!team} />
+			<GrantSubjectFilters
+				{filters}
+				facets={subjects?.facets}
+				{roleSearch}
+				tenant={!team}
+				{inheritance}
+				{canReadInherited}
+			/>
 		</SurfaceCard>
 	</CollapsibleSidebar>
 </div>

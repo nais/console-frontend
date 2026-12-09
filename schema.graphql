@@ -202,7 +202,7 @@ union AccessGrantRecipient = ServiceAccount | User
 
 """A role that can be used to filter grant recipients."""
 type AccessGrantRoleFacet {
-  """Number of matching recipients."""
+  """Number of matching recipient rows."""
   count: Int!
 
   """The name of the role."""
@@ -275,7 +275,7 @@ input AccessGrantSelectionInput {
 }
 
 """
-A recipient with one or more active grants issued directly at the selected scope.
+A recipient with one or more active grants at a single assignment scope.
 """
 type AccessGrantSubject implements Node {
   """The group of users receiving the grants, if applicable."""
@@ -306,6 +306,11 @@ type AccessGrantSubject implements Node {
 
   """The repository name if the grants were issued to a repository."""
   repositoryName: String
+
+  """
+  The scope at which these grants were issued. TENANT denotes inherited grants when listed on a team.
+  """
+  scope: AccessGrantScope!
 }
 
 """A page of recipients with active grants at the selected scope."""
@@ -314,7 +319,7 @@ type AccessGrantSubjectConnection {
   edges: [AccessGrantSubjectEdge!]!
 
   """
-  Distinct recipient counts across all pages. Each facet ignores its own filter.
+  Recipient row counts across all pages. A recipient counts once per assignment scope. Each facet ignores its own filter.
   """
   facets: AccessGrantSubjectFacets!
 
@@ -424,7 +429,7 @@ enum AccessGrantSubjectType {
 
 """A count for one type of recipient."""
 type AccessGrantSubjectTypeFacet {
-  """Number of matching recipients."""
+  """Number of matching recipient rows."""
   count: Int!
 
   """The type of recipient."""
@@ -10404,7 +10409,11 @@ External resources (e.g. entraIDGroupID, gitHubTeamSlug) are managed by the plat
 """
 type Team implements ActivityLogger & Node {
   """
-  Recipients with active grants issued directly on this team. Team owners and regular team members come first, in that order, followed by other recipients alphabetically.
+  Recipients with active grants on this team. By default, only grants issued on this team are listed.
+  Including inherited grants also requires tenant-level `iam.bindings.read`.
+  A recipient with both team and inherited grants appears once per assignment scope.
+  Inherited grants contain team-applicable permissions and may still depend on resource conditions.
+  This is not a calculation of a user's effective access.
   """
   accessGrantSubjects(
     """Continue after this cursor."""
@@ -10413,11 +10422,14 @@ type Team implements ActivityLogger & Node {
     """Return recipients before this cursor."""
     before: Cursor
 
-    """Filter recipients and the grants they hold directly on this team."""
+    """Filter recipients and the grants they hold."""
     filter: AccessGrantSubjectFilter
 
     """Return the first recipients in the list."""
     first: Int
+
+    """Whether to include grants inherited from the tenant."""
+    inheritance: TeamAccessGrantInheritance
 
     """Return the last recipients in the list."""
     last: Int
@@ -11004,6 +11016,18 @@ type Team implements ActivityLogger & Node {
     """Ordering options for items returned from the connection."""
     orderBy: WorkloadOrder
   ): WorkloadConnection!
+}
+
+"""Controls which assignment scopes are shown on a team's access list."""
+enum TeamAccessGrantInheritance {
+  """Show both team grants and grants inherited from the tenant."""
+  INCLUDE_INHERITED
+
+  """Show only grants inherited from the tenant."""
+  INHERITED_ONLY
+
+  """Show grants issued on this team only. This is the default."""
+  TEAM_ONLY
 }
 
 """Input for filtering alerts."""

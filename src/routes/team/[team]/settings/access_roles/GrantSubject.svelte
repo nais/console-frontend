@@ -17,7 +17,6 @@
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { grantAudienceDescription, grantAudienceLabel } from './grantAudience';
-	import { assignmentSourceLabels } from './grantAssignmentSource';
 	import { loadGrantDetails, type GrantDetails } from './grantDetails';
 	import {
 		grantMatchesFilter,
@@ -55,6 +54,10 @@
 		[subject.grants, ...morePages].flatMap((page) => page.edges.map(({ node }) => node))
 	);
 	const pageInfo = $derived((morePages.at(-1) ?? subject.grants).pageInfo);
+	const inherited = $derived(!!teamSlug && subject.scope === 'TENANT');
+	const editHref = $derived(
+		canEdit && !inherited && recipientKey ? recipientRolesPath(teamSlug, recipientKey) : undefined
+	);
 	const roles = $derived.by(() => {
 		const byRole = new SvelteMap<string, Grant[]>();
 		for (const grant of grants) {
@@ -62,8 +65,8 @@
 			if (roleGrants) roleGrants.push(grant);
 			else byRole.set(grant.roleID, [grant]);
 		}
-		return Array.from(byRole, ([id, roleGrants]) => {
-			const role = grantDetails[id] ?? additionalDetails[id];
+		return Array.from(byRole, ([roleID, roleGrants]) => {
+			const role = grantDetails[roleID] ?? additionalDetails[roleID];
 			const restrictions = [
 				{
 					label: 'Conditional',
@@ -77,18 +80,14 @@
 				}
 			].filter(({ count }) => count > 0);
 			const mixed = restrictions.some(({ count }) => count < roleGrants.length);
-			const sources = new Set(
-				roleGrants.map(({ assignmentSource }) => assignmentSourceLabels[assignmentSource])
-			);
 			return {
-				id,
+				roleID,
 				name: role?.__typename === 'AccessRole' ? role.name : 'Role unavailable',
 				matches:
 					hasGrantTermsFilter(filters) &&
 					roleGrants.some((grant) => grantMatchesFilter(grant, filters)),
 				restrictions,
-				restrictionSummary: `${mixed ? 'Some assignments: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
-				sourceLabels: Object.values(assignmentSourceLabels).filter((label) => sources.has(label))
+				restrictionSummary: `${mixed ? 'Some assignments: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`
 			};
 		});
 	});
@@ -179,7 +178,7 @@
 				id={`${uid}-roles`}
 				aria-label={`Roles for ${identity.label}`}
 			>
-				{#each roles as role (role.id)}
+				{#each roles as role (role.roleID)}
 					{#snippet indicators()}
 						<span class="role-indicators" aria-hidden="true">
 							{#if role.matches}<CheckmarkIcon size="1em" />{/if}
@@ -199,7 +198,6 @@
 									<span class="role-restrictions">{` (${role.restrictionSummary})`}</span>
 								{/if}
 								{#if role.matches}<span class="sr-only"> (Matches filters)</span>{/if}
-								<span class="role-source"> · {role.sourceLabels.join(' · ')}</span>
 							</span>
 						</Tag>
 					</li>
@@ -219,18 +217,22 @@
 			{/if}
 			<GraphErrors {errors} size="small" />
 		</div>
-		{#if canEdit && recipientKey}
+		{#if inherited || editHref}
 			<div class="subject-action">
-				<Button
-					as="a"
-					href={recipientRolesPath(teamSlug, recipientKey)}
-					variant="secondary"
-					size="small"
-					icon={PencilIcon}
-					ariaLabel={`Edit assignments for ${identity.label}`}
-				>
-					Edit assignments
-				</Button>
+				{#if inherited}
+					<Tag size="small" variant="info">Inherited from tenant</Tag>
+				{:else}
+					<Button
+						as="a"
+						href={editHref}
+						variant="secondary"
+						size="small"
+						icon={PencilIcon}
+						ariaLabel={`Edit assignments for ${identity.label}`}
+					>
+						Edit assignments
+					</Button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -243,6 +245,11 @@
 		align-items: start;
 		gap: var(--nais-space-8) var(--nais-space-16);
 		overflow-wrap: anywhere;
+	}
+	.subject-action {
+		display: flex;
+		align-items: center;
+		min-block-size: var(--nais-space-32);
 	}
 	.role-summary,
 	.role-list {
@@ -264,8 +271,7 @@
 		align-items: center;
 		gap: var(--nais-space-2);
 	}
-	.role-restrictions,
-	.role-source {
+	.role-restrictions {
 		font-weight: normal;
 	}
 	@container (max-width: 500px) {
