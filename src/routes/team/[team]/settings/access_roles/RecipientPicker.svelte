@@ -12,6 +12,11 @@
 	import { Alert, BodyShort, Button, Select, TextField } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import type { AssignmentResult } from './assignment';
+	import {
+		grantAudienceLabel,
+		tenantAudienceForRecipientType,
+		tenantGrantRecipients
+	} from './grantAudience';
 
 	let {
 		team,
@@ -24,10 +29,11 @@
 		hasDraft = false,
 		disabled = false
 	}: {
-		team: string;
+		team?: string;
 		callerID: string;
 		TeamAccessUsers: TeamAccessUsersStore;
-		TeamAccessTeamServiceAccounts: TeamAccessTeamServiceAccountsStore;
+		TeamAccessTeamServiceAccounts:
+			TeamAccessTeamServiceAccountsStore | TeamAccessServiceAccountsStore;
 		formData?: AssignmentResult | null;
 		recipientID?: string;
 		onrecipientchange?: (recipientID: string) => void;
@@ -38,7 +44,7 @@
 	const tenantScope = 'Tenant service accounts';
 	let recipientType = $derived(formData?.recipientType ?? 'user');
 	let recipient = $derived(formData?.recipient ?? '');
-	let accountTeam = $derived(formData?.serviceAccountTeam || team);
+	let accountTeam = $derived(team ? formData?.serviceAccountTeam || team : tenantScope);
 	let selectedName = $state('');
 	let confirmingChange = $state(false);
 	let teams = $state<string[]>([]);
@@ -46,6 +52,7 @@
 	let teamLoading = $state(false);
 	const target = $derived({ team, callerID, recipientType, accountTeam });
 	const isUser = $derived(recipientType === 'user');
+	const audience = $derived(team ? undefined : tenantAudienceForRecipientType(recipientType));
 	const recipientLabel = $derived(isUser ? 'User name or email' : 'Service account name');
 	const recipientKind = $derived(isUser ? 'users' : 'service accounts');
 	const scopeReady = $derived(
@@ -74,7 +81,11 @@
 	const initial = $derived(
 		isUser
 			? $TeamAccessUsers
-			: accountTeam === team && $TeamAccessTeamServiceAccounts.variables?.team === team
+			: !team ||
+				  (accountTeam === team &&
+						$TeamAccessTeamServiceAccounts.variables &&
+						'team' in $TeamAccessTeamServiceAccounts.variables &&
+						$TeamAccessTeamServiceAccounts.variables.team === team)
 				? $TeamAccessTeamServiceAccounts
 				: null
 	);
@@ -157,6 +168,7 @@
 			return;
 		}
 		confirmingChange = false;
+		if (audience) recipientType = 'user';
 		recipient = '';
 		selectedName = '';
 		selectRecipient('');
@@ -302,7 +314,8 @@
 		<div>
 			<BodyShort><strong>{selectedName || recipient}</strong></BodyShort>
 			<BodyShort>
-				{isUser ? 'User' : 'Service account'}{selectedName && selectedName !== recipient
+				{isUser ? 'User' : audience ? 'Tenant group' : 'Service account'}{selectedName &&
+				selectedName !== recipient
 					? ` · ${recipient}`
 					: ''}
 			</BodyShort>
@@ -319,6 +332,13 @@
 			</Button>
 		{/if}
 	</div>
+	{#if audience}
+		<Alert variant="warning">
+			{audience === 'TENANT_USERS'
+				? 'These grants apply to current and future tenant users, excluding users synced from the nais.io organization.'
+				: 'These grants apply to everyone who signs in, including future users.'}
+		</Alert>
+	{/if}
 	{#if confirmingChange}
 		<Alert variant="warning">Changing the recipient will clear the roles you’ve added.</Alert>
 		<div class="recipient-actions">
@@ -346,6 +366,11 @@
 		{disabled}
 		onchange={(event) => {
 			recipientType = event.currentTarget.value;
+			if (audience) {
+				const label = grantAudienceLabel(audience);
+				void chooseRecipient({ id: audience, value: label, label });
+				return;
+			}
 			recipient = '';
 			resetLookup();
 			clearTimeout(teamTimer);
@@ -355,10 +380,15 @@
 			if (!isUser && !initial) startLookup('');
 		}}
 	>
+		{#if !team}
+			{#each tenantGrantRecipients as { type, audience } (type)}
+				<option value={type}>{grantAudienceLabel(audience)}</option>
+			{/each}
+		{/if}
 		<option value="user">User</option>
 		<option value="service-account">Service account</option>
 	</Select>
-	{#if !isUser}
+	{#if !isUser && team}
 		<TextField
 			label="Service account team"
 			description="Choose a team or Tenant service accounts."

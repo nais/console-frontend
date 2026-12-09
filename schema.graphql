@@ -128,6 +128,11 @@ enum AccessGrantAudience {
   Users listed as owners of the selected team. Only available at team scope.
   """
   TEAM_OWNERS
+
+  """
+  All users in the tenant's own organization, excluding users synced from the external Nais organization. Only available at tenant scope.
+  """
+  TENANT_USERS
 }
 
 """A page of access grants."""
@@ -217,7 +222,7 @@ input AccessGrantRoleFacetFilter {
   search: String
 
   """
-  Only list roles selected in the recipient filter, including ones no longer granted on the team.
+  Only list roles selected in the recipient filter, including ones no longer granted at this scope.
   """
   selectedOnly: Boolean
 }
@@ -252,12 +257,14 @@ input AccessGrantSelectionInput {
   roleID: ID!
 }
 
-"""A recipient with one or more active grants issued directly on a team."""
+"""
+A recipient with one or more active grants issued directly at the selected scope.
+"""
 type AccessGrantSubject implements Node {
   """The group of users receiving the grants, if applicable."""
   audience: AccessGrantAudience
 
-  """The recipient's active grants on this team, most recent first."""
+  """The recipient's active grants at this scope, most recent first."""
   grants(
     """Continue after this cursor."""
     after: Cursor
@@ -272,7 +279,7 @@ type AccessGrantSubject implements Node {
     last: Int
   ): AccessGrantConnection!
 
-  """The global identifier of this recipient's grant group on this team."""
+  """The global identifier of this recipient's grant group at this scope."""
   id: ID!
 
   """
@@ -284,7 +291,7 @@ type AccessGrantSubject implements Node {
   repositoryName: String
 }
 
-"""A page of recipients with active grants on a team."""
+"""A page of recipients with active grants at the selected scope."""
 type AccessGrantSubjectConnection {
   """The recipients and their cursors on this page."""
   edges: [AccessGrantSubjectEdge!]!
@@ -310,7 +317,9 @@ type AccessGrantSubjectEdge {
   node: AccessGrantSubject!
 }
 
-"""Filter options and recipient counts for active team grants."""
+"""
+Filter options and recipient counts for active grants at the selected scope.
+"""
 type AccessGrantSubjectFacets {
   """Counts by whether the grant is managed."""
   managed: [BooleanFacetItem!]!
@@ -383,7 +392,7 @@ input AccessGrantSubjectFilter {
 
 """The type of recipient receiving an access grant."""
 enum AccessGrantSubjectType {
-  """A group such as team owners or team members."""
+  """A group such as all users, team owners, or team members."""
   GROUP
 
   """A repository."""
@@ -7605,6 +7614,27 @@ type PrometheusAlert implements Alert & Node {
 
 """The query root for the Nais GraphQL API."""
 type Query {
+  """
+  Recipients with active grants issued directly at tenant scope. The All tenant users group comes first, followed by other recipients alphabetically.
+  Requires tenant-level `iam.bindings.read`.
+  """
+  accessGrantSubjects(
+    """Continue after this cursor."""
+    after: Cursor
+
+    """Return recipients before this cursor."""
+    before: Cursor
+
+    """Filter recipients and the grants they hold directly at tenant scope."""
+    filter: AccessGrantSubjectFilter
+
+    """Return the first recipients in the list."""
+    first: Int
+
+    """Return the last recipients in the list."""
+    last: Int
+  ): AccessGrantSubjectConnection!
+
   """
   List grants issued at the selected scope, not grants inherited from a wider scope.
   """

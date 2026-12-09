@@ -24,7 +24,11 @@
 		type RoleAssignment
 	} from '../../../assignment';
 	import { editedExpiry, grantAssignment } from '../../../grantTerms';
-	import { canEditRole, editableRole } from '../../../recipientRoleEditor';
+	import {
+		canEditRole,
+		editableRole,
+		type loadRecipientRoleEditor
+	} from '../../../recipientRoleEditor';
 	import RoleAssignmentEditor from '../../../RoleAssignmentEditor.svelte';
 	import RoleAssignmentInputs from '../../../RoleAssignmentInputs.svelte';
 	import RoleGrantPanel from '../../../RoleGrantPanel.svelte';
@@ -32,8 +36,7 @@
 	import type { PageProps } from './$types';
 
 	type EditorData = Pick<
-		PageProps['data'],
-		| 'teamSlug'
+		Awaited<ReturnType<typeof loadRecipientRoleEditor>>,
 		| 'TeamAccessRoles'
 		| 'snapshot'
 		| 'access'
@@ -41,7 +44,7 @@
 		| 'detailErrors'
 		| 'recipient'
 		| 'environments'
-	>;
+	> & { teamSlug?: string };
 	let { data, form }: { data: EditorData; form: PageProps['form'] } = $props();
 	const { TeamAccessRoles } = $derived(data);
 	const isAudience = $derived(data.recipient.__typename === 'Audience');
@@ -49,7 +52,9 @@
 	const grants = $derived(new Map(data.snapshot.grants.map((grant) => [grant.id, grant])));
 	const locked = $derived(
 		data.snapshot.grants.filter(
-			(grant) => grant.managed || !editableRole(data.access, data.details[grant.roleID], isAudience)
+			(grant) =>
+				grant.managed ||
+				!editableRole(data.access, data.details[grant.roleID], isAudience, data.teamSlug)
 		)
 	);
 	const recipient = $derived(
@@ -85,7 +90,7 @@
 	const catalogue = $derived(
 		$TeamAccessRoles.data?.accessRoles.edges
 			.map(({ node }) => node)
-			.filter((role) => canEditRole(data.access, role, isAudience)) ?? []
+			.filter((role) => canEditRole(data.access, role, isAudience, data.teamSlug)) ?? []
 	);
 	const available = $derived(
 		catalogue.filter(
@@ -155,7 +160,7 @@
 	function findRole(roleID: string) {
 		return (
 			catalogue.find(({ id }) => id === roleID) ??
-			editableRole(data.access, data.details[roleID], isAudience)
+			editableRole(data.access, data.details[roleID], isAudience, data.teamSlug)
 		);
 	}
 
@@ -239,8 +244,8 @@
 	{/if}
 	<BodyShort>
 		{isAudience
-			? 'Changes apply to everyone in this group and only to roles assigned directly on this team.'
-			: 'Changes apply only to roles assigned directly on this team.'}
+			? `Changes apply to everyone in this group and only to roles assigned directly ${data.teamSlug ? 'on this team' : 'at tenant scope'}.`
+			: `Changes apply only to roles assigned directly ${data.teamSlug ? 'on this team' : 'at tenant scope'}.`}
 	</BodyShort>
 	{#if form?.message}<Alert variant="error">{form.message}</Alert>{/if}
 	<GraphErrors errors={data.detailErrors} />
@@ -316,7 +321,7 @@
 											</div>
 										{/if}
 									{:else}
-										All team resources
+										{data.teamSlug ? 'All team resources' : 'No restrictions'}
 									{/if}
 								</Td>
 								<Td id={`${uid}-expiry-${entry.key}`}>
@@ -369,7 +374,13 @@
 								<Th scope="row">
 									{role?.__typename === 'AccessRole' ? role.name : 'Role unavailable'}
 								</Th>
-								<Td>{grant.condition ? 'Custom rule' : 'All team resources'}</Td>
+								<Td>
+									{grant.condition
+										? 'Custom rule'
+										: data.teamSlug
+											? 'All team resources'
+											: 'No restrictions'}
+								</Td>
 								<Td>{@render expires(grant.expiresAt)}</Td>
 								<Td align="right">{grant.managed ? 'Managed' : 'Not editable'}</Td>
 							</Tr>
@@ -378,7 +389,9 @@
 				{/if}
 			</Table>
 		{:else}
-			<BodyShort>No roles assigned directly on this team.</BodyShort>
+			<BodyShort>
+				No roles assigned directly {data.teamSlug ? 'on this team' : 'at tenant scope'}.
+			</BodyShort>
 		{/if}
 	</section>
 
@@ -449,6 +462,7 @@
 				role={draftRole}
 				index={0}
 				environments={data.environments}
+				tenant={!data.teamSlug}
 				condition={draftCondition}
 				expiry={draftExpiry}
 				disabled={readOnly}

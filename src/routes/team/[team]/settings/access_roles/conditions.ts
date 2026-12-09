@@ -12,6 +12,12 @@ export function isManualTeamRole(
 	return role.manualGrantAllowed && role.grantScopes.includes(AccessGrantScope.TEAM);
 }
 
+export function isManualRole(role: Parameters<typeof isManualTeamRole>[0], team?: string) {
+	return team
+		? isManualTeamRole(role)
+		: role.manualGrantAllowed && role.grantScopes.includes(AccessGrantScope.TENANT);
+}
+
 export function guidedCondition(environments: readonly string[], labels: readonly LabelMatch[]) {
 	const terms: string[] = [];
 	const keys = new Set<string>();
@@ -63,5 +69,18 @@ export function hasApproval(
 				status.allowed &&
 				status.decision === ViewerAccessDecision.ALLOWED
 		) ?? false
+	);
+}
+
+export function canManageRole(
+	data: TeamAccessPermissions$result | null | undefined,
+	role: Parameters<typeof grantManagementPermission>[0],
+	team: string | undefined,
+	audience = false
+) {
+	const permission = grantManagementPermission(role);
+	if (audience && permission === 'iam.bindings.manage_admins') return false;
+	return (
+		hasApproval(data, permission) || (!team && hasApproval(data, 'iam.bindings.manage_admins'))
 	);
 }

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 	node: vi.fn(),
 	roles: vi.fn(),
 	grants: vi.fn(),
+	audienceGrants: vi.fn(),
 	mutate: vi.fn()
 }));
 vi.mock('$houdini', () => ({
@@ -26,6 +27,9 @@ vi.mock('$houdini', () => ({
 	},
 	RecipientAccessGrantsStore: class {
 		fetch = mocks.grants;
+	},
+	AudienceAccessGrantsStore: class {
+		fetch = mocks.audienceGrants;
 	}
 }));
 const fields = {
@@ -176,7 +180,6 @@ beforeEach(() => {
 		},
 		errors: null
 	});
-	afterEach(() => vi.useRealTimers());
 	mocks.grants.mockImplementation(async ({ variables }) => recipientGrants(variables.recipientID));
 	mocks.mutate.mockImplementation(async ({ input }) => ({
 		data: {
@@ -188,6 +191,66 @@ beforeEach(() => {
 		errors: null
 	}));
 });
+
+test.each([
+	{ recipientType: 'tenant-users', audience: 'TENANT_USERS', label: 'All tenant users' },
+	{ recipientType: 'all-users', audience: 'ALL_USERS', label: 'All signed-in users' }
+])(
+	'assigns a grant to $label without replacing existing terms',
+	async ({ recipientType, audience, label }) => {
+		const request = event(
+			{ recipientType, recipientID: audience, recipient: label },
+			[],
+			['role-id'],
+			[{ conditionMode: 'none' }]
+		);
+		request.params = {};
+		mocks.node.mockResolvedValue({
+			data: { node: { ...role, grantScopes: [AccessGrantScope.TENANT] } }
+		});
+		mocks.audienceGrants.mockResolvedValue({
+			data: { accessGrants: recipientGrants().data.node.accessGrants }
+		});
+		mocks.mutate.mockResolvedValue({
+			data: {
+				setAccessGrants: {
+					audience,
+					recipient: null,
+					grants: { revision: 'revision-2' }
+				}
+			}
+		});
+
+		await expect(actions.default(request)).rejects.toMatchObject({
+			status: 303,
+			location: '/admin/access_roles'
+		});
+		expect(mocks.audienceGrants).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				variables: { audience }
+			})
+		);
+		expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(
+			{
+				input: {
+					audience,
+					expectedRevision: 'revision-1',
+					grants: [
+						{
+							grantID: existingGrant.id,
+							roleID: existingGrant.roleID,
+							condition: existingGrant.condition,
+							expiresAt: existingGrant.expiresAt
+						},
+						{ roleID: role.id, condition: null, expiresAt: null }
+					]
+				}
+			},
+			{ event: request }
+		);
+	}
+);
+afterEach(() => vi.useRealTimers());
 
 test.each([
 	{ recipientType: 'user', recipientID: 'user-id', recipient: 'user@example.com' },

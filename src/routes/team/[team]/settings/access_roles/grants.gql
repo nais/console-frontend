@@ -23,46 +23,9 @@ query TeamAccessGrantSubjects(
 			after: $after
 			before: $before
 		) @paginate(mode: SinglePage) {
-			edges {
-				node {
-					id
-					recipient {
-						__typename
-						... on User {
-							id
-							name
-							email
-						}
-						... on ServiceAccount {
-							id
-							name
-						}
-					}
-					audience
-					repositoryName
-					grants {
-						...AccessGrantListPage @mask_disable
-					}
-				}
-			}
-			pageInfo {
-				totalCount
-				hasNextPage
-				hasPreviousPage
-				startCursor
-				endCursor
-				pageStart
-				pageEnd
-			}
+			...AccessGrantSubjectsPage @mask_disable
 			facets {
-				recipientTypes {
-					value
-					count
-				}
-				managed {
-					value
-					count
-				}
+				...AccessGrantSubjectFacetCounts @mask_disable
 				selectedRoles: roles(
 					filter: { selectedOnly: true }
 					first: $firstSelectedRoles
@@ -72,6 +35,7 @@ query TeamAccessGrantSubjects(
 				) {
 					...AccessGrantRoleFacetPage @mask_disable
 				}
+
 				roles(
 					filter: $roleFilter
 					first: $firstRoles
@@ -83,6 +47,51 @@ query TeamAccessGrantSubjects(
 				}
 			}
 		}
+	}
+}
+
+fragment AccessGrantSubjectsPage on AccessGrantSubjectConnection {
+	edges {
+		node {
+			id
+			recipient {
+				__typename
+				... on User {
+					id
+					name
+					email
+				}
+				... on ServiceAccount {
+					id
+					name
+				}
+			}
+			audience
+			repositoryName
+			grants {
+				...AccessGrantListPage @mask_disable
+			}
+		}
+	}
+	pageInfo {
+		totalCount
+		hasNextPage
+		hasPreviousPage
+		startCursor
+		endCursor
+		pageStart
+		pageEnd
+	}
+}
+
+fragment AccessGrantSubjectFacetCounts on AccessGrantSubjectFacets {
+	recipientTypes {
+		value
+		count
+	}
+	managed {
+		value
+		count
 	}
 }
 

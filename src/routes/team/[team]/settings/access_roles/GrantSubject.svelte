@@ -16,7 +16,7 @@
 	import IconLabel from '#lib/ui/IconLabel.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { grantAudienceLabel } from './grantAudience';
+	import { grantAudienceDescription, grantAudienceLabel } from './grantAudience';
 	import { loadGrantDetails, type GrantDetails } from './grantDetails';
 	import {
 		grantMatchesFilter,
@@ -38,7 +38,7 @@
 		subject: Subject;
 		grantDetails: GrantDetails;
 		filters: GrantSubjectFilters;
-		teamSlug: string;
+		teamSlug?: string;
 		canEdit: boolean;
 	} = $props();
 	const uid = $props.id();
@@ -112,13 +112,11 @@
 		}
 		const audienceLabel = grantAudienceLabel(audience);
 		if (audienceLabel) {
-			const description =
-				audience === 'TEAM_OWNERS'
-					? 'All owners of this team'
-					: audience === 'TEAM_MEMBERS'
-						? 'All members of this team'
-						: undefined;
-			return { icon: PersonGroupIcon, label: audienceLabel, description };
+			return {
+				icon: PersonGroupIcon,
+				label: audienceLabel,
+				description: grantAudienceDescription(audience)
+			};
 		}
 		if (repositoryName) return { icon: BranchingIcon, label: `${repositoryName} (repository)` };
 		return { icon: ShieldCheckmarkIcon, label: 'Recipient unavailable' };

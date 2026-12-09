@@ -1,4 +1,4 @@
-query AudienceAccessGrants($team: Slug!, $audience: AccessGrantAudience!, $after: Cursor)
+query AudienceAccessGrants($team: Slug, $audience: AccessGrantAudience!, $after: Cursor)
 @cache(policy: NetworkOnly) {
 	accessGrants(filter: { teamSlug: $team, audience: $audience }, first: 50, after: $after) {
 		revision

@@ -36,6 +36,11 @@
 			tab: 'Service accounts',
 			routeId: '/admin/service_accounts',
 			withSubRoutes: true
+		},
+		{
+			tab: 'Access roles',
+			routeId: '/admin/access_roles',
+			withSubRoutes: true
 		}
 	];
 

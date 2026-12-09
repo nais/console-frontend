@@ -23,7 +23,8 @@ const mocks = vi.hoisted(() => ({
 	users: vi.fn(),
 	moreUsers: vi.fn(),
 	moreRoles: vi.fn(),
-	grants: vi.fn()
+	grants: vi.fn(),
+	audienceGrants: vi.fn()
 }));
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock('$houdini', () => ({
@@ -48,6 +49,9 @@ vi.mock('$houdini', () => ({
 	},
 	RecipientAccessGrantsStore: class {
 		fetch = mocks.grants;
+	},
+	AudienceAccessGrantsStore: class {
+		fetch = mocks.audienceGrants;
 	}
 }));
 
@@ -160,8 +164,10 @@ async function renderForm(
 	preview = false,
 	formData?: AssignmentResult,
 	nodes = roleNodes,
-	hasMoreRoles = false
+	hasMoreRoles = false,
+	tenant = false
 ) {
+	const team = tenant ? undefined : 'example';
 	const permissions: TeamAccessPermissions$result = {
 		me: { __typename: 'User', id: 'caller-id' },
 		viewerAccess: [
@@ -177,7 +183,7 @@ async function renderForm(
 	};
 	const access = writable({
 		data: permissions,
-		variables: { team: 'example' },
+		variables: team ? { team } : {},
 		fetching: false,
 		errors: null
 	});
@@ -198,7 +204,7 @@ async function renderForm(
 	component = mount(AssignRole, {
 		target: document.body,
 		props: {
-			team: 'example',
+			team,
 			callerID: 'caller-id',
 			TeamAccessPermissions: Object.assign(new TeamAccessPermissionsStore(), access),
 			TeamAccessRoles: Object.assign(new TeamAccessRolesStore(), roleState),
@@ -287,6 +293,31 @@ function row(name: string) {
 		(item) => item.querySelector('th')?.textContent?.trim() === name
 	)!;
 }
+
+test('offers All tenant users first and loads that group’s grant revision', async () => {
+	mocks.audienceGrants.mockResolvedValue({
+		data: { accessGrants: grantResult('', 'tenant-revision').data.node.accessGrants },
+		errors: null
+	});
+	await renderForm(true, false, undefined, roleNodes, false, true);
+	const picker = field('Recipient type') as HTMLSelectElement;
+	expect(picker.options[0].text).toBe('All tenant users');
+
+	await input('Recipient type', 'tenant-users');
+
+	expect(mocks.audienceGrants).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({ variables: { audience: 'TENANT_USERS' } })
+	);
+	expect(mocks.grants).not.toHaveBeenCalled();
+	await vi.waitFor(() => {
+		const values = new FormData(form());
+		expect(values.get('recipientID')).toBe('TENANT_USERS');
+		expect(values.get('expectedRevision')).toBe('tenant-revision');
+	});
+	expect(document.body.textContent).toContain(
+		'excluding users synced from the nais.io organization'
+	);
+});
 
 test('waits for all grant pages before enabling assignment or posting a revision', async () => {
 	const pending = Promise.withResolvers<ReturnType<typeof grantResult>>();

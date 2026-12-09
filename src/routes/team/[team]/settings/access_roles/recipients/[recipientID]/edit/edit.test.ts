@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	fetchPermissions: vi.fn(),
 	fetchNode: vi.fn(),
 	loadRoles: vi.fn(),
+	loadTenantRoles: vi.fn(),
 	loadGrants: vi.fn(),
 	mutate: vi.fn()
 }));
@@ -19,7 +20,8 @@ vi.mock('$houdini', () => ({
 	TeamAccessNodeStore: class {
 		fetch = mocks.fetchNode;
 	},
-	load_TeamAccessRoles: mocks.loadRoles
+	load_TeamAccessRoles: mocks.loadRoles,
+	load_TenantAccessRoles: mocks.loadTenantRoles
 }));
 vi.mock('../../../recipientGrants', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../../recipientGrants')>()),
@@ -136,6 +138,54 @@ test('saves edits, additions and removals without a reason, retaining protected 
 		{ event }
 	);
 });
+
+test.each(['TENANT_USERS', 'ALL_USERS'])(
+	'edits %s without including team scope or replacing managed grants',
+	async (audience) => {
+		const event = request({ recipientID: audience });
+		event.params = { recipientID: audience };
+		mocks.loadTenantRoles.mockResolvedValue({
+			TenantAccessRoles: readable({
+				data: {
+					accessRoles: {
+						edges: [editRole, adminRole, newRole].map((role) => ({
+							node: { ...role, grantScopes: ['TENANT'] }
+						}))
+					}
+				}
+			})
+		});
+		mocks.mutate.mockResolvedValue({
+			data: {
+				setAccessGrants: { recipient: null, audience, grants: { revision: 'v2' } }
+			}
+		});
+		await expect(actions.default(event)).rejects.toMatchObject({
+			status: 303,
+			location: '/admin/access_roles'
+		});
+		expect(mocks.loadGrants).toHaveBeenCalledExactlyOnceWith({ audience }, undefined, event);
+		expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(
+			{
+				input: {
+					audience,
+					expectedRevision: 'v1',
+					grants: [
+						{
+							grantID: 'edit',
+							roleID: 'editor',
+							condition: 'resource.environment == "dev"',
+							expiresAt
+						},
+						{ grantID: 'protected', roleID: 'admin', condition: null, expiresAt: null },
+						{ roleID: 'viewer', condition: null, expiresAt: null }
+					]
+				}
+			},
+			{ event }
+		);
+	}
+);
 
 test.each(['protected', 'managed', 'other-recipient'])(
 	'refuses to remove an uneditable grant (%s) even if submitted in the form',

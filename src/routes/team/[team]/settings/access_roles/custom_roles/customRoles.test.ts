@@ -63,6 +63,32 @@ test('creates a role scoped to the route team, not the submitted team', async ()
 	);
 });
 
+test('tenant custom role creation omits teamSlug and cannot delete a team-owned role', async () => {
+	mocks.mutate.mockResolvedValue({ data: { createAccessRole: { role: { id: role.id } } } });
+	const create = event('role=new', {
+		name: 'Tenant builders',
+		permissions: 'applications.update',
+		teamSlug: 'team-a'
+	});
+	create.params = {};
+	await expect(actions.default(create)).rejects.toMatchObject({
+		status: 303,
+		location: '/admin/access_roles/custom_roles'
+	});
+	expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(
+		{
+			input: { name: 'Tenant builders', description: '', permissions: ['applications.update'] }
+		},
+		{ event: create }
+	);
+
+	mocks.mutate.mockClear();
+	const remove = event(`role=${role.id}&delete=1`);
+	remove.params = {};
+	await expect(actions.default(remove)).resolves.toMatchObject({ status: 404 });
+	expect(mocks.mutate).not.toHaveBeenCalled();
+});
+
 test('changing only the description does not replace a newer permission list', async () => {
 	mocks.fetch.mockResolvedValue({
 		data: { node: { ...role, permissions: ['applications.read'] } }

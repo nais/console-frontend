@@ -7,7 +7,9 @@
 		TeamAccessRolesStore,
 		TeamAccessRoles$result,
 		TeamAccessUsersStore,
-		TeamAccessTeamServiceAccountsStore
+		TeamAccessTeamServiceAccountsStore,
+		TeamAccessServiceAccountsStore,
+		TenantAccessRolesStore
 	} from '$houdini';
 	import { PlusIcon } from '#lib/icons/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -25,7 +27,7 @@
 		Thead,
 		Tr
 	} from '#lib/shadcn/ui/index.js';
-	import { grantManagementPermission, hasApproval, isManualTeamRole } from './conditions';
+	import { canManageRole, hasApproval, isManualRole } from './conditions';
 	import {
 		assignmentCondition,
 		assignmentExpiry,
@@ -33,11 +35,16 @@
 		type AssignmentResult,
 		type RoleAssignment
 	} from './assignment';
+	import { isTenantGrantAudience } from './grantAudience';
 	import RecipientPicker from './RecipientPicker.svelte';
 	import RoleAssignmentEditor from './RoleAssignmentEditor.svelte';
 	import RoleAssignmentInputs from './RoleAssignmentInputs.svelte';
 	import RoleGrantPanel from './RoleGrantPanel.svelte';
-	import { loadRecipientGrants, type RecipientGrantSnapshot } from './recipientGrants';
+	import {
+		loadRecipientGrants,
+		loadTeamRecipientGrants,
+		type RecipientGrantSnapshot
+	} from './recipientGrants';
 	import { accessRolesPath } from './teamGrant';
 
 	let {
@@ -49,12 +56,13 @@
 		TeamAccessTeamServiceAccounts,
 		formData
 	}: {
-		team: string;
+		team?: string;
 		callerID: string;
 		TeamAccessPermissions: TeamAccessPermissionsStore;
-		TeamAccessRoles: TeamAccessRolesStore;
+		TeamAccessRoles: TeamAccessRolesStore | TenantAccessRolesStore;
 		TeamAccessUsers: TeamAccessUsersStore;
-		TeamAccessTeamServiceAccounts: TeamAccessTeamServiceAccountsStore;
+		TeamAccessTeamServiceAccounts:
+			TeamAccessTeamServiceAccountsStore | TeamAccessServiceAccountsStore;
 		formData?: AssignmentResult | null;
 	} = $props();
 
@@ -69,7 +77,7 @@
 	let catalogueErrors = $state.raw<{ message: string }[]>([]);
 	let grantState = $state.raw<{
 		recipientID: string;
-		teamSlug: string;
+		teamSlug?: string;
 		callerID: string;
 		snapshot?: RecipientGrantSnapshot;
 		loading: boolean;
@@ -106,7 +114,7 @@
 	const catalogue = $derived(
 		($TeamAccessRoles.data?.accessRoles.edges ?? [])
 			.map(({ node }) => node)
-			.filter(isManualTeamRole)
+			.filter((role) => isManualRole(role, team))
 	);
 	const hasMoreRoles = $derived($TeamAccessRoles.data?.accessRoles.pageInfo.hasNextPage ?? false);
 	const available = $derived(
@@ -133,7 +141,9 @@
 			.sort((a, b) => order(a.category) - order(b.category));
 	});
 	const environments = $derived(
-		$TeamAccessRoles.data?.team.environments.map((entry) => entry.environment.name) ?? []
+		$TeamAccessRoles.data && 'team' in $TeamAccessRoles.data
+			? $TeamAccessRoles.data.team.environments.map((entry) => entry.environment.name)
+			: []
 	);
 	let validationTime = $state(Date.now());
 	const terms = $derived(
@@ -145,7 +155,7 @@
 	);
 	const freshPermissions = $derived(
 		$TeamAccessPermissions.data?.me.id === callerID &&
-			$TeamAccessPermissions.variables?.team === team &&
+			($TeamAccessPermissions.variables?.team ?? undefined) === team &&
 			!$TeamAccessPermissions.fetching &&
 			!$TeamAccessPermissions.errors?.length
 	);
@@ -156,7 +166,10 @@
 				hasApproval($TeamAccessPermissions.data, 'iam.bindings.manage_admins'))
 	);
 	const catalogueReady = $derived(
-		$TeamAccessRoles.variables?.team === team &&
+		(!team ||
+			($TeamAccessRoles.variables &&
+				'team' in $TeamAccessRoles.variables &&
+				$TeamAccessRoles.variables.team === team)) &&
 			!$TeamAccessRoles.fetching &&
 			!$TeamAccessRoles.errors?.length
 	);
@@ -198,7 +211,15 @@
 	}
 
 	function canAssign(role: Role) {
-		return canManage && hasApproval($TeamAccessPermissions.data, grantManagementPermission(role));
+		return (
+			canManage &&
+			canManageRole(
+				$TeamAccessPermissions.data,
+				role,
+				team,
+				!team && isTenantGrantAudience(recipientID)
+			)
+		);
 	}
 
 	function openEditor(trigger: HTMLElement, assignment?: RoleAssignment) {
@@ -243,7 +264,13 @@
 		const pending = { recipientID: id, teamSlug: team, callerID, loading: true };
 		grantState = pending;
 		try {
-			const snapshot = await loadRecipientGrants(id, pending.teamSlug);
+			const snapshot =
+				!pending.teamSlug && isTenantGrantAudience(id)
+					? {
+							...(await loadTeamRecipientGrants({ audience: id }, undefined)),
+							recipientID: id
+						}
+					: await loadRecipientGrants(id, pending.teamSlug);
 			if (grantState !== pending) return;
 			grantState = { ...pending, snapshot, loading: false };
 		} catch (error) {
@@ -292,7 +319,11 @@
 	<section aria-labelledby={`${uid}-recipient`} class="recipient-section">
 		<Heading as="h2" size="small" id={`${uid}-recipient`}>Recipient</Heading>
 		{#if !recipientID}
-			<BodyShort>Choose who should get access to this team.</BodyShort>
+			<BodyShort>
+				{team
+					? 'Choose who should get access to this team.'
+					: 'Choose who should get access at tenant scope.'}
+			</BodyShort>
 		{/if}
 		<RecipientPicker
 			{team}
@@ -309,7 +340,9 @@
 			{#if currentGrants?.loading}
 				<BodyShort role="status">Checking existing roles…</BodyShort>
 			{:else if currentGrants?.snapshot}
-				<BodyShort role="status">Existing roles and team membership won’t change.</BodyShort>
+				<BodyShort role="status">
+					Existing {team ? 'roles and team membership' : 'grants'} won’t change.
+				</BodyShort>
 			{:else}
 				{#if currentGrants?.error}<Alert variant="error">{currentGrants.error}</Alert>{/if}
 				<Button type="button" variant="secondary" onclick={() => loadGrants(recipientID)}>
@@ -387,7 +420,7 @@
 												</div>
 											{/if}
 										{:else}
-											All team resources
+											{team ? 'All team resources' : 'No restrictions'}
 										{/if}
 									</Td>
 									<Td>
@@ -432,7 +465,9 @@
 					</Table>
 				</div>
 			{:else if catalogueReady && !available.some(canAssign) && !hasMoreRoles}
-				<BodyShort>No roles are available for you to assign on this team.</BodyShort>
+				<BodyShort>
+					No roles are available for you to assign {team ? 'on this team' : 'at tenant scope'}.
+				</BodyShort>
 			{:else}
 				<BodyShort>No roles added yet. Add a role to set its scope and optional expiry.</BodyShort>
 			{/if}
@@ -515,6 +550,7 @@
 				role={draftRole}
 				index={0}
 				{environments}
+				tenant={!team}
 				condition={draftCondition}
 				expiry={draftExpiry}
 				disabled={!canAssign(draftRole)}

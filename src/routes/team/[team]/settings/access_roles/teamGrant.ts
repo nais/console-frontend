@@ -3,15 +3,15 @@ import { AccessGrantScope } from '$houdini/graphql/enums';
 import { error, type LoadEvent, type RequestEvent } from '@sveltejs/kit';
 import { grantManagementPermission, hasApproval, isManualTeamRole } from './conditions';
 
-export const accessRolesPath = (team: string) =>
-	`/team/${encodeURIComponent(team)}/settings/access_roles`;
+export const accessRolesPath = (team?: string) =>
+	team ? `/team/${encodeURIComponent(team)}/settings/access_roles` : '/admin/access_roles';
 
-export const customRolesPath = (team: string) => `${accessRolesPath(team)}/custom_roles`;
+export const customRolesPath = (team?: string) => `${accessRolesPath(team)}/custom_roles`;
 
 export const grantPath = (team: string, grantID: string) =>
 	`${accessRolesPath(team)}/${encodeURIComponent(grantID)}`;
 
-export const recipientRolesPath = (team: string, recipientID: string) =>
+export const recipientRolesPath = (team: string | undefined, recipientID: string) =>
 	`${accessRolesPath(team)}/recipients/${encodeURIComponent(recipientID)}/edit`;
 
 export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: string, id: string) {

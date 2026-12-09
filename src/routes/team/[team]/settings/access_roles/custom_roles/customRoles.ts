@@ -5,8 +5,11 @@ import { error } from '@sveltejs/kit';
 export type Role = TeamCustomRoleCatalogue$result['accessRoles']['edges'][number]['node'];
 export type RoleDraft = { name: string; description: string; permissions: readonly string[] };
 
-export function isTeamCustomRole(role: Pick<Role, 'predefined' | 'ownerTeamSlug'>, team: string) {
-	return !role.predefined && role.ownerTeamSlug === team;
+export function isScopedCustomRole(
+	role: Pick<Role, 'predefined' | 'ownerTeamSlug'>,
+	team?: string
+) {
+	return !role.predefined && role.ownerTeamSlug === (team ?? null);
 }
 
 type Connection<Node> = {

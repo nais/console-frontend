@@ -8,11 +8,7 @@ import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 import { hasApproval } from './conditions';
 import { loadGrantDetails } from './grantDetails';
-import {
-	grantSubjectFilterInput,
-	grantSubjectFilters,
-	hasGrantFilters
-} from './grantSubjectFilters';
+import { grantOverviewVariables, grantSubjectFilters } from './grantSubjectFilters';
 
 export async function load(event) {
 	const parent = await event.parent();
@@ -35,13 +31,7 @@ export async function load(event) {
 
 	const { searchParams } = event.url;
 	const filters = grantSubjectFilters(searchParams);
-	const roleSearch = searchParams.get('roleSearch')?.trim() ?? '';
-	const before = searchParams.get('before') || '';
-	const after = searchParams.get('after') || '';
-	const roleBefore = searchParams.get('roleBefore') || '';
-	const roleAfter = searchParams.get('roleAfter') || '';
-	const selectedRoleBefore = searchParams.get('selectedRoleBefore') || '';
-	const selectedRoleAfter = searchParams.get('selectedRoleAfter') || '';
+	const { roleSearch, variables } = grantOverviewVariables(searchParams, filters);
 	const [roles, subjects] = await Promise.all([
 		load_TeamAccessRoles({
 			event,
@@ -50,16 +40,7 @@ export async function load(event) {
 		}),
 		load_TeamAccessGrantSubjects({
 			event,
-			variables: {
-				team: event.params.team,
-				...(hasGrantFilters(filters) ? { filter: grantSubjectFilterInput(filters) } : {}),
-				...(before ? { before, last: 20 } : { after, first: 20 }),
-				...(roleSearch ? { roleFilter: { search: roleSearch } } : {}),
-				...(roleBefore ? { roleBefore, lastRoles: 20 } : { roleAfter, firstRoles: 20 }),
-				...(selectedRoleBefore
-					? { selectedRoleBefore, lastSelectedRoles: 20 }
-					: { selectedRoleAfter, firstSelectedRoles: 20 })
-			},
+			variables: { team: event.params.team, ...variables },
 			blocking: true
 		})
 	]);

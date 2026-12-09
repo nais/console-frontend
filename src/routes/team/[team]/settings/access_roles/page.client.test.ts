@@ -285,6 +285,7 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 		'?after=recipients&roleAfter=options&selectedRoleAfter=selected&role=role-id,app-role-id&roleSearch=secret&recipientType=SERVICE_ACCOUNT';
 	await renderPage(true, [], {
 		facets: {
+			' $fragments': { AccessGrantSubjectFacetCounts: {} },
 			recipientTypes: [
 				{ value: 'USER', count: 2 },
 				{ value: 'SERVICE_ACCOUNT', count: 1 }

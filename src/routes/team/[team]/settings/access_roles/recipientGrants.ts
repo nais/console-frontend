@@ -53,7 +53,7 @@ export async function loadRecipientGrants(
 
 export function loadTeamRecipientGrants(
 	recipient: TeamGrantRecipient,
-	team: string,
+	team: string | undefined,
 	event?: LoadEvent | RequestEvent
 ): Promise<GrantSnapshot> {
 	const { recipientID, audience } = recipient;
@@ -64,7 +64,7 @@ export function loadTeamRecipientGrants(
 			...(event ? { event } : {}),
 			policy: 'NetworkOnly',
 			blocking: true,
-			variables: { team, audience, ...(after ? { after } : {}) }
+			variables: { ...(team ? { team } : {}), audience, ...(after ? { after } : {}) }
 		});
 		checkGrantErrors(result.errors);
 		if (!result.data?.accessGrants) {

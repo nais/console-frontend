@@ -1,0 +1,42 @@
+query TenantAccessGrantSubjects(
+	$filter: AccessGrantSubjectFilter
+	$first: Int
+	$last: Int
+	$after: Cursor
+	$before: Cursor
+	$roleFilter: AccessGrantRoleFacetFilter
+	$firstRoles: Int
+	$lastRoles: Int
+	$roleAfter: Cursor
+	$roleBefore: Cursor
+	$firstSelectedRoles: Int
+	$lastSelectedRoles: Int
+	$selectedRoleAfter: Cursor
+	$selectedRoleBefore: Cursor
+) @cache(policy: NetworkOnly) {
+	accessGrantSubjects(filter: $filter, first: $first, last: $last, after: $after, before: $before)
+		@paginate(mode: SinglePage) {
+		...AccessGrantSubjectsPage @mask_disable
+		facets {
+			...AccessGrantSubjectFacetCounts @mask_disable
+			selectedRoles: roles(
+				filter: { selectedOnly: true }
+				first: $firstSelectedRoles
+				last: $lastSelectedRoles
+				after: $selectedRoleAfter
+				before: $selectedRoleBefore
+			) {
+				...AccessGrantRoleFacetPage @mask_disable
+			}
+			roles(
+				filter: $roleFilter
+				first: $firstRoles
+				last: $lastRoles
+				after: $roleAfter
+				before: $roleBefore
+			) {
+				...AccessGrantRoleFacetPage @mask_disable
+			}
+		}
+	}
+}

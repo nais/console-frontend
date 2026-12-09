@@ -1,0 +1,20 @@
+query TenantAccessRoles($first: Int = 25, $after: Cursor) @cache(policy: NetworkOnly) {
+	accessRoles(filter: { grantScope: TENANT, manualOnly: true }, first: $first, after: $after)
+		@paginate(mode: Infinite) {
+		edges {
+			node {
+				id
+				name
+				description
+				permissions
+				category
+				grantScopes
+				manualGrantAllowed
+			}
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+}

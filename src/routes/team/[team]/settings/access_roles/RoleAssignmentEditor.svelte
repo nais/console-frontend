@@ -26,6 +26,7 @@
 		role,
 		index,
 		environments,
+		tenant = false,
 		condition,
 		expiry,
 		defaultOpen = false,
@@ -36,6 +37,7 @@
 		role: { name: string; description?: string };
 		index: number;
 		environments: readonly string[];
+		tenant?: boolean;
 		condition: ReturnType<typeof assignmentCondition>;
 		expiry: ReturnType<typeof assignmentExpiry>;
 		defaultOpen?: boolean;
@@ -185,7 +187,7 @@
 				{#if condition.error}
 					Scope incomplete
 				{:else if assignment.conditionMode === 'none'}
-					No restrictions within this team
+					{tenant ? 'No restrictions on this grant' : 'No restrictions within this team'}
 				{:else if assignment.conditionMode === 'advanced'}
 					CEL: <code>{condition.condition}</code>
 				{:else}

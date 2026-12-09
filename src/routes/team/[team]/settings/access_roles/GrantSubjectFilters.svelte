@@ -20,8 +20,14 @@
 	const {
 		filters,
 		facets,
-		roleSearch
-	}: { filters: GrantSubjectFilters; facets?: Facets; roleSearch: string } = $props();
+		roleSearch,
+		tenant = false
+	}: {
+		filters: GrantSubjectFilters;
+		facets?: Facets;
+		roleSearch: string;
+		tenant?: boolean;
+	} = $props();
 	const uid = $props.id();
 	let search = $derived(filters.search);
 	let roleQuery = $derived(roleSearch);
@@ -40,7 +46,7 @@
 	const recipientChoices = $derived(
 		(facets?.recipientTypes ?? []).map(({ value, count }) => ({
 			value,
-			label: recipientTypeLabels[value],
+			label: tenant && value === 'GROUP' ? 'Tenant groups' : recipientTypeLabels[value],
 			count
 		}))
 	);
@@ -135,7 +141,7 @@
 {/if}
 {#key retryKey}
 	<fieldset disabled={pending} aria-busy={pending}>
-		<legend class="sr-only">Filter team grant recipients</legend>
+		<legend class="sr-only">Filter grant recipients</legend>
 		<ListFilters
 			filter={search}
 			searchLabel="Search recipients"

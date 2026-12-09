@@ -1,4 +1,4 @@
-query TeamAccessPermissions($team: Slug!) @cache(policy: NetworkOnly) {
+query TeamAccessPermissions($team: Slug) @cache(policy: NetworkOnly) {
 	me {
 		__typename
 		... on User {

@@ -46,6 +46,28 @@ function isGrantSource(value: string): value is keyof typeof grantSourceLabels {
 
 export type GrantSubjectFilters = ReturnType<typeof grantSubjectFilters>;
 
+export function grantOverviewVariables(params: URLSearchParams, filters: GrantSubjectFilters) {
+	const before = params.get('before') || '';
+	const after = params.get('after') || '';
+	const roleSearch = params.get('roleSearch')?.trim() || '';
+	const roleBefore = params.get('roleBefore') || '';
+	const roleAfter = params.get('roleAfter') || '';
+	const selectedRoleBefore = params.get('selectedRoleBefore') || '';
+	const selectedRoleAfter = params.get('selectedRoleAfter') || '';
+	return {
+		roleSearch,
+		variables: {
+			...(hasGrantFilters(filters) ? { filter: grantSubjectFilterInput(filters) } : {}),
+			...(before ? { before, last: 20 } : { after, first: 20 }),
+			...(roleSearch ? { roleFilter: { search: roleSearch } } : {}),
+			...(roleBefore ? { roleBefore, lastRoles: 20 } : { roleAfter, firstRoles: 20 }),
+			...(selectedRoleBefore
+				? { selectedRoleBefore, lastSelectedRoles: 20 }
+				: { selectedRoleAfter, firstSelectedRoles: 20 })
+		}
+	};
+}
+
 export function hasGrantFilters(filters: GrantSubjectFilters) {
 	return !!(
 		filters.search ||
