@@ -10,6 +10,10 @@
 	import Secrets from '#lib/domain/resources/Secrets.svelte';
 	import ServiceAccountBinding from '#lib/domain/resources/ServiceAccountBinding.svelte';
 	import JobResources from '#lib/domain/workload/JobResources.svelte';
+	import {
+		jobPermissions,
+		workloadActionDisabledReason
+	} from '#lib/domain/workload/actionAccess.js';
 	import RecentWorkloadEvents from '#lib/domain/workload/RecentWorkloadEvents.svelte';
 	import WorkloadDeploy from '#lib/domain/workload/WorkloadDeploy.svelte';
 	import WorkloadHealth from '#lib/domain/workload/WorkloadHealth.svelte';
@@ -25,7 +29,7 @@
 	import Schedule from './Schedule.svelte';
 
 	let { data }: PageProps = $props();
-	let { Job, JobDeployment, JobRunsList, JobWorkloadEvents, teamSlug, viewerIsMember } =
+	let { Job, JobDeployment, JobRunsList, JobWorkloadEvents, teamSlug, workloadAccess } =
 		$derived(data);
 
 	onMount(() => {
@@ -41,6 +45,9 @@
 	let jobErrors = $derived(Job ? $Job.errors : undefined);
 	let jobFetching = $derived(Job ? $Job.fetching : false);
 	let job = $derived(jobData?.team?.environment?.job ?? null);
+	const deleteRunReason = $derived(
+		workloadActionDisabledReason(workloadAccess, job?.id ?? '', jobPermissions.delete)
+	);
 
 	const deleteJobRunMutation = graphql(`
 		mutation DeleteJobRun($teamSlug: Slug!, $environment: String!, $runName: String!) {
@@ -72,7 +79,7 @@
 	};
 
 	const confirmDeleteRun = async () => {
-		if (!jobName || !environment) return;
+		if (!jobName || !environment || deleteRunReason) return;
 
 		const resp = await deleteJobRunMutation.mutate({
 			teamSlug,
@@ -138,7 +145,8 @@
 						bind:this={runsComponent}
 						runsQuery={JobRunsList}
 						jobPath="/team/{teamSlug}/{environment}/job/{jobName}"
-						ondelete={viewerIsMember ? handleDeleteRun : undefined}
+						ondelete={handleDeleteRun}
+						{deleteRunReason}
 					/>
 				{/if}
 				<SurfaceCard>

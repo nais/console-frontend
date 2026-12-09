@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import { invalidate } from '$app/navigation';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { graphql } from '$houdini';
@@ -56,7 +59,7 @@
 	}
 
 	let { data }: PageProps = $props();
-	let { Unleash, UnleashReleaseChannels, teamSlug, viewerIsMember } = $derived(data);
+	let { Unleash, UnleashReleaseChannels, teamSlug } = $derived(data);
 
 	// Derived state
 	const unleash = $derived($Unleash.data?.team?.unleash);
@@ -73,16 +76,16 @@
 	);
 	const enabled = $derived(true);
 
-	const disabledReason = (memberAction: string): string =>
-		!viewerIsMember
-			? `Only team members can ${memberAction}.`
-			: unleash?.ready === true
-				? ''
-				: 'Available once the Unleash instance is ready.';
+	const updateReason = $derived(actionDisabledReason(data.unleashAccess, 'unleash.update'));
+	const createReason = $derived(actionDisabledReason(data.unleashAccess, 'unleash.create'));
+	const deleteReason = $derived(actionDisabledReason(data.unleashAccess, 'unleash.delete'));
+	const disabledReason = $derived(
+		updateReason ?? (unleash?.ready === true ? '' : 'Available once the Unleash instance is ready.')
+	);
 
-	const editReleaseChannelDisabledReason = $derived(disabledReason('change the release channel'));
-	const addTeamDisabledReason = $derived(disabledReason('add teams'));
-	const revokeTeamDisabledReason = $derived(disabledReason('remove team access'));
+	const editReleaseChannelDisabledReason = $derived(disabledReason);
+	const addTeamDisabledReason = $derived(disabledReason);
+	const revokeTeamDisabledReason = $derived(disabledReason);
 
 	// GraphQL mutations
 	const createUnleashForTeam = graphql(`
@@ -175,7 +178,7 @@
 				team: teamSlug
 			});
 			if ($createUnleashForTeam.errors) return;
-			await Unleash.fetch({ policy: 'CacheAndNetwork' });
+			await invalidate('console:unleash');
 		} finally {
 			creatingUnleash = false;
 		}
@@ -435,13 +438,13 @@
 		<BodyShort>Are you sure you want to remove this team?</BodyShort>
 	</Confirm>
 
-	{#if viewerIsMember}
+	{#if !deleteReason || !updateReason}
 		<Confirm
 			confirmText="Delete"
 			variant="danger"
 			bind:open={deleteConfirmOpen}
 			onconfirm={deleteUnleash}
-			disabled={!canDelete || !deleteConfirmed}
+			disabled={!!deleteReason || !canDelete || !deleteConfirmed}
 		>
 			{#snippet header()}
 				<Heading>Delete Unleash Instance</Heading>
@@ -489,23 +492,22 @@
 
 	<div class="layout-two-column">
 		<div class="content">
-			{#if viewerIsMember}
-				<div class="detail-actions">
-					<Button
-						variant="danger"
-						size="small"
-						loading={deleting}
-						onclick={() => {
-							deleteConfirmation = '';
-							deleteError = '';
-							deleteConfirmOpen = true;
-						}}
-						icon={TrashIcon}
-					>
-						Delete
-					</Button>
-				</div>
-			{/if}
+			<div class="detail-actions">
+				<ButtonWithDisabledReason
+					variant="danger"
+					size="small"
+					loading={deleting}
+					onclick={() => {
+						deleteConfirmation = '';
+						deleteError = '';
+						deleteConfirmOpen = true;
+					}}
+					icon={TrashIcon}
+					reason={deleteReason}
+				>
+					Delete
+				</ButtonWithDisabledReason>
+			</div>
 
 			<section aria-labelledby="info-heading">
 				<Heading as="h2" id="info-heading" size="medium" spacing>Instance details</Heading>
@@ -756,20 +758,17 @@
 			Enabling Unleash will create a new Unleash server for your team, and cost will be attributed
 			to your team.
 		</p>
-		{#if viewerIsMember}
-			<Button
-				variant="secondary"
-				size="medium"
-				onclick={createNewUnleash}
-				icon={PlusIcon}
-				disabled={creatingUnleash}
-				loading={creatingUnleash}
-			>
-				{creatingUnleash ? 'Creating Unleash...' : 'Enable Unleash'}
-			</Button>
-		{:else}
-			<p>You must be a team member to enable Unleash.</p>
-		{/if}
+		<ButtonWithDisabledReason
+			variant="secondary"
+			size="medium"
+			onclick={createNewUnleash}
+			icon={PlusIcon}
+			disabled={creatingUnleash}
+			loading={creatingUnleash}
+			reason={createReason}
+		>
+			{creatingUnleash ? 'Creating Unleash...' : 'Enable Unleash'}
+		</ButtonWithDisabledReason>
 	</div>
 {/if}
 

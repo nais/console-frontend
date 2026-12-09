@@ -62,14 +62,18 @@ Disabled Create and Submit buttons show the required permission on hover or keyb
 access is denied. Custom role checks distinguish team and tenant scope. The API authorizes the
 final mutation.
 
-### Workload actions
+### Action permissions
 
 Application and job action menus check `viewerAccess` for the specific workload ID. Restart,
-trigger, update, and delete are checked independently. Stop, resize, image changes, and environment
+trigger, update, and delete are checked independently. Deleting a job run checks the parent job.
+Stop, resize, image changes, and environment
 variable edits use the workload's update permission. Disabled actions show the required permission
 or a separate blocker on hover or keyboard focus.
 Direct links to edit and delete pages check the same permissions. These checks are advisory;
-the API still authorizes every mutation.
+the API still authorizes every mutation. Resource and team management actions also check their
+specific permissions without expanding access to content such as backup listings or webhook logs.
+Label edits check the proposed values. Secret reveal preflight only controls the action; revealing
+values still requires the existing justification and API authorization.
 
 ### v0s vulnerabilities
 

@@ -73,6 +73,12 @@ async function renderPage(
 			params: { team: 'test' },
 			data: {
 				TeamPostgres: new TeamPostgresStore(),
+				backupAccess: Object.fromEntries(
+					fixture.backups.map(({ id }) => [
+						id,
+						{ 'postgres.backups.read': null, 'postgres.backups.delete': null }
+					])
+				),
 				teamSlug: 'test',
 				ResourceCreationAccess: readable({
 					data: { me: caller, viewerAccess: [{ permission: 'postgres.create', availability }] },
@@ -82,7 +88,7 @@ async function renderPage(
 					}
 				}),
 				UserInfo: readable({ data: { me: caller } })
-			} as ComponentProps<typeof PostgresPage>['data']
+			} as unknown as ComponentProps<typeof PostgresPage>['data']
 		}
 	});
 }

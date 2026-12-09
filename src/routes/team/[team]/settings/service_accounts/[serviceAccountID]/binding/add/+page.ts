@@ -1,13 +1,15 @@
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 
 export async function load(event) {
 	const parent = await event.parent();
 
-	if (!parent.viewerIsOwner && !parent.isAdmin) {
-		error(403, 'You do not have access to this page');
-	}
+	await requireActionAccess(
+		event,
+		{ targetID: event.params.serviceAccountID },
+		'service_accounts.workload_bindings.manage'
+	);
 
 	const name = get(parent.ServiceAccountDetail)?.data?.serviceAccount?.name ?? 'Service Account';
 

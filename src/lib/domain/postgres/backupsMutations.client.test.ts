@@ -5,9 +5,11 @@ import { readable, writable } from 'svelte/store';
 import BackupsPage from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.svelte';
 import TeamPostgresPage from '../../../routes/team/[team]/postgres/+page.svelte';
 
-const { afterNavigate, goto, mutate, page } = vi.hoisted(() => ({
+const { afterNavigate, checkActionAccess, goto, invalidate, mutate, page } = vi.hoisted(() => ({
 	afterNavigate: vi.fn<(callback: (navigation: AfterNavigate) => void) => void>(),
+	checkActionAccess: vi.fn(),
 	goto: vi.fn(),
+	invalidate: vi.fn(),
 	mutate: vi.fn(),
 	page: {
 		data: { tenantName: 'nav' },
@@ -16,9 +18,13 @@ const { afterNavigate, goto, mutate, page } = vi.hoisted(() => ({
 	}
 }));
 
-vi.mock('$app/navigation', () => ({ afterNavigate, goto }));
+vi.mock('$app/navigation', () => ({ afterNavigate, goto, invalidate }));
 vi.mock('$app/state', () => ({ page }));
 vi.mock('$houdini', () => ({ graphql: () => ({ mutate }) }));
+vi.mock('#lib/domain/access/actionAccess.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/domain/access/actionAccess.js')>()),
+	checkActionAccess
+}));
 
 const backup = {
 	id: 'backup-id',
@@ -41,6 +47,7 @@ const pageInfo = { totalCount: 1, hasNextPage: false, hasPreviousPage: false };
 const postgresBackups = { nodes: [backup], pageInfo };
 const requestedBackup = {
 	...backup,
+	id: 'requested-backup-id',
 	name: 'requested-backup',
 	createdAt: new Date('2026-11-25T10:48:22Z')
 };
@@ -50,6 +57,7 @@ beforeEach(() => {
 	page.params.team = 'test';
 	page.params.postgres = 'database';
 	page.url = new URL('https://console.test/team/test/dev/postgres/database/backups');
+	checkActionAccess.mockResolvedValue(null);
 	vi.stubGlobal('matchMedia', () => ({
 		matches: false,
 		addEventListener: vi.fn(),
@@ -80,7 +88,13 @@ function mountPage(
 	fetch: ReturnType<typeof vi.fn>,
 	databaseStore = readable(databaseSnapshot())
 ) {
-	const permissions = { viewerIsMember: true, isAdmin: false };
+	const permissions = {
+		viewerIsMember: true,
+		isAdmin: false,
+		backupAccess: {
+			[backup.id]: { 'postgres.backups.read': null, 'postgres.backups.delete': null }
+		}
+	};
 	if (view === 'database') {
 		const component = mount(BackupsPage, {
 			target: document.body,
@@ -178,12 +192,12 @@ async function submitAndTryEscape(label: string) {
 	await vi.waitFor(() => expect(openDialog()).not.toBeNull());
 	const dialog = openDialog()!;
 	clickButton(label, dialog);
-	expect(mutate).toHaveBeenCalledOnce();
 	dialog.dispatchEvent(
 		new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
 	);
 	flushSync();
 	expect(openDialog()).toBe(dialog);
+	await vi.waitFor(() => expect(mutate).toHaveBeenCalledOnce());
 }
 
 test.each(['fetch', 'pagination'])(
@@ -232,10 +246,12 @@ test('polls through a stale creation response and stops once the new backup comp
 	expect(fetch).toHaveBeenCalledTimes(2);
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(fetch).toHaveBeenCalledTimes(3);
+	expect(invalidate).not.toHaveBeenCalled();
 
 	store.set(databaseSnapshot([{ ...requestedBackup, phase: 'CREATING' }]));
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(fetch).toHaveBeenCalledTimes(4);
+	expect(invalidate).toHaveBeenCalledExactlyOnceWith('console:postgres-backup-access');
 
 	store.set(databaseSnapshot([requestedBackup]));
 	await vi.advanceTimersByTimeAsync(10_000);
@@ -317,6 +333,27 @@ test('discards the open creation form on database navigation before submission',
 
 	clickButton('Create backup');
 	await vi.waitFor(() => expect(openDialog()?.querySelector('input')?.value).toMatch(/^other-/));
+});
+
+test('checks the proposed backup name and keeps the form open when creation is denied', async () => {
+	const reason = 'Requires postgres.backups.create for this backup.';
+	checkActionAccess.mockResolvedValue(reason);
+	mountPage('database', vi.fn());
+	clickButton('Create backup');
+	await vi.waitFor(() => expect(openDialog()).not.toBeNull());
+	const dialog = openDialog()!;
+	const name = dialog.querySelector('input')!;
+	name.value = 'new-snapshot';
+	name.dispatchEvent(new Event('input', { bubbles: true }));
+	clickButton('Create backup', dialog);
+
+	await vi.waitFor(() => expect(openDialog()?.textContent).toContain(reason));
+	expect(checkActionAccess).toHaveBeenCalledExactlyOnceWith(
+		{ teamSlug: 'test', environmentName: 'dev', resourceName: 'new-snapshot' },
+		'postgres.backups.create',
+		'for this backup'
+	);
+	expect(mutate).not.toHaveBeenCalled();
 });
 
 test.each([

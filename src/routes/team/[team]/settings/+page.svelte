@@ -34,9 +34,24 @@
 	import type { QueryResult } from 'houdini/runtime';
 	import type { PageProps } from './$types';
 	import EditText from './EditText.svelte';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 
 	let { data }: PageProps = $props();
-	let { TeamSettings, viewerIsOwner, teamSlug, viewerIsMember } = $derived(data);
+	let { TeamSettings, viewerIsOwner, isAdmin, teamSlug, viewerIsMember } = $derived(data);
+	const updateReason = $derived(actionDisabledReason(data.settingsAccess, 'teams.update'));
+	const deleteReason = $derived(
+		actionDisabledReason(data.settingsAccess, 'teams.delete') ??
+			(viewerIsOwner || isAdmin
+				? undefined
+				: 'Only team owners or global administrators can request team deletion.')
+	);
+	const deployKeyReadReason = $derived(
+		actionDisabledReason(data.settingsAccess, 'deploy_keys.read')
+	);
+	const deployKeyUpdateReason = $derived(
+		actionDisabledReason(data.settingsAccess, 'deploy_keys.update')
+	);
 
 	const rotateKey = graphql(`
 		mutation RotateDeployKey($team: Slug!) {
@@ -132,7 +147,8 @@
 							descriptionErrors = data.errors;
 						}
 					}}
-					isMember={viewerIsMember}
+					label="Description"
+					disabledReason={updateReason}
 				/>
 
 				<GraphErrors errors={descriptionErrors} size="small" />
@@ -160,7 +176,8 @@
 										defaultSlackChannelErrors = data.errors;
 									}
 								}}
-								isMember={viewerIsMember}
+								label="Default Slack alert channel"
+								disabledReason={updateReason}
 							/>
 						</dd>
 					{/if}
@@ -189,7 +206,8 @@
 											slackChannelsErrors = data.errors;
 										}
 									}}
-									isMember={viewerIsMember}
+									label="{env.environment.name} Slack alert channel"
+									disabledReason={updateReason}
 								/>
 							</dd>
 						{/each}
@@ -237,7 +255,7 @@
 										/>
 									{:else}
 										{deployKey.key.replaceAll(/./g, '*')}
-										<Button
+										<ButtonWithDisabledReason
 											size="xsmall"
 											variant="tertiary"
 											onclick={() => {
@@ -245,75 +263,87 @@
 											}}
 											icon={EyeIcon}
 											aria-label="Show deploy key"
+											reason={deployKeyReadReason}
 										/>
 									{/if}
 								</div>
 							</dd>
 						</dl>
 						<div class="buttons">
-							<CopyButton
-								text="Copy key"
-								activeText="Key copied"
-								variant="action"
-								copyText={deployKey.key}
-								size="small"
-							/>
-							<Button
+							{#if deployKeyReadReason}
+								<ButtonWithDisabledReason
+									size="small"
+									variant="tertiary"
+									reason={deployKeyReadReason}
+								>
+									Copy key
+								</ButtonWithDisabledReason>
+							{:else}
+								<CopyButton
+									text="Copy key"
+									activeText="Key copied"
+									variant="action"
+									copyText={deployKey.key}
+									size="small"
+								/>
+							{/if}
+							<ButtonWithDisabledReason
 								size="small"
 								variant="danger"
 								onclick={() => {
 									showRotateKey = !showRotateKey;
 								}}
 								icon={ArrowsCirclepathIcon}
+								reason={deployKeyUpdateReason}
 							>
 								Rotate key
-							</Button>
+							</ButtonWithDisabledReason>
 						</div>
 					{:else}
 						<div class="buttons mt-2">
-							<Button
+							<ButtonWithDisabledReason
 								size="small"
 								variant="secondary"
 								onclick={() => {
 									showCreateKey = !showCreateKey;
 								}}
 								icon={TokenIcon}
+								reason={deployKeyUpdateReason}
 							>
 								Create key
-							</Button>
+							</ButtonWithDisabledReason>
 						</div>
 					{/if}
 				</section>
 			{/if}
 
-			{#if viewerIsOwner}
-				<section aria-labelledby="danger-zone-heading">
-					<Heading as="h2" size="small" id="danger-zone-heading">Danger Zone</Heading>
-					<div class="danger-zone">
-						<BodyLong spacing>
-							Deleting the team will permanently delete all managed resources and all resources
-							within them. All applications, databases and jobs owned by the team will be
-							irreversibly deleted.
-						</BodyLong>
-						<BodyLong spacing>
-							When you request deletion a delete key will be generated for this team. It is valid
-							for 1 hour. Another team-owner will have to confirm the deletion by using a generated
-							link before the team is irreversibly deleted.
-						</BodyLong>
+			<section aria-labelledby="danger-zone-heading">
+				<Heading as="h2" size="small" id="danger-zone-heading">Danger Zone</Heading>
+				<div class="danger-zone">
+					<BodyLong spacing>
+						Deleting the team will permanently delete all managed resources and all resources within
+						them. All applications, databases and jobs owned by the team will be irreversibly
+						deleted.
+					</BodyLong>
+					<BodyLong spacing>
+						When you request deletion a delete key will be generated for this team. It is valid for
+						1 hour. Another team-owner will have to confirm the deletion by using a generated link
+						before the team is irreversibly deleted.
+					</BodyLong>
 
-						<Button
-							variant="danger"
-							onclick={() => {
-								showDeleteTeam = !showDeleteTeam;
-								//deleteKeyResp = null;
-							}}
-							icon={TrashIcon}
-						>
-							Request team deletion
-						</Button>
-					</div>
-				</section>
-			{/if}
+					<ButtonWithDisabledReason
+						variant="danger"
+						onclick={() => {
+							showDeleteTeam = !showDeleteTeam;
+							//deleteKeyResp = null;
+						}}
+						icon={TrashIcon}
+						reason={deleteReason}
+					>
+						Request team deletion
+					</ButtonWithDisabledReason>
+				</div>
+			</section>
 		</div>
 		<div class="layout-sidebar">
 			<SurfaceCard title="Managed Resources">

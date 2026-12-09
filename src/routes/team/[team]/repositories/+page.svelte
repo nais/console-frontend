@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, RepositoryOrderField } from '$houdini';
+	import { actionDisabledReason, checkActionAccess } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import GitHubIcon from '#lib/icons/GitHubIcon.svelte';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
@@ -19,7 +22,7 @@
 	let { data }: PageProps = $props();
 
 	let filtersOpen = $state(false);
-	let { Repositories, teamSlug, viewerIsMember } = $derived(data);
+	let { Repositories, teamSlug } = $derived(data);
 
 	type RepositoryOrderFieldOptions =
 		(typeof RepositoryOrderField)[keyof typeof RepositoryOrderField];
@@ -60,16 +63,22 @@
 		}
 	`);
 	const addRepository = async (team: string, repository: string) => {
-		await addRepositoryMutation.mutate({
+		const result = await addRepositoryMutation.mutate({
 			repository,
 			team
 		});
-		Repositories.fetch({ variables: { ...$Repositories.variables! } });
+		if (result.errors?.length) return false;
+		if (!result.data?.addRepositoryToTeam.repository) {
+			addRepositoryError = 'The API did not confirm that the repository was added.';
+			return false;
+		}
+		await invalidate('console:repositories');
 		repositoryAdded = true;
 		repoOperatedOn = repository;
 		setTimeout(() => {
 			repositoryAdded = false;
 		}, 10000);
+		return true;
 	};
 
 	const removeRepositoryMutation = graphql(`
@@ -80,11 +89,17 @@
 		}
 	`);
 	const removeRepository = async (team: string, repository: string) => {
-		await removeRepositoryMutation.mutate({
+		repositoryActionError = undefined;
+		const result = await removeRepositoryMutation.mutate({
 			repository,
 			team
 		});
-		Repositories.fetch({ variables: { ...$Repositories.variables! } });
+		if (result.errors?.length) return;
+		if (!result.data?.removeRepositoryFromTeam.success) {
+			repositoryActionError = 'The API did not confirm that the repository was removed.';
+			return;
+		}
+		await invalidate('console:repositories');
 		repositoryRemoved = true;
 		repoOperatedOn = repository;
 		setTimeout(() => {
@@ -97,14 +112,33 @@
 		return pattern.test(input);
 	};
 
-	const handleSubmit = () => {
-		if (validateRepo(repoName)) {
-			addRepository(teamSlug, repoName);
-			inputError = false;
+	const handleSubmit = async () => {
+		if (addingRepository) return;
+		const name = repoName;
+		const team = teamSlug;
+		if (!validateRepo(name)) {
+			inputError = true;
+			return;
+		}
+		inputError = false;
+		addRepositoryError = undefined;
+		addingRepository = true;
+		try {
+			const reason = await checkActionAccess(
+				{ teamSlug: team, resourceName: name },
+				'repositories.create',
+				'for this repository'
+			);
+			if (!addModalOpen || team !== teamSlug || name !== repoName) return;
+			if (reason) {
+				addRepositoryError = reason;
+				return;
+			}
+			if (!(await addRepository(team, name))) return;
 			repoName = '';
 			addModalOpen = false;
-		} else {
-			inputError = true;
+		} finally {
+			addingRepository = false;
 		}
 	};
 
@@ -116,6 +150,9 @@
 	let repositoryRemoved = $state(false);
 	let repoOperatedOn = $state('');
 	let addModalOpen = $state(false);
+	let addingRepository = $state(false);
+	let addRepositoryError = $state<string>();
+	let repositoryActionError = $state<string>();
 
 	const changeQuery = (
 		params: {
@@ -138,10 +175,13 @@
 
 	const onRepositoryNameInput = () => {
 		inputError = false;
+		addRepositoryError = undefined;
 	};
 </script>
 
 <GraphErrors errors={$Repositories.errors} />
+<GraphErrors errors={$removeRepositoryMutation.errors} />
+{#if repositoryActionError}<GraphErrors errors={[{ message: repositoryActionError }]} />{/if}
 
 {#if $Repositories.data}
 	{#if repositoryAdded}
@@ -168,16 +208,15 @@
 
 				<Collection title="Repositories" count={team.repositories.pageInfo.totalCount}>
 					{#snippet actions()}
-						{#if viewerIsMember}
-							<Button
-								variant="secondary"
-								size="small"
-								onclick={() => (addModalOpen = true)}
-								icon={PlusIcon}
-							>
-								Add Repository
-							</Button>
-						{/if}
+						<ButtonWithDisabledReason
+							variant="secondary"
+							size="small"
+							onclick={() => (addModalOpen = true)}
+							icon={PlusIcon}
+							reason={actionDisabledReason(data.repositoryCreateAccess, 'repositories.create')}
+						>
+							Add Repository
+						</ButtonWithDisabledReason>
 						<button
 							type="button"
 							class="sidebar-toggle"
@@ -195,21 +234,22 @@
 									<GitHubIcon />
 									<ExternalLink href="https://github.com/{repo.name}">{repo.name}</ExternalLink>
 								</div>
-								{#if viewerIsMember}
-									<div class="right">
-										<Button
-											variant="tertiary-neutral"
-											size="xsmall"
-											onclick={() => removeRepository(repo.team.slug, repo.name)}
-											aria-label="Remove repository"
-											title="Remove repository"
-										>
-											{#snippet icon()}
-												<TrashIcon style="color: var(--destructive);" />
-											{/snippet}
-										</Button>
-									</div>
-								{/if}
+								<div class="right">
+									<ButtonWithDisabledReason
+										variant="tertiary-neutral"
+										size="xsmall"
+										onclick={() => removeRepository(repo.team.slug, repo.name)}
+										aria-label="Remove repository"
+										reason={actionDisabledReason(
+											data.repositoryDeleteAccess[repo.id],
+											'repositories.delete'
+										)}
+									>
+										{#snippet icon()}
+											<TrashIcon style="color: var(--destructive);" />
+										{/snippet}
+									</ButtonWithDisabledReason>
+								</div>
 							</div>
 						</ListItem>
 					{/each}
@@ -268,6 +308,11 @@
 		<Detail spacing>
 			Adding a repository will grant it access to deployment actions on behalf of the team.
 		</Detail>
+		<GraphErrors
+			errors={addRepositoryError
+				? [{ message: addRepositoryError }]
+				: $addRepositoryMutation.errors}
+		/>
 		<form
 			onsubmit={(e: SubmitEvent) => {
 				e.preventDefault();
@@ -290,7 +335,15 @@
 				{/snippet}
 			</TextField>
 			<div class="modal-actions">
-				<Button size="small" variant="primary" type="submit" icon={PlusIcon}>Add</Button>
+				<Button
+					size="small"
+					variant="primary"
+					type="submit"
+					icon={PlusIcon}
+					loading={addingRepository}
+				>
+					Add
+				</Button>
 				<Button size="small" variant="tertiary" onclick={() => (addModalOpen = false)}>
 					Cancel
 				</Button>

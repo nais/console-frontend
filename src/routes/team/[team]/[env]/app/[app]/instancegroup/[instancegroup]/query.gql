@@ -1,6 +1,5 @@
 query InstanceGroupDetail($app: String!, $team: Slug!, $env: String!) @cache(policy: NetworkOnly) {
 	team(slug: $team) {
-		viewerIsMember
 		environment(name: $env) {
 			application(name: $app) {
 				name

@@ -1,12 +1,10 @@
 import { load_WebhookEventTypes } from '$houdini';
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { error } from '@sveltejs/kit';
 
 export async function load(event) {
-	const { viewerIsOwner, isAdmin } = await event.parent();
-	if (!viewerIsOwner && !isAdmin) {
-		error(403, 'Only team owners and global administrators can manage webhooks.');
-	}
+	await event.parent();
+	await requireActionAccess(event, { teamSlug: event.params.team }, 'webhooks.create');
 
 	return {
 		...(await addPageMeta(event, {

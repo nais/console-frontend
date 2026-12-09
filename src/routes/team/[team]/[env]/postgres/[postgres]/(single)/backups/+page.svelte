@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { graphql } from '$houdini';
+	import { checkActionAccess } from '#lib/domain/access/actionAccess.js';
 	import DeletePostgresBackupModal, {
 		type PostgresBackupDeletionTarget
 	} from '#lib/domain/postgres/DeletePostgresBackupModal.svelte';
@@ -153,6 +154,13 @@
 			} else {
 				const result = await PostgresBackups.fetch({ policy: 'NetworkOnly' });
 				failed = Boolean(result.errors?.length);
+				if (
+					!failed &&
+					isCurrentRoute(pathname, version) &&
+					(backups?.nodes ?? []).some(({ id }) => !Object.hasOwn(data.backupAccess, id))
+				) {
+					await invalidate('console:postgres-backup-access');
+				}
 			}
 		} catch {
 			failed = true;
@@ -172,14 +180,35 @@
 			return;
 		}
 		const { pathname, ...destination } = target;
+		const name = backupName.trim();
+		const retention = retentionDays;
 		creating = true;
 		createErrors = null;
 		try {
+			const reason = await checkActionAccess(
+				{
+					teamSlug: destination.teamSlug,
+					environmentName: destination.environmentName,
+					resourceName: name
+				},
+				'postgres.backups.create',
+				'for this backup'
+			);
+			if (
+				!isCurrentRoute(pathname, version) ||
+				name !== backupName.trim() ||
+				retention !== retentionDays
+			)
+				return;
+			if (reason) {
+				createErrors = [{ message: reason }];
+				return;
+			}
 			const result = await createBackup.mutate({
 				input: {
 					...destination,
-					name: backupName.trim(),
-					retentionDays: parseStandaloneBackupRetention(retentionDays)
+					name,
+					retentionDays: parseStandaloneBackupRetention(retention)
 				}
 			});
 			if (!isCurrentRoute(pathname, version)) return;
@@ -191,9 +220,9 @@
 				createErrors = [{ message: 'Backup creation could not be confirmed.' }];
 				return;
 			}
-			const { id, name, createdAt } = result.data.createPostgresBackup.backup;
+			const { id, name: createdName, createdAt } = result.data.createPostgresBackup.backup;
 			unobservedBackups.set(id, { pathname, createdAt: createdAt.getTime() });
-			createdBackupName = name;
+			createdBackupName = createdName;
 		} catch {
 			if (isCurrentRoute(pathname, version)) {
 				createErrors = [{ message: 'Backup creation could not be confirmed.' }];
@@ -273,6 +302,7 @@
 					backups={rows}
 					teamSlug={data.teamSlug}
 					{canManage}
+					access={data.backupAccess}
 					ondelete={(backup) =>
 						(backupToDelete = { backup, teamSlug: data.teamSlug, pathname: page.url.pathname })}
 				/>

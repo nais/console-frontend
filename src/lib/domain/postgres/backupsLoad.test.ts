@@ -1,15 +1,19 @@
 import { load_PostgresBackups } from '$houdini';
+import { readable } from 'svelte/store';
 import { load } from '../../../routes/team/[team]/[env]/postgres/[postgres]/(single)/backups/+page.js';
 
-vi.mock('$houdini', () => ({ load_PostgresBackups: vi.fn(async () => ({})) }));
+vi.mock('$houdini', () => ({
+	load_PostgresBackups: vi.fn(async () => ({ PostgresBackups: readable({ data: null }) }))
+}));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: vi.fn(async () => ({})) }));
 
 function event(viewerIsMember: boolean, isAdmin: boolean) {
 	return {
 		url: new URL('https://console.test/team/test/dev/postgres/database/backups?after=cursor'),
 		params: { team: 'test', env: 'dev', postgres: 'database' },
+		depends: vi.fn(),
 		parent: async () => ({ viewerIsMember, isAdmin })
-	} as Parameters<typeof load>[0];
+	} as unknown as Parameters<typeof load>[0];
 }
 
 beforeEach(() => vi.clearAllMocks());

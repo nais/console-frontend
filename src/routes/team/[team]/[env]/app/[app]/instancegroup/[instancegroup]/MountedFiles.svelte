@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { InstanceGroupDetail$result } from '$houdini';
 	import Collection from '#lib/ui/Collection.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { Button } from '#lib/shadcn/ui/index.js';
 	import { DownloadIcon } from '#lib/icons/index.js';
 
@@ -9,12 +10,12 @@
 
 	interface Props {
 		files: MountedFile[];
-		viewerIsMember: boolean;
+		revealReason: (secretName: string) => string | undefined;
 		onDownloadConfigMap: (filePath: string, content: string, encoding: string) => void;
 		onDownloadSecret: (fileName: string, secretName: string) => void;
 	}
 
-	let { files, viewerIsMember, onDownloadConfigMap, onDownloadSecret }: Props = $props();
+	let { files, revealReason, onDownloadConfigMap, onDownloadSecret }: Props = $props();
 
 	function fileNameFromPath(filePath: string): string {
 		return filePath.split('/').pop() ?? filePath;
@@ -60,12 +61,12 @@
 									aria-label="Download {fileNameFromPath(file.path)}"
 									onclick={() => onDownloadConfigMap(file.path, file.content ?? '', file.encoding)}
 								/>
-							{:else if file.source.kind === 'SECRET' && viewerIsMember}
-								<Button
+							{:else if file.source.kind === 'SECRET'}
+								<ButtonWithDisabledReason
 									size="xsmall"
 									variant="tertiary-neutral"
 									icon={DownloadIcon}
-									title="Download {fileNameFromPath(file.path)}"
+									reason={revealReason(file.source.name)}
 									aria-label="Download {fileNameFromPath(file.path)}"
 									onclick={() => onDownloadSecret(fileNameFromPath(file.path), file.source.name)}
 								/>

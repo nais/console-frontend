@@ -8,15 +8,23 @@
 	import Collection from '#lib/ui/Collection.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import { Button, Detail, Heading } from '#lib/shadcn/ui/index.js';
+	import { Detail, Heading } from '#lib/shadcn/ui/index.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { LinkIcon, TokenIcon, TrashIcon } from '#lib/icons/index.js';
 
 	interface Props {
 		serviceAccount: ServiceAccountAuthenticationFragment;
 		canManage?: boolean;
+		tokenDisabledReason?: string;
+		bindingDisabledReason?: string;
 	}
 
-	let { serviceAccount, canManage = false }: Props = $props();
+	let {
+		serviceAccount,
+		canManage = false,
+		tokenDisabledReason,
+		bindingDisabledReason
+	}: Props = $props();
 
 	const data = $derived(
 		fragment(
@@ -163,9 +171,10 @@
 						</Detail>
 					</div>
 					{#if canManage}
-						<Button
+						<ButtonWithDisabledReason
 							size="xsmall"
 							variant="tertiary-neutral"
+							reason={bindingDisabledReason}
 							aria-label="Remove binding for {binding.workload?.name ??
 								binding.workloadName}{binding.isBroken ? ' (workload missing)' : ''}"
 							onclick={() => {
@@ -179,7 +188,7 @@
 							}}
 						>
 							{#snippet icon()}<TrashIcon style="color:var(--destructive)" />{/snippet}
-						</Button>
+						</ButtonWithDisabledReason>
 					{/if}
 				</div>
 			</ListItem>
@@ -215,9 +224,10 @@
 						{/if}
 					</div>
 					{#if canManage}
-						<Button
+						<ButtonWithDisabledReason
 							size="xsmall"
 							variant="tertiary-neutral"
+							reason={tokenDisabledReason}
 							aria-label="Delete token {token.name}"
 							onclick={() => {
 								tokenToDelete = { id: token.id, name: token.name };
@@ -225,7 +235,7 @@
 							}}
 						>
 							{#snippet icon()}<TrashIcon style="color:var(--destructive)" />{/snippet}
-						</Button>
+						</ButtonWithDisabledReason>
 					{/if}
 				</div>
 			</ListItem>

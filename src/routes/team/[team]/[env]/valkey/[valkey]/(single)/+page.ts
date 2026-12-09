@@ -4,6 +4,7 @@ import {
 	ValkeyAccessOrderField,
 	type ValkeyAccessOrderField$options
 } from '$houdini';
+import { loadActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { redirect } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -29,13 +30,20 @@ export async function load(event) {
 		}
 	});
 
-	const name = get(loadValkey.Valkey).data?.team.environment.valkey.name;
+	const instance = get(loadValkey.Valkey).data?.team.environment.valkey;
+	const name = instance?.name;
 	if (!!name && name !== event.params.valkey) {
 		redirect(307, `/team/${event.params.team}/${event.params.env}/valkey/${name}`);
 	}
 
 	return {
 		...(await addPageMeta(event, { title: event.params.valkey, docPath: '/persistence/valkey/' })),
-		...loadValkey
+		...loadValkey,
+		valkeyAccess: await loadActionAccess(
+			event,
+			instance ? { targetID: instance.id } : undefined,
+			['valkeys.update', 'valkeys.delete', 'valkeys.maintenance.start'],
+			'on this Valkey instance'
+		)
 	};
 }

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { ActivityLogEntryResourceType } from '$houdini';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import ServiceAccountListItem from '#lib/domain/list-items/ServiceAccountListItem.svelte';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
@@ -8,13 +10,16 @@
 	import PageModal, { pageModalClick } from '#lib/ui/PageModal.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import { BodyLong, Button } from '#lib/shadcn/ui/index.js';
+	import { BodyLong } from '#lib/shadcn/ui/index.js';
 	import { PlusIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 	import CreatePage from './create/+page.svelte';
 
 	let { data }: PageProps = $props();
-	let { TeamServiceAccounts, viewerIsOwner, isAdmin, teamSlug } = $derived(data);
+	let { TeamServiceAccounts, teamSlug } = $derived(data);
+	const createReason = $derived(
+		actionDisabledReason(data.serviceAccountCreateAccess, 'service_accounts.create')
+	);
 
 	const serviceAccounts = $derived($TeamServiceAccounts.data?.team.serviceAccounts);
 
@@ -43,18 +48,17 @@
 		{#if serviceAccounts && serviceAccounts.edges.length > 0}
 			<Collection title="Service accounts" count={serviceAccounts.pageInfo.totalCount}>
 				{#snippet actions()}
-					{#if viewerIsOwner || isAdmin}
-						<Button
-							size="small"
-							variant="secondary"
-							icon={PlusIcon}
-							as="a"
-							href={createUrl}
-							onclick={pageModalClick}
-						>
-							Create service account
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						size="small"
+						variant="secondary"
+						icon={PlusIcon}
+						as="a"
+						href={createUrl}
+						onclick={pageModalClick}
+						reason={createReason}
+					>
+						Create service account
+					</ButtonWithDisabledReason>
 				{/snippet}
 				{#each serviceAccounts.edges as { node: sa } (sa.id)}
 					<ServiceAccountListItem
@@ -75,18 +79,17 @@
 				}}
 			/>
 		{:else if serviceAccounts}
-			{#if viewerIsOwner || isAdmin}
-				<Button
-					size="small"
-					variant="secondary"
-					icon={PlusIcon}
-					as="a"
-					href={createUrl}
-					onclick={pageModalClick}
-				>
-					Create service account
-				</Button>
-			{/if}
+			<ButtonWithDisabledReason
+				size="small"
+				variant="secondary"
+				icon={PlusIcon}
+				as="a"
+				href={createUrl}
+				onclick={pageModalClick}
+				reason={createReason}
+			>
+				Create service account
+			</ButtonWithDisabledReason>
 			<BodyLong><strong>No service accounts found.</strong></BodyLong>
 		{/if}
 	</div>
@@ -102,6 +105,6 @@
 	</CollapsibleSidebar>
 </div>
 
-{#if viewerIsOwner || isAdmin}
+{#if !createReason}
 	<PageModal content={CreatePage} header="Create service account" />
 {/if}

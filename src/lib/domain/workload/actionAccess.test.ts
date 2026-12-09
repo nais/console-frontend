@@ -24,7 +24,11 @@ vi.mock('$houdini', () => ({
 	load_WorkloadActionAccess: mocks.access,
 	load_DeleteAppPage: mocks.appDelete,
 	load_ResizeApplicationData: mocks.appResize,
-	ViewerAccessDecision: { ALLOWED: 'ALLOWED' }
+	ViewerAccessDecision: {
+		ALLOWED: 'ALLOWED',
+		DENIED: 'DENIED',
+		UNRESOLVED_ATTRIBUTES: 'UNRESOLVED_ATTRIBUTES'
+	}
 }));
 vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: async () => ({}) }));
 

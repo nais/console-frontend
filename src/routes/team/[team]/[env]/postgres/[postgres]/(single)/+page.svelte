@@ -38,7 +38,6 @@
 	let parameters = $derived(postgres?.configuration?.parameters);
 	const parametersId = $props.id();
 	let parametersOpen = $state(false);
-	let canManage = $derived(data.viewerIsMember || data.isAdmin);
 	let labelsModalOpen = $state(false);
 	let labelErrors = $state<{ message: string }[] | null>(null);
 	const updateLabels = graphql(`
@@ -57,10 +56,6 @@
 
 	async function saveLabels(labels: Label[]) {
 		labelErrors = null;
-		if (!canManage) {
-			labelErrors = [{ message: 'You do not have permission to manage Postgres for this team.' }];
-			return;
-		}
 		try {
 			const result = await updateLabels.mutate({
 				input: {
@@ -282,12 +277,10 @@
 			<Labels
 				labels={postgres.labels}
 				showEmpty
-				onEdit={canManage
-					? () => {
-							labelErrors = null;
-							labelsModalOpen = true;
-						}
-					: undefined}
+				onEdit={() => {
+					labelErrors = null;
+					labelsModalOpen = true;
+				}}
 			/>
 			<SectionBoundary message="Activity failed to render.">
 				<PersistenceActivityCard resourceType="postgres" resource={postgres} />
@@ -298,6 +291,7 @@
 		<LabelsEditorModal
 			labels={postgres.labels}
 			title="Edit Postgres labels"
+			access={{ targetID: postgres.id, permission: 'postgres.update', scope: 'for these labels' }}
 			errors={labelErrors}
 			onsave={saveLabels}
 			onclose={() => (labelsModalOpen = false)}

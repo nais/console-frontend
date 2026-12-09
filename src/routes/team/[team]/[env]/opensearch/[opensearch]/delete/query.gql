@@ -4,6 +4,7 @@ query DeleteOpenSearchData($environment: String!, $team: Slug!, $name: String!)
 		slug
 		environment(name: $environment) {
 			openSearch(name: $name) {
+				id
 				access(first: 1) {
 					pageInfo {
 						totalCount

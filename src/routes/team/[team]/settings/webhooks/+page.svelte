@@ -1,7 +1,9 @@
 <script lang="ts">
 	import WebhookActivityCard from '#lib/domain/webhooks/WebhookActivityCard.svelte';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { PlusIcon } from '#lib/icons/index.js';
-	import { BodyLong, BodyShort, Button, Detail, Heading, Tag } from '#lib/shadcn/ui/index.js';
+	import { BodyLong, BodyShort, Detail, Heading, Tag } from '#lib/shadcn/ui/index.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -13,7 +15,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const { TeamWebhooks, TeamWebhooksActivity, viewerIsOwner, isAdmin, teamSlug } = $derived(data);
+	const { TeamWebhooks, TeamWebhooksActivity, teamSlug } = $derived(data);
 	const connection = $derived(
 		$TeamWebhooks.errors?.length ? null : $TeamWebhooks.data?.team.webhooks
 	);
@@ -30,17 +32,16 @@
 		{#if connection}
 			<Collection title="Webhooks" count={connection.pageInfo.totalCount}>
 				{#snippet actions()}
-					{#if viewerIsOwner || isAdmin}
-						<Button
-							as="a"
-							href="/team/{teamSlug}/settings/webhooks/create"
-							variant="secondary"
-							size="small"
-							icon={PlusIcon}
-						>
-							Create webhook
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						as="a"
+						href="/team/{teamSlug}/settings/webhooks/create"
+						variant="secondary"
+						size="small"
+						icon={PlusIcon}
+						reason={actionDisabledReason(data.webhookCreateAccess, 'webhooks.create')}
+					>
+						Create webhook
+					</ButtonWithDisabledReason>
 				{/snippet}
 
 				{#each connection.nodes as webhook (webhook.id)}

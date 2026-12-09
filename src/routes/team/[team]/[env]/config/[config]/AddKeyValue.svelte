@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ValueEncoding, graphql, type ValueEncoding$options } from '$houdini';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { Alert, Button, Heading, Modal, TextField } from '#lib/shadcn/ui/index.js';
 	import { PlusCircleFillIcon, UploadIcon } from '#lib/icons/index.js';
@@ -10,10 +11,11 @@
 		teamSlug: string;
 		env: string;
 		configName: string;
+		disabledReason?: string;
 		onSuccess?: () => void | Promise<void>;
 	}
 
-	let { initial, teamSlug, env, configName, onSuccess }: Props = $props();
+	let { initial, teamSlug, env, configName, disabledReason, onSuccess }: Props = $props();
 
 	let open: boolean = $state(false);
 
@@ -182,15 +184,16 @@
 </script>
 
 <div class="buttons">
-	<Button
+	<ButtonWithDisabledReason
 		title="Add new key and value"
 		variant="tertiary"
 		size="small"
 		onclick={openModal}
+		reason={disabledReason}
 		icon={PlusCircleFillIcon}
 	>
 		Add key and value
-	</Button>
+	</ButtonWithDisabledReason>
 </div>
 <Modal bind:open onclose={reset} width="medium">
 	{#snippet header()}
@@ -244,7 +247,7 @@
 			variant="primary"
 			size="small"
 			onclick={addConfigValue}
-			disabled={key === '' || !hasValue || validKey(key) !== ''}
+			disabled={!!disabledReason || key === '' || !hasValue || validKey(key) !== ''}
 		>
 			Add
 		</Button>

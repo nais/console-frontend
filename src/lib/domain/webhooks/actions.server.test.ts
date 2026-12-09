@@ -9,6 +9,8 @@ import {
 
 const mocks = vi.hoisted(() => ({
 	owner: true,
+	member: true,
+	decision: 'ALLOWED',
 	admin: false,
 	teamSlug: 'my-team' as string | null,
 	typename: 'WebhookSubscription',
@@ -27,6 +29,19 @@ const mocks = vi.hoisted(() => ({
 vi.mock('$houdini', async () => {
 	const { readable } = await import('svelte/store');
 	return {
+		ViewerAccessDecision: { ALLOWED: 'ALLOWED', DENIED: 'DENIED' },
+		load_WorkloadActionAccess: vi.fn(async ({ variables }) => ({
+			WorkloadActionAccess: readable({
+				data: {
+					viewerAccess: variables.checks.map(({ permission }: { permission: string }) => ({
+						permission,
+						decision: mocks.decision,
+						allowed: mocks.decision === 'ALLOWED',
+						availability: null
+					}))
+				}
+			})
+		})),
 		graphql: (query: string) => ({
 			mutate: query.includes('CreateTeamWebhook')
 				? mocks.create
@@ -40,7 +55,7 @@ vi.mock('$houdini', async () => {
 			WebhookManagementAccess: readable({
 				errors: mocks.accessErrors,
 				data: {
-					team: { viewerIsOwner: mocks.owner },
+					team: { viewerIsOwner: mocks.owner, viewerIsMember: mocks.member },
 					me: { __typename: 'User', isAdmin: mocks.admin }
 				}
 			})
@@ -85,6 +100,8 @@ function event(overrides: Record<string, string | string[]> = {}) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.owner = true;
+	mocks.member = true;
+	mocks.decision = 'ALLOWED';
 	mocks.admin = false;
 	mocks.teamSlug = 'my-team';
 	mocks.typename = 'WebhookSubscription';
@@ -114,9 +131,10 @@ beforeEach(() => {
 
 describe('team webhook actions', () => {
 	it.each([createWebhook, updateWebhook, deleteWebhook, enableWebhook, testWebhook])(
-		'rejects direct POSTs from a non-owner without global admin access (%s)',
+		'rejects direct POSTs from a reader without action permission (%s)',
 		async (action) => {
 			mocks.owner = false;
+			mocks.decision = 'DENIED';
 			await expect(action(event())).rejects.toMatchObject({ status: 403 });
 			expect(mocks.create).not.toHaveBeenCalled();
 			expect(mocks.update).not.toHaveBeenCalled();
@@ -124,6 +142,18 @@ describe('team webhook actions', () => {
 			expect(mocks.test).not.toHaveBeenCalled();
 		}
 	);
+
+	it('allows a team member with delegated permission to re-enable a webhook', async () => {
+		mocks.owner = false;
+		await expect(enableWebhook(event())).resolves.toEqual({ success: true });
+	});
+
+	it('keeps the existing webhook read gate even when the action permission is allowed', async () => {
+		mocks.owner = false;
+		mocks.member = false;
+		await expect(testWebhook(event())).rejects.toMatchObject({ status: 403 });
+		expect(mocks.test).not.toHaveBeenCalled();
+	});
 
 	it('allows a team owner to create an enabled webhook for the route team', async () => {
 		const input = event({ secret: 'test-signing-key' });

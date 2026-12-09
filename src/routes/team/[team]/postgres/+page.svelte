@@ -283,6 +283,7 @@
 							teamSlug={page.params.team!}
 							showSource
 							canManage
+							access={data.backupAccess}
 							ondelete={(backup) =>
 								(backupToDelete = {
 									backup,

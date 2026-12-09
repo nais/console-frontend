@@ -1,12 +1,8 @@
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { error } from '@sveltejs/kit';
 
 export async function load(event) {
-	const data = await event.parent();
-
-	if (!data.viewerIsOwner && !data.isAdmin) {
-		error(403, 'You do not have access to this page');
-	}
+	await requireActionAccess(event, { teamSlug: event.params.team }, 'service_accounts.create');
 
 	return {
 		...(await addPageMeta(event, {

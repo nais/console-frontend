@@ -1,8 +1,11 @@
 import { vi } from 'vitest';
+import { readable } from 'svelte/store';
 
 const {
 	access,
 	exactAccess,
+	actionTarget,
+	actionAccess,
 	create,
 	update,
 	remove,
@@ -14,6 +17,8 @@ const {
 } = vi.hoisted(() => ({
 	access: { fetch: vi.fn() },
 	exactAccess: { fetch: vi.fn() },
+	actionTarget: { fetch: vi.fn() },
+	actionAccess: vi.fn(),
 	create: { mutate: vi.fn() },
 	update: { mutate: vi.fn() },
 	remove: { mutate: vi.fn() },
@@ -26,6 +31,10 @@ const {
 
 vi.mock('$houdini', async () => ({
 	...(await import('$houdini/graphql/enums')),
+	load_WorkloadActionAccess: actionAccess,
+	PostgresActionTargetStore: class {
+		fetch = actionTarget.fetch;
+	},
 	ResourceCreationAccessStore: class {
 		fetch = exactAccess.fetch;
 	},
@@ -82,8 +91,27 @@ function deleteEvent(fields: Record<string, string>) {
 	} as Parameters<typeof deleteActions.default>[0];
 }
 
+function mockActionDecision(decision: 'ALLOWED' | 'DENIED') {
+	actionAccess.mockImplementation(async ({ variables }) => ({
+		WorkloadActionAccess: readable({
+			data: {
+				viewerAccess: variables.checks.map(({ permission }: { permission: string }) => ({
+					permission,
+					decision,
+					allowed: decision === 'ALLOWED',
+					availability: null
+				}))
+			}
+		})
+	}));
+}
+
 beforeEach(() => {
 	vi.resetAllMocks();
+	actionTarget.fetch.mockResolvedValue({
+		data: { team: { environment: { postgres: { id: 'postgres-id' } } } }
+	});
+	mockActionDecision('ALLOWED');
 	currentResources.fetch.mockResolvedValue({
 		data: {
 			team: {
@@ -100,6 +128,7 @@ beforeEach(() => {
 			}
 		}
 	});
+
 	availableValues.fetch.mockResolvedValue({
 		data: {
 			team: {
@@ -1042,10 +1071,8 @@ describe('Postgres management actions', () => {
 		});
 	});
 
-	test('blocks update and delete for a non-member under the existing management policy', async () => {
-		access.fetch.mockResolvedValue({
-			data: { me: { __typename: 'User', isAdmin: false }, team: { viewerIsMember: false } }
-		});
+	test('blocks update and delete when the exact action permission is denied', async () => {
+		mockActionDecision('DENIED');
 		await expect(updateActions.default(updateEvent({}))).rejects.toMatchObject({ status: 403 });
 		await expect(
 			deleteActions.default(deleteEvent({ name: 'dev/database' }))
@@ -1107,20 +1134,35 @@ describe('Postgres management actions', () => {
 		expect(create.mutate).toHaveBeenCalledOnce();
 	});
 
-	test('allows an administrator who is not a member', async () => {
+	test('allows exact deletion permission without a team membership lookup', async () => {
 		access.fetch.mockResolvedValue({
-			data: { me: { __typename: 'User', isAdmin: true }, team: { viewerIsMember: false } }
+			data: { me: { __typename: 'User', isAdmin: false }, team: { viewerIsMember: false } }
 		});
 		remove.mutate.mockResolvedValue({ data: { deletePostgres: { deletionRequested: true } } });
 		await expect(
 			deleteActions.default(deleteEvent({ name: 'dev/database' }))
 		).rejects.toMatchObject({ status: 303 });
 		expect(remove.mutate).toHaveBeenCalledOnce();
+		expect(access.fetch).not.toHaveBeenCalled();
+		expect(actionAccess).toHaveBeenCalledWith(
+			expect.objectContaining({
+				variables: {
+					checks: [
+						{
+							permission: 'postgres.delete',
+							targetID: 'postgres-id',
+							checkAvailability: false,
+							requireDirectTeamGrant: false
+						}
+					]
+				}
+			})
+		);
 	});
 
 	test('fails closed if the permission query fails', async () => {
-		access.fetch.mockResolvedValue({ errors: [{ message: 'Permission lookup failed.' }] });
-		await expect(updateActions.default(updateEvent({}))).rejects.toMatchObject({ status: 500 });
+		actionAccess.mockRejectedValue(new Error('Permission lookup failed.'));
+		await expect(updateActions.default(updateEvent({}))).rejects.toMatchObject({ status: 503 });
 		expect(update.mutate).not.toHaveBeenCalled();
 	});
 });

@@ -1,24 +1,28 @@
 <script lang="ts">
 	import type { InstanceGroupDetail$result } from '$houdini';
 	import Collection from '#lib/ui/Collection.svelte';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { Button, CopyButton } from '#lib/shadcn/ui/index.js';
 	import { EyeIcon, EyeSlashIcon } from '#lib/icons/index.js';
-	import { SvelteMap } from 'svelte/reactivity';
 
 	type EnvironmentVariable =
 		InstanceGroupDetail$result['team']['environment']['application']['instanceGroups'][number]['environmentVariables'][number];
 
 	interface Props {
 		envVars: EnvironmentVariable[];
-		viewerIsMember: boolean;
-		revealedValues: SvelteMap<string, string>;
+		revealReason: (secretName: string) => string | undefined;
+		revealedSecretValues: (secretName: string) => ReadonlyMap<string, string> | undefined;
 		onReveal: (secretName: string) => void;
 		onHideAll: () => void;
 	}
 
-	let { envVars, viewerIsMember, revealedValues, onReveal, onHideAll }: Props = $props();
+	let { envVars, revealReason, revealedSecretValues, onReveal, onHideAll }: Props = $props();
 
-	const hasSecrets = $derived(envVars.some((e) => e.source.kind === 'SECRET'));
+	const hasRevealedValues = $derived(
+		envVars.some(
+			(env) => env.source.kind === 'SECRET' && revealedSecretValues(env.source.name)?.has(env.name)
+		)
+	);
 
 	function sourceLabel(kind: EnvironmentVariable['source']['kind']): string {
 		if (kind === 'SECRET') return 'Secret';
@@ -32,7 +36,7 @@
 	<section class="section">
 		<Collection title="Environment Variables" count={envVars.length} level="h3">
 			{#snippet actions()}
-				{#if hasSecrets && viewerIsMember && revealedValues.size > 0}
+				{#if hasRevealedValues}
 					<Button size="xsmall" variant="tertiary" icon={EyeSlashIcon} onclick={onHideAll}>
 						Hide secret values
 					</Button>
@@ -40,6 +44,11 @@
 			{/snippet}
 			<ul class="instancegroup-list env-list">
 				{#each envVars as env, i (i)}
+					{const value = $derived(
+						env.source.kind === 'SECRET'
+							? revealedSecretValues(env.source.name)?.get(env.name)
+							: env.value
+					)}
 					<li class="instancegroup-list-item env-item">
 						<div class="instancegroup-list-cell env-cell env-name-cell">
 							<span class="instancegroup-list-label">Name</span>
@@ -48,28 +57,22 @@
 
 						<div class="instancegroup-list-cell env-cell env-value-cell">
 							<span class="instancegroup-list-label">Value</span>
-							{#if env.source.kind === 'SECRET' && revealedValues.has(env.name)}
-								<span class="env-value">
-									<code>{revealedValues.get(env.name)}</code>
-									<CopyButton size="xsmall" copyText={revealedValues.get(env.name) ?? ''} />
-								</span>
-							{:else if env.source.kind === 'SECRET'}
+							{#if env.source.kind === 'SECRET' && value === undefined}
 								<span class="env-value">
 									<span class="masked">••••••••••••••••</span>
-									{#if viewerIsMember}
-										<Button
-											size="xsmall"
-											variant="tertiary-neutral"
-											icon={EyeIcon}
-											aria-label="Reveal value for {env.name}"
-											onclick={() => onReveal(env.source.name)}
-										/>
-									{/if}
+									<ButtonWithDisabledReason
+										size="xsmall"
+										variant="tertiary-neutral"
+										icon={EyeIcon}
+										aria-label="Reveal value for {env.name}"
+										reason={revealReason(env.source.name)}
+										onclick={() => onReveal(env.source.name)}
+									/>
 								</span>
-							{:else if env.value !== null}
+							{:else if value != null}
 								<span class="env-value">
-									<code>{env.value}</code>
-									<CopyButton size="xsmall" copyText={env.value} />
+									<code>{value}</code>
+									<CopyButton size="xsmall" copyText={value} />
 								</span>
 							{:else}
 								<span class="muted">-</span>

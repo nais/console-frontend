@@ -1,4 +1,5 @@
 import { load_Config } from '$houdini';
+import { loadActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { get } from 'svelte/store';
 
@@ -22,14 +23,24 @@ export async function load(event) {
 	const configName = event.params.config.toLowerCase();
 	for (let i = 0; i < MAX_RETRIES; i++) {
 		const result = await load_Config({ event, variables, blocking: true });
-		const { errors } = get(result.Config);
+		const { data, errors } = get(result.Config);
 		const isConfigNotFound = errors?.some(
 			(e) =>
 				e.message.toLowerCase().includes('not found') &&
 				e.message.toLowerCase().includes(configName)
 		);
 		if (!isConfigNotFound || i === MAX_RETRIES - 1) {
-			return { ...meta, ...result };
+			const id = data?.team.environment.config.id;
+			return {
+				...meta,
+				...result,
+				configAccess: await loadActionAccess(
+					event,
+					id ? { targetID: id } : undefined,
+					['configs.update', 'configs.delete'],
+					'on this config'
+				)
+			};
 		}
 		await sleep(RETRY_DELAY);
 	}

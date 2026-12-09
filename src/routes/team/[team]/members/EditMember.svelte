@@ -7,11 +7,12 @@
 		open: boolean;
 		team: string;
 		email: string;
+		canAssignOwner: boolean;
 		onupdated?: () => void;
 		onclosed?: () => void;
 	}
 
-	let { open = $bindable(), team, email, onupdated, onclosed }: Props = $props();
+	let { open = $bindable(), team, email, canAssignOwner, onupdated, onclosed }: Props = $props();
 
 	const store = graphql(`
 		query TeamMember($team: Slug!, $email: String!) {
@@ -46,18 +47,29 @@
 		}
 	`);
 
-	let errors: string[] = [];
+	let errors: string[] = $state([]);
 	const updateMembershipType = async (e: Event) => {
 		if (!e.target) return;
 		if (!(e.target instanceof HTMLSelectElement)) return;
+		if (
+			!canAssignOwner &&
+			(e.target.value === 'OWNER' || $store.data?.team.member?.membershipType === 'OWNER')
+		) {
+			errors = ['Changing team ownership also requires authority over Team administration.'];
+			return;
+		}
 
-		await setMembershipType.mutate({
+		const result = await setMembershipType.mutate({
 			input: {
 				teamSlug: team,
 				userEmail: email,
 				membershipType: e.target.value as TeamMembershipType$options
 			}
 		});
+		if (result.errors?.length) {
+			errors = result.errors.map(({ message }) => message);
+			return;
+		}
 		store.fetch({ policy: 'NetworkOnly' });
 		onupdated?.();
 		open = false;
@@ -86,7 +98,7 @@
 				value={member.membershipType}
 				onchange={updateMembershipType}
 			>
-				<option value="OWNER">{membershipTypeLabels.OWNER}</option>
+				<option value="OWNER" disabled={!canAssignOwner}>{membershipTypeLabels.OWNER}</option>
 				<option value="MEMBER">{membershipTypeLabels.MEMBER}</option>
 				<option value="VIEWER">{membershipTypeLabels.VIEWER}</option>
 			</Select>

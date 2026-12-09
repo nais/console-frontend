@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ValueEncoding, cache, graphql, type ValueEncoding$options } from '$houdini';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import Confirm from '#lib/ui/Confirm.svelte';
 	import {
 		Alert,
@@ -30,7 +32,6 @@
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ManifestCard from '#lib/ui/ManifestCard.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
-	import { getSecretPermissions } from '#lib/utils/secretPermissions.js';
 	import {
 		DocPencilIcon,
 		DownloadIcon,
@@ -46,12 +47,9 @@
 	let { data }: PageProps = $props();
 	let { Secret, teamSlug } = $derived(data);
 	let secret = $derived($Secret.data?.team.environment.secret);
-	let viewerIsMember = $derived($Secret.data?.team.viewerIsMember ?? false);
-	let isAdmin = $derived($Secret.data?.me?.__typename === 'User' ? $Secret.data.me.isAdmin : false);
-	let permissions = $derived(getSecretPermissions(viewerIsMember, isAdmin));
-	let canMutate = $derived(permissions.canMutate);
-	let canRevealValues = $derived(permissions.canRevealValues);
-	let canEditValues = $derived(permissions.canEditValues);
+	const updateReason = $derived(actionDisabledReason(data.secretAccess, 'secrets.update'));
+	const deleteReason = $derived(actionDisabledReason(data.secretAccess, 'secrets.delete'));
+	const revealReason = $derived(actionDisabledReason(data.secretAccess, 'secrets.read_values'));
 
 	let secretName = $derived(page.params.secret ?? '');
 	let env = $derived(page.params.env ?? '');
@@ -93,8 +91,15 @@
 		revealedValues.clear();
 	};
 
+	afterNavigate(({ from, to }) => {
+		if (!from || from.url.pathname === to?.url.pathname) return;
+		hideSecrets();
+		viewSecretsModalOpen = false;
+		cancelEditValue();
+	});
+
 	const revealSecrets = () => {
-		if (!canRevealValues) {
+		if (revealReason) {
 			return;
 		}
 		// Open modal to get justification - values will be returned directly from the mutation
@@ -255,7 +260,7 @@
 	};
 
 	const openEditValueModal = (key: string, value: string) => {
-		if (!canEditValues) {
+		if (updateReason || !secretsRevealed || !revealedValues.has(key)) {
 			return;
 		}
 		keyToEdit = key;
@@ -366,13 +371,15 @@
 		Are you sure you want to delete <b>{keyToDelete}</b> from this secret?
 	</Confirm>
 
-	<ViewSecretModal
-		bind:open={viewSecretsModalOpen}
-		{teamSlug}
-		environmentName={env}
-		{secretName}
-		onSuccess={handleRevealSuccess}
-	/>
+	{#key secret.id}
+		<ViewSecretModal
+			bind:open={viewSecretsModalOpen}
+			{teamSlug}
+			environmentName={env}
+			{secretName}
+			onSuccess={handleRevealSuccess}
+		/>
+	{/key}
 
 	<div class="layout-two-column">
 		<div class="content">
@@ -380,27 +387,30 @@
 				<div class="section-header">
 					<Heading as="h2" id="secret-data-heading" size="medium" spacing>Secret Data</Heading>
 					<div class="header-buttons">
-						{#if canRevealValues}
-							{#if secretsRevealed}
-								<Button variant="secondary" size="small" onclick={hideSecrets} icon={EyeSlashIcon}>
-									Hide values
-								</Button>
-							{:else}
-								<Button
-									variant="secondary"
-									size="small"
-									onclick={revealSecrets}
-									icon={PadlockLockedIcon}
-								>
-									View values
-								</Button>
-							{/if}
-						{/if}
-						{#if canMutate}
-							<Button variant="danger" size="small" onclick={openDeleteModal} icon={TrashIcon}>
-								Delete
+						{#if secretsRevealed}
+							<Button variant="secondary" size="small" onclick={hideSecrets} icon={EyeSlashIcon}>
+								Hide values
 							</Button>
+						{:else}
+							<ButtonWithDisabledReason
+								variant="secondary"
+								size="small"
+								onclick={revealSecrets}
+								icon={PadlockLockedIcon}
+								reason={revealReason}
+							>
+								View values
+							</ButtonWithDisabledReason>
 						{/if}
+						<ButtonWithDisabledReason
+							variant="danger"
+							size="small"
+							onclick={openDeleteModal}
+							icon={TrashIcon}
+							reason={deleteReason}
+						>
+							Delete
+						</ButtonWithDisabledReason>
 					</div>
 				</div>
 				<GraphErrors errors={$deleteMutation.errors} />
@@ -455,36 +465,31 @@
 														size="small"
 														copyText={revealedValues.get(keyName)?.value ?? ''}
 													/>
-													{#if canEditValues}
-														<Button
-															size="small"
-															variant="tertiary"
-															title="Edit secret value"
-															onclick={() => {
-																openEditValueModal(
-																	keyName,
-																	revealedValues.get(keyName)?.value ?? ''
-																);
-															}}
-															icon={DocPencilIcon}
-														/>
-													{/if}
+													<ButtonWithDisabledReason
+														size="small"
+														variant="tertiary"
+														aria-label="Edit secret value"
+														reason={updateReason}
+														onclick={() => {
+															openEditValueModal(keyName, revealedValues.get(keyName)?.value ?? '');
+														}}
+														icon={DocPencilIcon}
+													/>
 												{/if}
 											{/if}
-											{#if canMutate}
-												<Button
-													size="small"
-													variant="tertiary-neutral"
-													title="Delete key and value"
-													onclick={() => {
-														openDeleteValueModal(keyName);
-													}}
-												>
-													{#snippet icon()}
-														<TrashIcon style="color:var(--destructive)!important" />
-													{/snippet}
-												</Button>
-											{/if}
+											<ButtonWithDisabledReason
+												size="small"
+												variant="tertiary-neutral"
+												aria-label="Delete key and value"
+												reason={updateReason}
+												onclick={() => {
+													openDeleteValueModal(keyName);
+												}}
+											>
+												{#snippet icon()}
+													<TrashIcon style="color:var(--destructive)!important" />
+												{/snippet}
+											</ButtonWithDisabledReason>
 										</div>
 									</Td>
 								</Tr>
@@ -492,14 +497,13 @@
 						</Tbody>
 					</Table>
 				</div>
-				{#if canMutate}
-					<AddKeyValue
-						initial={secret.keys.map((k) => ({ name: k }))}
-						{teamSlug}
-						{env}
-						{secretName}
-					/>
-				{/if}
+				<AddKeyValue
+					initial={secret.keys.map((k) => ({ name: k }))}
+					{teamSlug}
+					{env}
+					{secretName}
+					disabledReason={updateReason}
+				/>
 			</section>
 		</div>
 
@@ -516,10 +520,7 @@
 				</ToggleGroup>
 			</ManifestCard>
 			<Workloads workloads={secret.workloads} />
-			<Labels
-				labels={secret.labels ?? []}
-				onEdit={canMutate ? () => (labelsModalOpen = true) : undefined}
-			/>
+			<Labels labels={secret.labels ?? []} onEdit={() => (labelsModalOpen = true)} />
 			<ResourceActivityCard resourceType="secret" resource={secret} />
 		</div>
 	</div>
@@ -553,6 +554,7 @@
 		<LabelsEditorModal
 			labels={secret.labels}
 			title="Edit secret labels"
+			access={{ targetID: secret.id, permission: 'secrets.update', scope: 'for these labels' }}
 			errors={$updateSecretLabels.errors}
 			onsave={saveLabels}
 			onclose={() => (labelsModalOpen = false)}

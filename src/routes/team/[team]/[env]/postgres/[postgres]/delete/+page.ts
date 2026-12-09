@@ -1,12 +1,12 @@
 import { load_PostgresOverview } from '$houdini';
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { error } from '@sveltejs/kit';
 
 export async function load(event) {
-	const parent = await event.parent();
-	if (!parent.viewerIsMember && !parent.isAdmin) {
-		error(403, 'You do not have permission to manage Postgres for this team.');
-	}
+	const { postgresID } = await event.parent();
+	if (!postgresID) error(404, 'Postgres instance not found.');
+	await requireActionAccess(event, { targetID: postgresID }, 'postgres.delete');
 	return {
 		...(await addPageMeta(event, { title: 'Delete Postgres' })),
 		...(await load_PostgresOverview({

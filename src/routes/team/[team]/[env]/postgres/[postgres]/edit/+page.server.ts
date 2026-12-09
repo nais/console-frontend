@@ -1,5 +1,5 @@
 import { graphql } from '$houdini';
-import { requirePostgresAccess } from '#lib/domain/postgres/access.server.js';
+import { requirePostgresAction } from '#lib/domain/postgres/access.server.js';
 import {
 	backupRetentionError,
 	parseBackupRetention
@@ -62,7 +62,7 @@ const resourcesQuery = graphql(`
 
 export const actions = {
 	default: async (event) => {
-		await requirePostgresAccess(event, event.params.team);
+		await requirePostgresAction(event, 'postgres.update');
 		const data = await event.request.formData();
 		const values = {
 			...postgresConfiguration(data),

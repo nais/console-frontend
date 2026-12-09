@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { graphql, ValkeyAccessOrderField } from '$houdini';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { docURL } from '#lib/doc.js';
 	import PersistenceActivityCard from '#lib/domain/activity/PersistenceActivityCard.svelte';
 	import Labels from '#lib/domain/labels/Labels.svelte';
@@ -51,7 +53,7 @@
 	};
 
 	let { data }: PageProps = $props();
-	let { Valkey, viewerIsMember, teamSlug } = $derived(data);
+	let { Valkey, valkeyAccess, teamSlug } = $derived(data);
 
 	let labelsModalOpen = $state(false);
 
@@ -152,33 +154,35 @@
 					</ExternalLink>. <br /><br />This will be automatically done on the 9th of September.
 				</Alert>
 			{/if}
-			{#if viewerIsMember && isManagedByConsole}
+			{#if isManagedByConsole}
 				<div class="detail-actions">
-					<Button
+					<ButtonWithDisabledReason
 						as="a"
 						variant="danger"
 						size="small"
 						href="/team/{page.params.team}/{page.params.env}/valkey/{page.params.valkey}/delete"
 						icon={TrashIcon}
+						reason={actionDisabledReason(valkeyAccess, 'valkeys.delete')}
 					>
 						Delete
-					</Button>
+					</ButtonWithDisabledReason>
 				</div>
 			{/if}
 
 			<section aria-labelledby="settings-heading">
 				<div class="section-header">
 					<Heading as="h2" id="settings-heading" size="medium">Settings</Heading>
-					{#if viewerIsMember && isManagedByConsole}
-						<Button
+					{#if isManagedByConsole}
+						<ButtonWithDisabledReason
 							as="a"
 							variant="secondary"
 							size="small"
 							href="/team/{page.params.team}/{page.params.env}/valkey/{page.params.valkey}/edit"
 							icon={NotePencilIcon}
+							reason={actionDisabledReason(valkeyAccess, 'valkeys.update')}
 						>
 							Edit
-						</Button>
+						</ButtonWithDisabledReason>
 					{/if}
 				</div>
 				<dl class="settings-list">
@@ -289,15 +293,16 @@
 							<Button icon={CogRotationIcon} variant="secondary" size="small" disabled>
 								Maintenance running
 							</Button>
-						{:else if viewerIsMember}
-							<Button
+						{:else}
+							<ButtonWithDisabledReason
 								icon={CogRotationIcon}
 								variant="secondary"
 								size="small"
 								onclick={runServiceMaintenanceStart}
+								reason={actionDisabledReason(valkeyAccess, 'valkeys.maintenance.start')}
 							>
 								Run all maintenance
-							</Button>
+							</ButtonWithDisabledReason>
 						{/if}
 					</div>
 					<Collection>
@@ -320,16 +325,14 @@
 				manifest={`spec:\n  valkey:\n    - instance: ${instance.name.replace(`valkey-${teamSlug}-`, '')}`}
 			/>
 
-			<Labels
-				labels={instance.labels ?? []}
-				onEdit={viewerIsMember ? () => (labelsModalOpen = true) : undefined}
-			/>
+			<Labels labels={instance.labels ?? []} onEdit={() => (labelsModalOpen = true)} />
 			<PersistenceActivityCard resourceType="valkey" resource={instance} />
 		</div>
 	</div>
 
 	{#if labelsModalOpen}
 		<LabelsEditorModal
+			access={{ targetID: instance.id, permission: 'valkeys.update', scope: 'for these labels' }}
 			labels={instance.labels}
 			title="Edit Valkey labels"
 			errors={$updateValkeyLabels.errors}

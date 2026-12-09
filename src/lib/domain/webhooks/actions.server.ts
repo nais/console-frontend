@@ -1,7 +1,8 @@
 import { graphql, load_WebhookManagementAccess, load_WebhookSettings } from '$houdini';
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { get } from 'svelte/store';
-import { readWebhookForm } from './webhooks.js';
+import { canViewWebhooks, readWebhookForm } from './webhooks.js';
 
 type TeamEvent = RequestEvent<{ team: string }>;
 type WebhookEvent = RequestEvent<{ team: string; webhookId: string }>;
@@ -55,7 +56,7 @@ const testMutation = graphql(`
 	}
 `);
 
-async function requireManagementAccess(event: TeamEvent, webhookId?: string) {
+async function requireManagementAccess(event: TeamEvent, permission: string, webhookId?: string) {
 	const { WebhookManagementAccess } = await load_WebhookManagementAccess({
 		event,
 		variables: { team: event.params.team },
@@ -66,10 +67,12 @@ async function requireManagementAccess(event: TeamEvent, webhookId?: string) {
 		error(500, 'Unable to verify webhook management permissions.');
 	}
 	if (
-		!access.data.team.viewerIsOwner &&
-		!(access.data.me.__typename === 'User' && access.data.me.isAdmin)
+		!canViewWebhooks({
+			...access.data.team,
+			isAdmin: access.data.me.__typename === 'User' && access.data.me.isAdmin
+		})
 	) {
-		error(403, 'Only team owners and global administrators can manage webhooks.');
+		error(403, 'Only team members, team owners and global administrators can view webhooks.');
 	}
 
 	if (webhookId) {
@@ -87,10 +90,15 @@ async function requireManagementAccess(event: TeamEvent, webhookId?: string) {
 			error(404, 'Webhook not found.');
 		}
 	}
+	await requireActionAccess(
+		event,
+		webhookId ? { targetID: webhookId } : { teamSlug: event.params.team },
+		permission
+	);
 }
 
 export async function createWebhook(event: TeamEvent) {
-	await requireManagementAccess(event);
+	await requireManagementAccess(event, 'webhooks.create');
 	const { fields, secret, errors } = readWebhookForm(
 		await event.request.formData(),
 		true,
@@ -128,7 +136,7 @@ export async function createWebhook(event: TeamEvent) {
 }
 
 export async function updateWebhook(event: WebhookEvent) {
-	await requireManagementAccess(event, event.params.webhookId);
+	await requireManagementAccess(event, 'webhooks.update', event.params.webhookId);
 	const { fields, secret, errors } = readWebhookForm(
 		await event.request.formData(),
 		false,
@@ -166,7 +174,7 @@ export async function updateWebhook(event: WebhookEvent) {
 }
 
 export async function deleteWebhook(event: WebhookEvent) {
-	await requireManagementAccess(event, event.params.webhookId);
+	await requireManagementAccess(event, 'webhooks.delete', event.params.webhookId);
 	const result = await deleteMutation.mutate({ input: { id: event.params.webhookId } }, { event });
 	if (result.errors?.length) {
 		return fail(400, { errors: result.errors.map((e) => e.message) });
@@ -179,7 +187,7 @@ export async function deleteWebhook(event: WebhookEvent) {
 }
 
 export async function enableWebhook(event: WebhookEvent) {
-	await requireManagementAccess(event, event.params.webhookId);
+	await requireManagementAccess(event, 'webhooks.update', event.params.webhookId);
 	const result = await updateMutation.mutate(
 		{ input: { id: event.params.webhookId, enabled: true } },
 		{ event }
@@ -195,7 +203,7 @@ export async function enableWebhook(event: WebhookEvent) {
 }
 
 export async function testWebhook(event: WebhookEvent) {
-	await requireManagementAccess(event, event.params.webhookId);
+	await requireManagementAccess(event, 'webhooks.update', event.params.webhookId);
 	const result = await testMutation.mutate({ input: { id: event.params.webhookId } }, { event });
 	const testDelivery = result.data?.testWebhook.delivery;
 	if (result.errors?.length) {

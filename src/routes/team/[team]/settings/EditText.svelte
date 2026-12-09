@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { Button, TextField } from '#lib/shadcn/ui/index.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import { PencilIcon } from '#lib/icons/index.js';
 
 	interface Props {
 		text: string;
-		isMember: boolean;
+		disabledReason?: string;
+		label: string;
 		variant?: 'textfield' | 'textarea';
 		onsave?: (text: string) => void;
 	}
 
-	let { text, variant = 'textarea', isMember, onsave }: Props = $props();
+	let { text, variant = 'textarea', disabledReason, label, onsave }: Props = $props();
 
 	let edit = $state(false);
 	let newText = $state('');
@@ -36,26 +38,28 @@
 {#if edit}
 	<div style:height={height + 'px'} class:hidden={!edit}>
 		{#if variant === 'textfield'}
-			<TextField label="" size="small" bind:value={newText} hideLabel={true} />
+			<TextField {label} size="small" bind:value={newText} hideLabel={true} />
 		{:else}
-			<textarea class="edit-textarea" bind:value={newText}></textarea>
+			<textarea aria-label={label} class="edit-textarea" bind:value={newText}></textarea>
 		{/if}
-		<Button onclick={save} size="xsmall" disabled={!isMember}>Save</Button>
+		<ButtonWithDisabledReason onclick={save} size="xsmall" reason={disabledReason}>
+			Save
+		</ButtonWithDisabledReason>
 		<Button onclick={reset} size="xsmall" variant="secondary-neutral">Cancel</Button>
 	</div>
 {:else if height !== undefined}
 	<div bind:clientHeight={height} class:hidden={edit}>
 		<span class:tall={variant == 'textarea'}>{text}</span>
-		{#if isMember}
-			<Button
-				onclick={() => {
-					edit = true;
-				}}
-				size="xsmall"
-				variant="tertiary"
-				icon={PencilIcon}
-			/>
-		{/if}
+		<ButtonWithDisabledReason
+			onclick={() => {
+				edit = true;
+			}}
+			size="xsmall"
+			variant="tertiary"
+			icon={PencilIcon}
+			aria-label="Edit {label}"
+			reason={disabledReason}
+		/>
 	</div>
 {:else}
 	<!--

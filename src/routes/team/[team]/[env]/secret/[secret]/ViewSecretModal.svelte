@@ -4,6 +4,7 @@
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { Alert, BodyShort, Button, Heading, Modal } from '#lib/shadcn/ui/index.js';
 	import { PadlockLockedIcon } from '#lib/icons/index.js';
+	import { onDestroy } from 'svelte';
 
 	import type { ValueEncoding$options } from '$houdini';
 
@@ -33,6 +34,10 @@
 
 	let reason = $state('');
 	let isSubmitting = $state(false);
+	let destroyed = false;
+	onDestroy(() => {
+		destroyed = true;
+	});
 
 	const revealSecrets = new RevealSecretValuesStore();
 
@@ -52,6 +57,7 @@
 			}
 		});
 
+		if (destroyed) return;
 		isSubmitting = false;
 
 		if (!$revealSecrets.errors && $revealSecrets.data?.viewSecretValues?.values) {

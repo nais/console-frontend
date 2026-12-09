@@ -19,6 +19,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$houdini', () => ({
+	ViewerAccessDecision: { DENIED: 'DENIED' },
+	load_WorkloadActionAccess: vi.fn(async ({ variables }) => ({
+		WorkloadActionAccess: readable({
+			data: {
+				viewerAccess: variables.checks.map(({ permission }: { permission: string }) => ({
+					permission,
+					decision: 'DENIED',
+					allowed: false,
+					availability: null
+				}))
+			}
+		})
+	})),
 	load_WebhookManagementAccess: mocks.access,
 	load_TeamWebhooks: mocks.list,
 	load_TeamWebhooksActivity: mocks.listActivity,
@@ -173,16 +186,19 @@ describe('webhook read authorization', () => {
 		await expect(routes.settings()).rejects.toMatchObject({ status: 500 });
 	});
 
-	it.each([routes.create, routes.edit])('keeps management owner/admin-only (%s)', async (load) => {
-		await expect(
-			load(
-				vi.fn().mockResolvedValue({
-					viewerIsMember: true,
-					viewerIsOwner: false,
-					isAdmin: false
-				})
-			)
-		).rejects.toMatchObject({ status: 403 });
-		expect(mocks.eventTypes).not.toHaveBeenCalled();
-	});
+	it.each([routes.create, routes.edit])(
+		'rejects a direct link without the action permission (%s)',
+		async (load) => {
+			await expect(
+				load(
+					vi.fn().mockResolvedValue({
+						viewerIsMember: true,
+						viewerIsOwner: false,
+						isAdmin: false
+					})
+				)
+			).rejects.toMatchObject({ status: 403 });
+			expect(mocks.eventTypes).not.toHaveBeenCalled();
+		}
+	);
 });

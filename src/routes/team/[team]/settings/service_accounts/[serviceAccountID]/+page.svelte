@@ -9,7 +9,7 @@
 	import CreateTokenPage from './token/create/+page.svelte';
 
 	let { data }: PageProps = $props();
-	let { ServiceAccountDetail: query, teamSlug, viewerIsOwner, isAdmin } = $derived(data);
+	let { ServiceAccountDetail: query, teamSlug, serviceAccountAccess } = $derived(data);
 
 	const serviceAccount = $derived($query.data?.serviceAccount);
 
@@ -32,7 +32,7 @@
 		{serviceAccount}
 		basePath="/team/{teamSlug}/settings/service_accounts"
 		{availableRoles}
-		canManage={viewerIsOwner || isAdmin}
+		access={serviceAccountAccess}
 	/>
 {/if}
 

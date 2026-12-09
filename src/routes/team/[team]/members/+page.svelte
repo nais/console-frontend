@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, TeamMemberOrderField } from '$houdini';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import { membershipTypeLabels } from '#lib/domain/team/membershipType.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
@@ -13,7 +15,7 @@
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import { BodyShort, Button, Heading } from '#lib/shadcn/ui/index.js';
+	import { BodyShort, Heading } from '#lib/shadcn/ui/index.js';
 	import { FunnelIcon, PencilIcon, PlusIcon, TrashIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 	import AddMember from './AddMember.svelte';
@@ -47,10 +49,13 @@
 	let deleteUser: { email: string; name: string } | null = $state(null);
 	let deleteUserOpen = $state(false);
 
-	let canEdit = $derived(
+	const memberReason = $derived(actionDisabledReason(data.memberAccess, 'teams.members.manage'));
+	let canEditOwner = $derived(
 		viewerIsOwner === true ||
 			($UserInfo.data?.me.__typename == 'User' && $UserInfo.data?.me.isAdmin)
 	);
+	const ownershipReason =
+		'Changing team ownership also requires authority over Team administration.';
 
 	type TeamMemberOrderFieldOptions =
 		(typeof TeamMemberOrderField)[keyof typeof TeamMemberOrderField];
@@ -103,18 +108,17 @@
 		<div>
 			<Collection title="Members" count={$Members.data?.team.members.pageInfo.totalCount}>
 				{#snippet actions()}
-					{#if canEdit}
-						<Button
-							variant="secondary"
-							size="small"
-							onclick={() => {
-								addMemberOpen = !addMemberOpen;
-							}}
-							icon={PlusIcon}
-						>
-							Add member
-						</Button>
-					{/if}
+					<ButtonWithDisabledReason
+						variant="secondary"
+						size="small"
+						onclick={() => {
+							addMemberOpen = !addMemberOpen;
+						}}
+						icon={PlusIcon}
+						reason={memberReason}
+					>
+						Add member
+					</ButtonWithDisabledReason>
 					<button
 						type="button"
 						class="sidebar-toggle"
@@ -127,6 +131,12 @@
 				{/snippet}
 				{#if $Members.data?.team.members.edges}
 					{#each $Members.data?.team.members.edges as edge (edge.node.user.id)}
+						{const reason = $derived(
+							memberReason ??
+								(edge.node.membershipType === 'OWNER' && !canEditOwner
+									? ownershipReason
+									: undefined)
+						)}
 						<ListItem interactive>
 							<div class="item">
 								<div>
@@ -144,36 +154,36 @@
 											{membershipTypeLabels[edge.node.membershipType]}
 										</BodyShort>
 									</div>
-									{#if canEdit}
-										<div>
-											<Button
-												aria-label="Change membership type for {edge.node.user.name}"
-												size="small"
-												variant="tertiary"
-												onclick={() => {
-													editUser = edge.node.user.email;
-													editUserOpen = true;
-												}}
-												icon={PencilIcon}
-											/>
-											<Button
-												aria-label="Delete member"
-												size="small"
-												variant="tertiary-neutral"
-												onclick={() => {
-													deleteUser = {
-														email: edge.node.user.email,
-														name: edge.node.user.name
-													};
-													deleteUserOpen = true;
-												}}
-											>
-												{#snippet icon()}
-													<TrashIcon style="color:var(--destructive)!important" />
-												{/snippet}
-											</Button>
-										</div>
-									{/if}
+									<div>
+										<ButtonWithDisabledReason
+											aria-label="Change membership type for {edge.node.user.name}"
+											size="small"
+											variant="tertiary"
+											onclick={() => {
+												editUser = edge.node.user.email;
+												editUserOpen = true;
+											}}
+											icon={PencilIcon}
+											{reason}
+										/>
+										<ButtonWithDisabledReason
+											aria-label="Delete member"
+											size="small"
+											variant="tertiary-neutral"
+											{reason}
+											onclick={() => {
+												deleteUser = {
+													email: edge.node.user.email,
+													name: edge.node.user.name
+												};
+												deleteUserOpen = true;
+											}}
+										>
+											{#snippet icon()}
+												<TrashIcon style="color:var(--destructive)!important" />
+											{/snippet}
+										</ButtonWithDisabledReason>
+									</div>
 								</div>
 							</div>
 						</ListItem>
@@ -233,10 +243,16 @@
 		</CollapsibleSidebar>
 	</div>
 	{#if team}
-		<AddMember bind:open={addMemberOpen} team={team.slug} oncreated={refetch} />
+		<AddMember
+			bind:open={addMemberOpen}
+			team={team.slug}
+			oncreated={refetch}
+			canAssignOwner={canEditOwner}
+		/>
 
 		{#if editUser && editUserOpen}
 			<EditMember
+				canAssignOwner={canEditOwner}
 				bind:open={editUserOpen}
 				team={team.slug}
 				email={editUser}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { InstanceGroupDetail$result, ValueEncoding$options } from '$houdini';
@@ -28,6 +29,7 @@
 	} from '#lib/shadcn/ui/index.js';
 	import prettyBytes from 'pretty-bytes';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import ViewSecretModal from '../../../../secret/[secret]/ViewSecretModal.svelte';
 	import type { PageProps } from './$types';
 	import EnvironmentVariables from './EnvironmentVariables.svelte';
@@ -47,7 +49,8 @@
 
 	const application = $derived($InstanceGroupDetail.data?.team.environment.application);
 	const allGroups = $derived(application?.instanceGroups ?? []);
-	const viewerIsMember = $derived($InstanceGroupDetail.data?.team.viewerIsMember ?? false);
+	const revealReason = (name: string) =>
+		actionDisabledReason(data.secretAccess[name], 'secrets.read_values');
 
 	// Determine if this group is "current" or "incoming"
 	const incoming = $derived(
@@ -85,7 +88,9 @@
 	const environmentName = $derived(application?.teamEnvironment.environment.name ?? '');
 
 	// Secret reveal state
-	let revealedValues = new SvelteMap<string, string>();
+	let revealedValues = new SvelteMap<string, ReadonlyMap<string, string>>();
+	const secretSourceKey = (name: string) => JSON.stringify([teamSlug, environmentName, name]);
+	const revealedSecretValues = (name: string) => revealedValues.get(secretSourceKey(name));
 	let revealModalOpen = $state(false);
 	let revealSecretName = $state('');
 	// When set, the reveal was triggered for a file download — auto-download on success
@@ -128,15 +133,23 @@
 			pendingFileDownload = null;
 		} else {
 			// Triggered for env var reveal
-			for (const v of values) {
-				revealedValues.set(v.name, v.value);
-			}
+			revealedValues.set(
+				secretSourceKey(revealSecretName),
+				new Map(values.map(({ name, value }) => [name, value]))
+			);
 		}
 	}
 
 	function hideSecretValues() {
 		revealedValues.clear();
 	}
+
+	afterNavigate(({ from, to }) => {
+		if (!from || from.url.pathname === to?.url.pathname) return;
+		hideSecretValues();
+		revealModalOpen = false;
+		pendingFileDownload = null;
+	});
 
 	// Resources & scaling
 	const cpu_usage = $derived(application?.utilization.current_cpu ?? 0);
@@ -474,9 +487,10 @@
 
 		<EnvironmentVariables
 			envVars={visibleEnvVars}
-			{viewerIsMember}
-			{revealedValues}
+			{revealReason}
+			{revealedSecretValues}
 			onReveal={(secretName) => {
+				pendingFileDownload = null;
 				revealSecretName = secretName;
 				revealModalOpen = true;
 			}}
@@ -485,7 +499,7 @@
 
 		<MountedFiles
 			files={visibleMountedFiles}
-			{viewerIsMember}
+			{revealReason}
 			onDownloadConfigMap={downloadMountedFile}
 			onDownloadSecret={(fileName, secretName) => {
 				pendingFileDownload = { fileName, keyName: fileName };
@@ -495,14 +509,16 @@
 		/>
 	</div>
 
-	{#if needsSecretModal && viewerIsMember}
-		<ViewSecretModal
-			bind:open={revealModalOpen}
-			{teamSlug}
-			{environmentName}
-			secretName={revealSecretName}
-			onSuccess={handleRevealSuccess}
-		/>
+	{#if needsSecretModal}
+		{#key group.id}
+			<ViewSecretModal
+				bind:open={revealModalOpen}
+				{teamSlug}
+				{environmentName}
+				secretName={revealSecretName}
+				onSuccess={handleRevealSuccess}
+			/>
+		{/key}
 	{/if}
 {/if}
 

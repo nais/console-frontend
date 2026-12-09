@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ValueEncoding, graphql } from '$houdini';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import Confirm from '#lib/ui/Confirm.svelte';
 	import {
 		Alert,
@@ -29,7 +31,6 @@
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ManifestCard from '#lib/ui/ManifestCard.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
-	import { getConfigPermissions } from '#lib/utils/configPermissions.js';
 	import { DocPencilIcon, DownloadIcon, TrashIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 	import AddKeyValue from './AddKeyValue.svelte';
@@ -38,10 +39,8 @@
 	let { data }: PageProps = $props();
 	let { Config, teamSlug } = $derived(data);
 	let config = $derived($Config.data?.team.environment.config);
-	let viewerIsMember = $derived($Config.data?.team.viewerIsMember ?? false);
-	let isAdmin = $derived($Config.data?.me?.__typename === 'User' ? $Config.data.me.isAdmin : false);
-	let permissions = $derived(getConfigPermissions(viewerIsMember, isAdmin));
-	let canMutate = $derived(permissions.canMutate);
+	const updateReason = $derived(actionDisabledReason(data.configAccess, 'configs.update'));
+	const deleteReason = $derived(actionDisabledReason(data.configAccess, 'configs.delete'));
 
 	let configName = $derived(page.params.config ?? '');
 	let env = $derived(page.params.env ?? '');
@@ -215,7 +214,7 @@
 	};
 
 	const openEditValueModal = (key: string, value: string) => {
-		if (!canMutate) {
+		if (updateReason) {
 			return;
 		}
 		keyToEdit = key;
@@ -328,11 +327,15 @@
 				<div class="section-header">
 					<Heading as="h2" id="config-data-heading" size="medium" spacing>Config Data</Heading>
 					<div class="header-buttons">
-						{#if canMutate}
-							<Button variant="danger" size="small" onclick={openDeleteModal} icon={TrashIcon}>
-								Delete
-							</Button>
-						{/if}
+						<ButtonWithDisabledReason
+							variant="danger"
+							size="small"
+							onclick={openDeleteModal}
+							icon={TrashIcon}
+							reason={deleteReason}
+						>
+							Delete
+						</ButtonWithDisabledReason>
 					</div>
 				</div>
 				<GraphErrors errors={$deleteMutation.errors} />
@@ -382,32 +385,30 @@
 													size="small"
 													copyText={entry.value}
 												/>
-												{#if canMutate}
-													<Button
-														size="small"
-														variant="tertiary"
-														title="Edit config value"
-														onclick={() => {
-															openEditValueModal(entry.name, entry.value);
-														}}
-														icon={DocPencilIcon}
-													/>
-												{/if}
-											{/if}
-											{#if canMutate}
-												<Button
+												<ButtonWithDisabledReason
 													size="small"
-													variant="tertiary-neutral"
-													title="Delete key and value"
+													variant="tertiary"
+													aria-label="Edit config value"
+													reason={updateReason}
 													onclick={() => {
-														openDeleteValueModal(entry.name);
+														openEditValueModal(entry.name, entry.value);
 													}}
-												>
-													{#snippet icon()}
-														<TrashIcon style="color:var(--destructive)!important" />
-													{/snippet}
-												</Button>
+													icon={DocPencilIcon}
+												/>
 											{/if}
+											<ButtonWithDisabledReason
+												size="small"
+												variant="tertiary-neutral"
+												aria-label="Delete key and value"
+												reason={updateReason}
+												onclick={() => {
+													openDeleteValueModal(entry.name);
+												}}
+											>
+												{#snippet icon()}
+													<TrashIcon style="color:var(--destructive)!important" />
+												{/snippet}
+											</ButtonWithDisabledReason>
 										</div>
 									</Td>
 								</Tr>
@@ -415,14 +416,13 @@
 						</Tbody>
 					</Table>
 				</div>
-				{#if canMutate}
-					<AddKeyValue
-						initial={config.values.map((v) => ({ name: v.name }))}
-						{teamSlug}
-						{env}
-						{configName}
-					/>
-				{/if}
+				<AddKeyValue
+					initial={config.values.map((v) => ({ name: v.name }))}
+					{teamSlug}
+					{env}
+					{configName}
+					disabledReason={updateReason}
+				/>
 			</section>
 		</div>
 
@@ -439,10 +439,7 @@
 				</ToggleGroup>
 			</ManifestCard>
 			<Workloads workloads={config.workloads} />
-			<Labels
-				labels={config.labels ?? []}
-				onEdit={canMutate ? () => (labelsModalOpen = true) : undefined}
-			/>
+			<Labels labels={config.labels ?? []} onEdit={() => (labelsModalOpen = true)} />
 			<ResourceActivityCard resourceType="config" resource={config} />
 		</div>
 	</div>
@@ -451,6 +448,7 @@
 		<LabelsEditorModal
 			labels={config.labels}
 			title="Edit config labels"
+			access={{ targetID: config.id, permission: 'configs.update', scope: 'for these labels' }}
 			errors={$updateConfigLabels.errors}
 			onsave={saveLabels}
 			onclose={() => (labelsModalOpen = false)}

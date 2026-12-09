@@ -24,11 +24,7 @@ vi.mock('$houdini', () => ({
 }));
 
 describe('Postgres labels', () => {
-	test.each([
-		[true, false, true],
-		[false, true, true],
-		[false, false, false]
-	])('shows label editing for member=%s admin=%s: %s', async (viewerIsMember, isAdmin, canEdit) => {
+	test('lets a non-member open the editor so proposed labels can be checked', async () => {
 		fixture.overview = {
 			errors: null,
 			fetching: false,
@@ -52,8 +48,8 @@ describe('Postgres labels', () => {
 		};
 		const data = {
 			teamSlug: 'test',
-			viewerIsMember,
-			isAdmin,
+			viewerIsMember: false,
+			isAdmin: false,
 			PostgresOverview: new PostgresOverviewStore()
 		};
 		const { body } = await render(Overview, {
@@ -63,6 +59,6 @@ describe('Postgres labels', () => {
 			}
 		});
 		expect(body).toContain('owner=team');
-		expect(body.includes('aria-label="Edit labels"')).toBe(canEdit);
+		expect(body).toContain('aria-label="Edit labels"');
 	});
 });

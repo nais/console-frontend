@@ -11,9 +11,10 @@
 		runsQuery: JobRunsListStore;
 		jobPath: string;
 		ondelete?: (runName: string) => void;
+		deleteRunReason?: string;
 	}
 
-	let { runsQuery, jobPath, ondelete }: Props = $props();
+	let { runsQuery, jobPath, ondelete, deleteRunReason }: Props = $props();
 
 	onMount(() => {
 		const interval = setInterval(() => refetch(), 10_000);
@@ -53,7 +54,7 @@
 		<div class="empty-state"><GraphErrors size="small" {errors} /></div>
 	{/if}
 	{#each runs?.edges ?? [] as { node } (node.id)}
-		<JobRunListItem run={node} {jobPath} {ondelete} />
+		<JobRunListItem run={node} {jobPath} {ondelete} {deleteRunReason} />
 	{:else}
 		{#if $runsQuery.fetching && !errors?.length}
 			<div class="empty-state" role="status" aria-label="Loading job runs">

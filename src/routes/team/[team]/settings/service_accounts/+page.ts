@@ -1,4 +1,5 @@
 import { load_TeamServiceAccounts } from '$houdini';
+import { loadActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
 const rows = 25;
@@ -8,6 +9,12 @@ export async function load(event) {
 	const before = event.url.searchParams.get('before') || '';
 
 	return {
+		serviceAccountCreateAccess: await loadActionAccess(
+			event,
+			{ teamSlug: event.params.team },
+			['service_accounts.create'],
+			'on this team'
+		),
 		...(await addPageMeta(event, {
 			title: 'Service Accounts',
 			pageHeaderTitle: 'Team Settings',

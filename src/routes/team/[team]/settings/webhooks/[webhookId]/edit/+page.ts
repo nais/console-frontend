@@ -1,13 +1,11 @@
 import { load_WebhookEventTypes } from '$houdini';
+import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 
 export async function load(event) {
-	const { viewerIsOwner, isAdmin, WebhookSettings } = await event.parent();
-	if (!viewerIsOwner && !isAdmin) {
-		error(403, 'Only team owners and global administrators can manage webhooks.');
-	}
+	const { WebhookSettings } = await event.parent();
+	await requireActionAccess(event, { targetID: event.params.webhookId }, 'webhooks.update');
 	const node = get(WebhookSettings).data?.node;
 	const name = node?.__typename === 'WebhookSubscription' ? node.name : 'Webhook';
 

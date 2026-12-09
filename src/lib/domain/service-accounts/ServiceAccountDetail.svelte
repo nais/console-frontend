@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import { goto } from '$app/navigation';
 	import {
 		graphql,
@@ -51,13 +52,16 @@
 		serviceAccount,
 		basePath,
 		availableRoles,
-		canManage
+		canManage = false,
+		access
 	}: {
 		serviceAccount: ServiceAccountData;
 		basePath: string;
 		availableRoles: Role[];
-		canManage: boolean;
+		canManage?: boolean;
+		access?: Readonly<Record<string, string | null>>;
 	} = $props();
+	const disabledReason = (permission: string) => access && actionDisabledReason(access, permission);
 
 	const deleteServiceAccount = graphql(`
 		mutation DeleteServiceAccount($input: DeleteServiceAccountInput!) {
@@ -121,7 +125,7 @@
 		<section aria-labelledby="sa-heading">
 			<div class="section-header">
 				<Heading size="medium" as="h2" id="sa-heading">{serviceAccount.name}</Heading>
-				{#if canManage}
+				{#if canManage || access}
 					<ActionMenu>
 						{#snippet trigger(props)}
 							<Button
@@ -134,14 +138,23 @@
 								Actions
 							</Button>
 						{/snippet}
-						<ActionMenuItem icon={PencilIcon} onselect={startEditDescription}>
+						<ActionMenuItem
+							icon={PencilIcon}
+							disabledReason={disabledReason('service_accounts.update')}
+							onselect={startEditDescription}
+						>
 							Edit description
 						</ActionMenuItem>
-						<ActionMenuItem icon={ShieldLockIcon} onselect={() => (editRolesOpen = true)}>
+						<ActionMenuItem
+							icon={ShieldLockIcon}
+							disabledReason={disabledReason('service_accounts.roles.manage')}
+							onselect={() => (editRolesOpen = true)}
+						>
 							Edit roles
 						</ActionMenuItem>
 						<ActionMenuItem
 							icon={TokenIcon}
+							disabledReason={disabledReason('service_accounts.tokens.manage')}
 							href="{basePath}/{serviceAccount.id}/token/create"
 							onselect={pageModalClick}
 						>
@@ -149,6 +162,7 @@
 						</ActionMenuItem>
 						<ActionMenuItem
 							icon={LinkIcon}
+							disabledReason={disabledReason('service_accounts.workload_bindings.manage')}
 							href="{basePath}/{serviceAccount.id}/binding/add"
 							onselect={pageModalClick}
 						>
@@ -157,6 +171,7 @@
 						<ActionMenuDivider />
 						<ActionMenuItem
 							icon={TrashIcon}
+							disabledReason={disabledReason('service_accounts.delete')}
 							variant="danger"
 							onselect={() => (deleteServiceAccountOpen = true)}
 						>
@@ -207,7 +222,12 @@
 		</section>
 
 		<ServiceAccountRoles serviceAccountRoles={serviceAccount} {availableRoles} />
-		<ServiceAccountAuthentications {serviceAccount} {canManage} />
+		<ServiceAccountAuthentications
+			{serviceAccount}
+			canManage={canManage || !!access}
+			tokenDisabledReason={disabledReason('service_accounts.tokens.manage')}
+			bindingDisabledReason={disabledReason('service_accounts.workload_bindings.manage')}
+		/>
 	</div>
 
 	<div class="layout-sidebar">

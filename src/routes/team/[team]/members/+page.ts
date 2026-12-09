@@ -1,4 +1,5 @@
 import { load_Members, OrderDirection, TeamMemberOrderField } from '$houdini';
+import { loadActionAccess } from '#lib/domain/access/actionAccess.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 
@@ -9,6 +10,12 @@ export async function load(event) {
 	const before = event.url.searchParams.get('before') || '';
 	const sortField = urlToOrderField(TeamMemberOrderField, TeamMemberOrderField.NAME, event.url);
 	return {
+		memberAccess: await loadActionAccess(
+			event,
+			{ teamSlug: event.params.team },
+			['teams.members.manage'],
+			'on this team'
+		),
 		...(await addPageMeta(event, {
 			title: 'Members',
 			pageHeaderTitle: '',

@@ -1,13 +1,8 @@
 query Config($config: String!, $team: Slug!, $env: String!) {
-	me {
-		... on User {
-			isAdmin
-		}
-	}
 	team(slug: $team) {
-		viewerIsMember
 		environment(name: $env) {
 			config(name: $config) {
+				id
 				name
 				labels {
 					key

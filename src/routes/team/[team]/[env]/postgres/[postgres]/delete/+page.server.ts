@@ -1,5 +1,5 @@
 import { graphql } from '$houdini';
-import { requirePostgresAccess } from '#lib/domain/postgres/access.server.js';
+import { requirePostgresAction } from '#lib/domain/postgres/access.server.js';
 import { formString } from '#lib/domain/postgres/forms.js';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
@@ -14,7 +14,7 @@ const mutation = graphql(`
 
 export const actions = {
 	default: async (event) => {
-		await requirePostgresAccess(event, event.params.team);
+		await requirePostgresAction(event, 'postgres.delete');
 		const name = formString(await event.request.formData(), 'name');
 		const expected = `${event.params.env}/${event.params.postgres}`;
 		if (name !== expected) {

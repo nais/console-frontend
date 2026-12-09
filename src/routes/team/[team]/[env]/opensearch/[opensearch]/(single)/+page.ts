@@ -3,6 +3,7 @@ import {
 	OpenSearchAccessOrderField,
 	type OpenSearchAccessOrderField$options
 } from '$houdini';
+import { loadActionAccess } from '#lib/domain/access/actionAccess.js';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
 import { redirect } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -26,7 +27,8 @@ export async function load(event) {
 		}
 	});
 
-	const name = get(loadValkey.OpenSearchInstance).data?.team.environment.openSearch.name;
+	const instance = get(loadValkey.OpenSearchInstance).data?.team.environment.openSearch;
+	const name = instance?.name;
 	if (!!name && name !== event.params.opensearch) {
 		redirect(307, `/team/${event.params.team}/${event.params.env}/opensearch/${name}`);
 	}
@@ -36,6 +38,12 @@ export async function load(event) {
 			title: event.params.opensearch,
 			docPath: '/persistence/opensearch/'
 		})),
-		...loadValkey
+		...loadValkey,
+		openSearchAccess: await loadActionAccess(
+			event,
+			instance ? { targetID: instance.id } : undefined,
+			['opensearches.update', 'opensearches.delete', 'opensearches.maintenance.start'],
+			'on this OpenSearch instance'
+		)
 	};
 }

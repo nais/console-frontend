@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import WebhookActivityCard from '#lib/domain/webhooks/WebhookActivityCard.svelte';
 	import WebhookDeliveryLog from '#lib/domain/webhooks/WebhookDeliveryLog.svelte';
 	import WebhookEvents from '#lib/domain/webhooks/WebhookEvents.svelte';
@@ -49,7 +50,9 @@
 	const deliveries = $derived(
 		deliveryNode?.__typename === 'WebhookSubscription' ? deliveryNode.deliveries : null
 	);
-	const canManage = $derived(viewerIsOwner || isAdmin);
+	const showTestHelp = $derived(viewerIsOwner || isAdmin);
+	const updateReason = $derived(actionDisabledReason(data.webhookAccess, 'webhooks.update'));
+	const deleteReason = $derived(actionDisabledReason(data.webhookAccess, 'webhooks.delete'));
 	const uid = $props.id();
 	let deleteOpen = $state(false);
 	let deleting = $state(false);
@@ -57,7 +60,7 @@
 	let testing = $state(false);
 </script>
 
-{#if webhook && canManage}
+{#if webhook}
 	<HeaderActions>
 		<ActionMenu>
 			{#snippet trigger(props)}
@@ -76,6 +79,7 @@
 				icon={SendIcon}
 				form={`${uid}-test`}
 				disabled={testing}
+				disabledReason={updateReason}
 				onselect={(event: MouseEvent & { currentTarget: HTMLButtonElement }) =>
 					event.currentTarget.form?.requestSubmit()}
 			>
@@ -86,17 +90,27 @@
 					icon={ArrowCirclepathIcon}
 					form={`${uid}-enable`}
 					disabled={enabling}
+					disabledReason={updateReason}
 					onselect={(event: MouseEvent & { currentTarget: HTMLButtonElement }) =>
 						event.currentTarget.form?.requestSubmit()}
 				>
 					Re-enable webhook
 				</ActionMenuItem>
 			{/if}
-			<ActionMenuItem href="/team/{teamSlug}/settings/webhooks/{webhook.id}/edit" icon={PencilIcon}>
+			<ActionMenuItem
+				href="/team/{teamSlug}/settings/webhooks/{webhook.id}/edit"
+				icon={PencilIcon}
+				disabledReason={updateReason}
+			>
 				Edit
 			</ActionMenuItem>
 			<ActionMenuDivider />
-			<ActionMenuItem icon={TrashIcon} variant="danger" onselect={() => (deleteOpen = true)}>
+			<ActionMenuItem
+				icon={TrashIcon}
+				variant="danger"
+				disabledReason={deleteReason}
+				onselect={() => (deleteOpen = true)}
+			>
 				Delete
 			</ActionMenuItem>
 		</ActionMenu>
@@ -114,7 +128,7 @@
 
 <div class="webhook-detail">
 	{#if webhook}
-		{#if canManage}
+		{#if !updateReason}
 			<form
 				id={`${uid}-test`}
 				hidden
@@ -132,7 +146,7 @@
 				}}
 			></form>
 		{/if}
-		{#if canManage && !webhook.enabled}
+		{#if !updateReason && !webhook.enabled}
 			<form
 				id={`${uid}-enable`}
 				hidden
@@ -182,7 +196,7 @@
 							Queued deliveries are paused while this webhook is disabled.
 						</BodyShort>
 					{/if}
-					{#if canManage}
+					{#if showTestHelp}
 						<BodyShort size="small">
 							Send a test event from Actions, even while disabled. Limited to one test every 30
 							seconds; tests never retry or affect webhook health.
@@ -261,7 +275,7 @@
 			</aside>
 		</div>
 
-		{#if canManage}
+		{#if !deleteReason}
 			<Modal bind:open={deleteOpen} header="Delete webhook" width="small">
 				<form
 					class="delete-form"

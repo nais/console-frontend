@@ -1,6 +1,5 @@
-import { load_WorkloadActionAccess, ViewerAccessDecision } from '$houdini';
+import { loadActionDecisions } from '#lib/domain/access/actionAccess.js';
 import { error, type LoadEvent } from '@sveltejs/kit';
-import { get } from 'svelte/store';
 
 export const appPermissions = {
 	restart: 'applications.restart',
@@ -30,39 +29,11 @@ export async function loadWorkloadAccess(
 ): Promise<WorkloadAccess | null> {
 	if (!targetID) return null;
 
-	const { WorkloadActionAccess } = await load_WorkloadActionAccess({
-		event,
-		variables: {
-			checks: permissions.map((permission) => ({
-				targetID,
-				permission,
-				checkAvailability: false,
-				requireDirectTeamGrant: false
-			}))
-		},
-		blocking: true
-	});
-	const result = get(WorkloadActionAccess);
-	const statuses = result.data?.viewerAccess;
-	const failed =
-		!!result.errors?.length ||
-		statuses?.length !== permissions.length ||
-		permissions.some(
-			(permission) =>
-				statuses.filter(
-					(status) => status.permission === permission && status.availability === null
-				).length !== 1
-		);
+	const decisions = await loadActionDecisions(event, { targetID }, permissions);
+	const failed = permissions.some((permission) => decisions.get(permission) === 'failed');
 	const allowed = failed
 		? []
-		: permissions.filter((permission) =>
-				statuses.some(
-					(status) =>
-						status.permission === permission &&
-						status.allowed &&
-						status.decision === ViewerAccessDecision.ALLOWED
-				)
-			);
+		: permissions.filter((permission) => decisions.get(permission) === 'allowed');
 
 	return { targetID, allowed, failed };
 }

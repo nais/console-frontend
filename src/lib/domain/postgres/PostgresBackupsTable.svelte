@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import { TrashIcon } from '#lib/icons/index.js';
-	import { Button, StatusIndicator, Tag, Td, Th, Tooltip, Tr } from '#lib/shadcn/ui/index.js';
+	import { StatusIndicator, Tag, Td, Th, Tooltip, Tr } from '#lib/shadcn/ui/index.js';
+	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
 	import ResourceTable from '#lib/ui/ResourceTable.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { pluralize } from '#lib/utils/formatters.js';
@@ -31,10 +33,18 @@
 		teamSlug: string;
 		showSource?: boolean;
 		canManage?: boolean;
+		access: Readonly<Record<string, Readonly<Record<string, string | null>>>>;
 		ondelete?: (backup: PostgresBackupRow) => void;
 	}
 
-	let { backups, teamSlug, showSource = false, canManage = false, ondelete }: Props = $props();
+	let {
+		backups,
+		teamSlug,
+		showSource = false,
+		canManage = false,
+		access,
+		ondelete
+	}: Props = $props();
 </script>
 
 <ResourceTable label="Backups" interactive={false}>
@@ -115,22 +125,24 @@
 				<Td>
 					<div class="action-cell">
 						{#if backupRestorable(backup)}
-							<Button
+							<ButtonWithDisabledReason
 								as="a"
 								href={restorePostgresBackupHref(teamSlug, backup.environmentName, backup.name)}
 								variant="tertiary"
 								size="xsmall"
 								aria-label="Restore backup {backup.name}"
+								reason={actionDisabledReason(access[backup.id], 'postgres.backups.read')}
 							>
 								Restore
-							</Button>
+							</ButtonWithDisabledReason>
 						{/if}
 						{#if ondelete}
-							<Button
+							<ButtonWithDisabledReason
 								variant="tertiary"
 								size="xsmall"
 								icon={TrashIcon}
 								aria-label="Delete backup {backup.name}"
+								reason={actionDisabledReason(access[backup.id], 'postgres.backups.delete')}
 								onclick={() => ondelete(backup)}
 							/>
 						{/if}

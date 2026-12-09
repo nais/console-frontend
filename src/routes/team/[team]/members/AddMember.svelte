@@ -8,10 +8,11 @@
 	interface Props {
 		open: boolean;
 		team: string;
+		canAssignOwner: boolean;
 		oncreated?: () => void;
 	}
 
-	let { open = $bindable(), team, oncreated }: Props = $props();
+	let { open = $bindable(), team, canAssignOwner, oncreated }: Props = $props();
 
 	const store = graphql(`
 		query AddMemberQuery($team: Slug!) {
@@ -76,6 +77,10 @@
 	let errors: string[] = $state.raw([]);
 	const submit = async () => {
 		errors = [];
+		if (membershipType === 'OWNER' && !canAssignOwner) {
+			errors = ['Changing team ownership also requires authority over Team administration.'];
+			return;
+		}
 		const userID = $store.data?.users.nodes.find(
 			(u) =>
 				email.localeCompare(u.email, undefined, {
@@ -141,7 +146,7 @@
 			description="Viewers have read-only access by default. Additional access can be assigned in Access."
 			bind:value={membershipType}
 		>
-			<option value="OWNER">{membershipTypeLabels.OWNER}</option>
+			<option value="OWNER" disabled={!canAssignOwner}>{membershipTypeLabels.OWNER}</option>
 			<option value="MEMBER">{membershipTypeLabels.MEMBER}</option>
 			<option value="VIEWER">{membershipTypeLabels.VIEWER}</option>
 		</Select>

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import HeaderActions from '#lib/ui/HeaderActions.svelte';
 	import { clonePostgresHref } from '#lib/domain/postgres/recovery.js';
+	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import {
 		ActionMenu,
 		ActionMenuDivider,
@@ -71,43 +72,45 @@
 	]);
 </script>
 
-{#if data.viewerIsMember || data.isAdmin}
-	<HeaderActions>
-		<ActionMenu>
-			{#snippet trigger(props)}
-				<Button
-					variant="secondary"
-					size="small"
-					icon={MenuElipsisVerticalIcon}
-					iconPosition="right"
-					{...props}
-				>
-					Actions
-				</Button>
-			{/snippet}
-			<ActionMenuItem
-				icon={PencilWritingIcon}
-				href={resolve('/team/[team]/[env]/postgres/[postgres]/edit', page.params as never)}
+<HeaderActions>
+	<ActionMenu>
+		{#snippet trigger(props)}
+			<Button
+				variant="secondary"
+				size="small"
+				icon={MenuElipsisVerticalIcon}
+				iconPosition="right"
+				{...props}
 			>
-				Edit
-			</ActionMenuItem>
+				Actions
+			</Button>
+		{/snippet}
+		<ActionMenuItem
+			icon={PencilWritingIcon}
+			href={resolve('/team/[team]/[env]/postgres/[postgres]/edit', page.params as never)}
+			disabledReason={actionDisabledReason(data.postgresAccess, 'postgres.update')}
+		>
+			Edit
+		</ActionMenuItem>
+		{#if data.viewerIsMember || data.isAdmin}
 			<ActionMenuDivider />
 			<ActionMenuItem
 				href={clonePostgresHref(page.params.team!, page.params.env!, page.params.postgres!)}
 			>
 				Clone database
 			</ActionMenuItem>
-			<ActionMenuDivider />
-			<ActionMenuItem
-				icon={TrashIcon}
-				variant="danger"
-				href={resolve('/team/[team]/[env]/postgres/[postgres]/delete', page.params as never)}
-			>
-				Delete
-			</ActionMenuItem>
-		</ActionMenu>
-	</HeaderActions>
-{/if}
+		{/if}
+		<ActionMenuDivider />
+		<ActionMenuItem
+			icon={TrashIcon}
+			variant="danger"
+			href={resolve('/team/[team]/[env]/postgres/[postgres]/delete', page.params as never)}
+			disabledReason={actionDisabledReason(data.postgresAccess, 'postgres.delete')}
+		>
+			Delete
+		</ActionMenuItem>
+	</ActionMenu>
+</HeaderActions>
 
 <NavTabs items={tabs} value={routeId} ariaLabel="Postgres navigation" />
 <div class="tab-content">
