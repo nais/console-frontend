@@ -87,8 +87,13 @@ async function renderPage(
 			writable({
 				data: {
 					team: {
-						environments: ['dev-gcp', 'prod-gcp'].map((name) => ({
-							gcpProjectID: `project-${name}`,
+						environments: [
+							{ name: 'dev-fss', gcpProjectID: 'project-dev-fss' },
+							{ name: 'dev-gcp', gcpProjectID: 'project-dev-gcp' },
+							{ name: 'prod-gcp', gcpProjectID: 'project-prod-gcp' },
+							{ name: 'dev-fss-staging', gcpProjectID: null }
+						].map(({ name, gcpProjectID }) => ({
+							gcpProjectID,
 							environment: { name }
 						}))
 					}
@@ -125,6 +130,16 @@ async function input(name: string, value: string) {
 	await tick();
 	flushSync();
 }
+
+test('only hides environments ending in -fss, regardless of GCP project ID', async () => {
+	await renderPage();
+	const select = document.querySelector<HTMLSelectElement>('select[name="environment"]')!;
+	expect(Array.from(select.options, (option) => option.value)).toEqual([
+		'dev-gcp',
+		'prod-gcp',
+		'dev-fss-staging'
+	]);
+});
 
 test.each(['AVAILABLE', 'UNAVAILABLE'] as const)(
 	'preview %s preserves legacy member access',

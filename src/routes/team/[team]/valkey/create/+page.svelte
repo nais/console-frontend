@@ -35,7 +35,11 @@
 	const { CreateValkeyEnvironments, CreateValkeyAvailability, UserInfo } = $derived(data);
 
 	const environments = $derived(
-		($CreateValkeyEnvironments.data?.team.environments ?? []).filter((env) => !!env.gcpProjectID)
+		// Temporary hack: hide FSS environments by name instead of requiring a GCP project ID.
+		// ($CreateValkeyEnvironments.data?.team.environments ?? []).filter((env) => !!env.gcpProjectID)
+		($CreateValkeyEnvironments.data?.team.environments ?? []).filter(
+			({ environment }) => !environment.name.endsWith('-fss')
+		)
 	);
 
 	const form: PageProps['form'] = $derived(page.form);
