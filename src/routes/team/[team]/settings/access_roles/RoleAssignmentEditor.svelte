@@ -187,7 +187,7 @@
 				{#if condition.error}
 					Scope incomplete
 				{:else if assignment.conditionMode === 'none'}
-					{tenant ? 'No restrictions on this grant' : 'No restrictions within this team'}
+					{tenant ? 'No restrictions on this assignment' : 'No restrictions within this team'}
 				{:else if assignment.conditionMode === 'advanced'}
 					CEL: <code>{condition.condition}</code>
 				{:else}

@@ -38,7 +38,7 @@
 			withSubRoutes: true
 		},
 		{
-			tab: 'Access roles',
+			tab: 'Access',
 			routeId: '/admin/access_roles',
 			withSubRoutes: true
 		}

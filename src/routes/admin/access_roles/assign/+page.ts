@@ -42,7 +42,7 @@ export const load: PageLoad = async (event) => {
 		...users,
 		...accounts,
 		...(await addPageMeta(event, {
-			title: 'Assign tenant roles',
+			title: 'Assign tenant role',
 			pageHeaderTitle: 'Assign tenant roles'
 		}))
 	};

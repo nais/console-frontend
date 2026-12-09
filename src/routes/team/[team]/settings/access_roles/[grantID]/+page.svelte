@@ -5,6 +5,7 @@
 	import Highlight from 'svelte-highlight/Highlight.svelte';
 	import cel from 'svelte-highlight/languages/cel';
 	import '../../../../../../styles/highlight.css';
+	import { assignmentSourceLabels } from '../grantAssignmentSource';
 	import { grantAudienceLabel } from '../grantAudience';
 	import { grantPath } from '../teamGrant';
 	import type { PageProps } from './$types';
@@ -18,7 +19,7 @@
 {#if canEdit}
 	<div class="detail-actions">
 		<Button as="a" href={`${grantPath(data.teamSlug, grant.id)}/edit`} icon={PencilIcon}>
-			Edit grant
+			Edit assignment
 		</Button>
 	</div>
 {/if}
@@ -26,7 +27,7 @@
 <section aria-labelledby={`${uid}-assignment`}>
 	<Heading as="h2" size="small" id={`${uid}-assignment`} spacing>Assignment</Heading>
 	<dl class="settings-list">
-		<dt>Recipient</dt>
+		<dt>Assigned to</dt>
 		<dd>
 			{#if recipient?.__typename === 'User'}
 				{recipient.name}<br />{recipient.email}
@@ -37,11 +38,13 @@
 			{:else if grant.repositoryName}
 				{grant.repositoryName} (repository)
 			{:else}
-				Recipient unavailable
+				Assignment target unavailable
 			{/if}
 		</dd>
 		<dt>Role</dt>
 		<dd>{role?.name ?? 'Role unavailable'}</dd>
+		<dt>Assignment source</dt>
+		<dd>{assignmentSourceLabels[grant.assignmentSource]}</dd>
 		<dt>Status</dt>
 		<dd>{status}</dd>
 		<dt>Condition</dt>
@@ -65,16 +68,16 @@
 		<dt>Created</dt>
 		<dd><Time time={grant.createdAt} dateFormat="d MMM yyyy, HH:mm:ss XXX" /></dd>
 		{#if grant.revokedAt}
-			<dt>Revoked</dt>
+			<dt>Removed</dt>
 			<dd><Time time={grant.revokedAt} dateFormat="d MMM yyyy, HH:mm:ss XXX" /></dd>
 		{/if}
 		{#if grant.revokeReason}
-			<dt>Revocation reason</dt>
+			<dt>Removal reason</dt>
 			<dd>{grant.revokeReason}</dd>
 		{/if}
 	</dl>
 	{#if grant.managed}
-		<BodyShort>This grant is managed by its source and cannot be edited here.</BodyShort>
+		<BodyShort>This assignment cannot be edited here.</BodyShort>
 	{/if}
 </section>
 

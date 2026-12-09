@@ -17,6 +17,7 @@ query RecipientAccessGrants(
 						condition
 						expiresAt
 						managed
+						assignmentSource
 					}
 				}
 				pageInfo {
@@ -37,6 +38,7 @@ query RecipientAccessGrants(
 						condition
 						expiresAt
 						managed
+						assignmentSource
 					}
 				}
 				pageInfo {

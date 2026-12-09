@@ -58,7 +58,8 @@ const grant: Grant = {
 	roleID: 'role-id',
 	condition: null,
 	expiresAt: null,
-	managed: false
+	managed: false,
+	assignmentSource: 'DIRECT'
 };
 
 function grantPage(nodes: Grant[], nextCursor: string | null = null): Subject['grants'] {
@@ -88,7 +89,9 @@ const members: Subject = {
 	id: 'members-subject',
 	audience: 'TEAM_MEMBERS',
 	repositoryName: null,
-	grants: grantPage([{ ...grant, id: 'managed-members', managed: true }])
+	grants: grantPage([
+		{ ...grant, id: 'managed-members', managed: true, assignmentSource: 'TEAM_MEMBERSHIP' }
+	])
 };
 
 const roleDetails = Object.fromEntries(
@@ -176,14 +179,14 @@ test.each([true, false])(
 		await renderPage(allowed, [user, members, repo]);
 		expect(document.querySelector('form:not([role="search"])')).toBeNull();
 		const action = [...document.querySelectorAll('a')].find(
-			(link) => link.textContent?.trim() === 'Assign roles'
+			(link) => link.textContent?.trim() === 'Assign role'
 		)!;
 		expect(action.getAttribute('href')).toBe(
 			allowed ? '/team/example/settings/access_roles/assign' : null
 		);
 		expect(
 			[...document.querySelectorAll('a')]
-				.filter((link) => link.textContent?.includes('Edit roles'))
+				.filter((link) => link.textContent?.includes('Edit assignments'))
 				.map((link) => link.getAttribute('href'))
 		).toEqual(
 			allowed
@@ -214,15 +217,18 @@ test('shows inline user and service account identities alongside groups and repo
 	expect(headings).toEqual([
 		'Ada Example',
 		'Build agent (service account)',
-		'Team members',
+		'Regular team members',
 		'example/repo (repository)'
 	]);
 	expect(document.body.textContent).toContain('ada@example.com');
 	expect(
 		document
-			.querySelector('[aria-label="Edit roles for Build agent (service account)"]')
+			.querySelector('[aria-label="Edit assignments for Build agent (service account)"]')
 			?.getAttribute('href')
 	).toBe('/team/example/settings/access_roles/recipients/service-id/edit');
+	expect(
+		document.querySelector('[aria-label="Roles for Regular team members"]')?.textContent
+	).toContain('From team membership');
 });
 
 test('shows condition and expiry indicators only on the affected roles', async () => {
@@ -248,10 +254,10 @@ test('shows condition and expiry indicators only on the affected roles', async (
 	]);
 
 	const roles = document.querySelectorAll('[aria-label="Roles for Ada Example"] li');
-	expect([...roles].map((role) => role.textContent?.trim())).toEqual([
-		'Valkey editor',
-		'Secret viewer (Conditional)',
-		'Application editor (Expires)'
+	expect([...roles].map((role) => role.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+		'Valkey editor · Assigned directly',
+		'Secret viewer (Conditional) · Assigned directly',
+		'Application editor (Expires) · Assigned directly'
 	]);
 	expect([...roles].some((role) => role.querySelector('.sr-only'))).toBe(false);
 });
@@ -266,7 +272,14 @@ test('highlights only roles with a single matching grant and keeps the other rol
 			grants: grantPage([
 				{ ...grant, condition },
 				{ ...grant, id: 'editor-expiry', expiresAt },
-				{ ...grant, id: 'managed-match', condition, expiresAt, managed: true },
+				{
+					...grant,
+					id: 'managed-match',
+					condition,
+					expiresAt,
+					managed: true,
+					assignmentSource: 'MANAGED'
+				},
 				{ ...grant, id: 'viewer-match', roleID: 'secret-role-id', condition, expiresAt }
 			])
 		}
@@ -321,11 +334,11 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 		[...document.querySelectorAll<HTMLLabelElement>('label')].find(
 			(item) => item.textContent?.replace(/\s+/g, ' ').trim() === label
 		)?.control as HTMLInputElement;
-	expect(document.body.textContent).toContain('No recipients match these filters.');
+	expect(document.body.textContent).toContain('No role assignments match these filters.');
 	expect(choice('Valkey editor 0').checked).toBe(true);
 	expect(choice('Application editor 1').checked).toBe(true);
 	expect(choice('Secret viewer 4').checked).toBe(false);
-	expect(choice('Manually assigned 3').checked).toBe(false);
+	expect(choice('Assigned directly 3').checked).toBe(false);
 	expect(choice('Service accounts 1').checked).toBe(true);
 	choice('Users 2').click();
 	expect(goto).toHaveBeenCalledOnce();
@@ -363,29 +376,42 @@ test('keeps multiple facet choices selected while searching roles and resets sta
 	expect(removed.get('role')).toBe('app-role-id');
 });
 
-test('summarizes repeated grants as one role and indicates when only some grants are restricted', async () => {
+test('shows every source on one role when its assignments have mixed sources and terms', async () => {
 	const condition = 'resource.environment == "dev"';
 	const expiresAt = new Date('2027-01-01T10:00:00Z');
 	await renderPage(true, [
 		{
-			...repo,
+			...members,
 			grants: grantPage([
 				grant,
 				{ ...grant, id: 'conditional', condition },
-				{ ...grant, id: 'expiring', expiresAt },
-				{ ...grant, id: 'conditional-expiring', condition, expiresAt, managed: true }
+				{
+					...grant,
+					id: 'expiring',
+					expiresAt,
+					managed: true,
+					assignmentSource: 'MANAGED'
+				},
+				{
+					...grant,
+					id: 'membership-assignment',
+					managed: true,
+					assignmentSource: 'TEAM_MEMBERSHIP'
+				}
 			])
 		}
 	]);
 
-	const list = document.querySelector('[aria-label="Roles for example/repo (repository)"]')!;
+	const list = document.querySelector('[aria-label="Roles for Regular team members"]')!;
 	expect(list.querySelectorAll('li')).toHaveLength(1);
 	expect(list.querySelectorAll('a')).toHaveLength(0);
 	expect(list.textContent).toContain('Valkey editor');
 	expect(list.querySelector('.role-restrictions:not(.sr-only)')?.textContent?.trim()).toBe(
-		'(Some grants: Conditional, Expires)'
+		'(Some assignments: Conditional, Expires)'
 	);
-	expect(list.querySelector('[title="Some grants are managed"]')).not.toBeNull();
+	expect(list.textContent).toContain(
+		'From team membership · Assigned directly · Managed by its source'
+	);
 	expect(list.textContent).not.toContain(condition);
 	expect(list.querySelector('time')).toBeNull();
 });
@@ -393,7 +419,7 @@ test('summarizes repeated grants as one role and indicates when only some grants
 test('labels audience grants even though they have no individual recipient', async () => {
 	const audiences = [
 		['TEAM_OWNERS', 'Team owners', 'All owners of this team'],
-		['TEAM_MEMBERS', 'Team members', 'All members of this team'],
+		['TEAM_MEMBERS', 'Regular team members', 'Members of this team, excluding owners and viewers'],
 		['ALL_USERS', 'All signed-in users', undefined]
 	] as const;
 	await renderPage(
@@ -413,14 +439,14 @@ test('labels audience grants even though they have no individual recipient', asy
 	);
 	const descriptions = headings.map((heading) => heading.nextElementSibling?.textContent?.trim());
 	expect(descriptions).toEqual(audiences.map(([, , description]) => description));
-	expect(document.body.textContent).not.toContain('Recipient unavailable');
+	expect(document.body.textContent).not.toContain('Assignment target unavailable');
 	const links = [...document.querySelectorAll('a')].filter((link) =>
-		link.textContent?.includes('Edit roles')
+		link.textContent?.includes('Edit assignments')
 	);
 	expect(links.map((link) => [link.getAttribute('href'), link.getAttribute('aria-label')])).toEqual(
 		audiences.map(([audience, label]) => [
 			`/team/example/settings/access_roles/recipients/${audience}/edit`,
-			`Edit roles for ${label}`
+			`Edit assignments for ${label}`
 		])
 	);
 });
@@ -512,7 +538,7 @@ test('loads another page of roles under the same recipient', async () => {
 test('keeps the collection header, assignment action and empty state when there are no grants', async () => {
 	await renderPage(true, []);
 	const heading = document.querySelector('h2');
-	expect(heading?.textContent?.trim()).toBe('Team grant recipients');
+	expect(heading?.textContent?.trim()).toBe('Role assignments');
 	expect(heading?.parentElement?.textContent).toContain('0');
 	const links = new Map(
 		[...document.querySelectorAll('header a')].map((link) => [
@@ -520,7 +546,7 @@ test('keeps the collection header, assignment action and empty state when there 
 			link.getAttribute('href')
 		])
 	);
-	expect(links.get('Assign roles')).toBe('/team/example/settings/access_roles/assign');
+	expect(links.get('Assign role')).toBe('/team/example/settings/access_roles/assign');
 	expect(links.get('Custom roles')).toBe('/team/example/settings/access_roles/custom_roles');
-	expect(document.body.textContent).toContain('No current grants have been issued on this team.');
+	expect(document.body.textContent).toContain('No roles are currently assigned on this team.');
 });

@@ -30,7 +30,7 @@ export const actions = {
 		const { team, grantID } = event.params;
 		const detail = await loadTeamGrant(event, team, grantID);
 		if (!detail.canEdit || !detail.role || !detail.recipient) {
-			error(403, 'You cannot edit this grant.');
+			error(403, 'You cannot edit this assignment.');
 		}
 		const data = await event.request.formData();
 		const assignment = readRoleAssignment(data, 0, detail.role.id);
@@ -42,7 +42,7 @@ export const actions = {
 			[...data.values()].some((value) => typeof value !== 'string')
 		) {
 			return fail(400, {
-				message: 'The grant settings are incomplete. Try again.',
+				message: 'The assignment terms are incomplete. Try again.',
 				assignment: null as RoleAssignment | null,
 				stale: false
 			});
@@ -50,7 +50,7 @@ export const actions = {
 		const invalid = (status: number, message: string, stale = false) =>
 			fail(status, { message, assignment, stale });
 		const changed = () =>
-			invalid(409, 'The recipient’s grants changed. Reload this page before trying again.', true);
+			invalid(409, 'The role assignments changed. Reload this page before trying again.', true);
 		const recipientID = detail.recipient.id;
 		try {
 			const snapshot = await loadRecipientGrants(recipientID, team, event);
@@ -99,12 +99,16 @@ export const actions = {
 			) {
 				return invalid(
 					502,
-					'Unable to confirm that the grant was saved. Reload the page before trying again.',
+					'Unable to confirm that the assignment was saved. Reload the page before trying again.',
 					true
 				);
 			}
 		} catch {
-			return invalid(502, 'Unable to save the grant. Reload the page before trying again.', true);
+			return invalid(
+				502,
+				'Unable to save the assignment. Reload the page before trying again.',
+				true
+			);
 		}
 		redirect(303, grantPath(team, grantID));
 	}

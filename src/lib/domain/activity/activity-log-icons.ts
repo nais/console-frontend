@@ -80,7 +80,7 @@ export const icons: { [typename: string]: Component } = {
 	/* Team & members */
 	TeamMemberAddedActivityLogEntry: PersonGroupIcon,
 	TeamMemberRemovedActivityLogEntry: PersonGroupIcon,
-	TeamMemberSetRoleActivityLogEntry: PersonGroupIcon,
+	TeamMembershipTypeChangedActivityLogEntry: PersonGroupIcon,
 	TeamCreatedActivityLogEntry: PersonGroupIcon,
 	TeamUpdatedActivityLogEntry: PersonGroupIcon,
 	TeamEnvironmentUpdatedActivityLogEntry: PersonGroupIcon,

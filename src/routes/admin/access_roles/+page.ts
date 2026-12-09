@@ -46,7 +46,7 @@ export const load: PageLoad = async (event) => {
 	);
 	return {
 		...(await addPageMeta(event, {
-			title: 'Access roles',
+			title: 'Access',
 			pageHeaderTitle: 'Tenant access roles'
 		})),
 		...permissions,

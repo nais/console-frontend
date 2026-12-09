@@ -8,7 +8,7 @@ export const recipientTypeLabels = {
 	REPOSITORY: 'Repositories'
 } satisfies Record<AccessGrantSubjectType$options, string>;
 
-export const grantSourceLabels = { manual: 'Manually assigned', managed: 'Managed' };
+export const grantSourceLabels = { manual: 'Assigned directly', managed: 'Managed assignments' };
 
 export const recipientCursorReset = { before: '', after: '' };
 export const roleCursorReset = { roleBefore: '', roleAfter: '' };

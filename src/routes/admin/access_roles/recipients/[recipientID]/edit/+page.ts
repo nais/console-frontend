@@ -13,7 +13,7 @@ export const load: PageLoad = async (event) => {
 	return {
 		...(await loadRecipientRoleEditor(event, undefined, event.params.recipientID, caller.id)),
 		...(await addPageMeta(event, {
-			title: 'Edit tenant roles',
+			title: 'Edit tenant role assignments',
 			pageHeaderTitle: 'Edit tenant roles'
 		}))
 	};

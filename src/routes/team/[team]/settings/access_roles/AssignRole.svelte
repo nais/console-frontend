@@ -278,7 +278,7 @@
 			grantState = {
 				...pending,
 				loading: false,
-				error: error instanceof Error ? error.message : 'Unable to load current grants.'
+				error: error instanceof Error ? error.message : 'Unable to load current assignments.'
 			};
 		}
 	}
@@ -317,7 +317,7 @@
 	{#if formData?.error}<Alert variant="error">{formData.error}</Alert>{/if}
 	<input type="hidden" name="expectedRevision" value={currentGrants?.snapshot?.revision ?? ''} />
 	<section aria-labelledby={`${uid}-recipient`} class="recipient-section">
-		<Heading as="h2" size="small" id={`${uid}-recipient`}>Recipient</Heading>
+		<Heading as="h2" size="small" id={`${uid}-recipient`}>Assigned to</Heading>
 		{#if !recipientID}
 			<BodyShort>
 				{team
@@ -338,15 +338,15 @@
 		/>
 		{#if recipientID}
 			{#if currentGrants?.loading}
-				<BodyShort role="status">Checking existing roles…</BodyShort>
+				<BodyShort role="status">Checking existing assignments…</BodyShort>
 			{:else if currentGrants?.snapshot}
 				<BodyShort role="status">
-					Existing {team ? 'roles and team membership' : 'grants'} won’t change.
+					Existing role assignments{team ? ' and team membership' : ''} won’t change.
 				</BodyShort>
 			{:else}
 				{#if currentGrants?.error}<Alert variant="error">{currentGrants.error}</Alert>{/if}
 				<Button type="button" variant="secondary" onclick={() => loadGrants(recipientID)}>
-					Reload current grants
+					Reload assignments
 				</Button>
 			{/if}
 		{/if}
@@ -486,7 +486,9 @@
 		<div class="form-actions">
 			<Button as="a" href={accessRolesPath(team)} variant="tertiary">Cancel</Button>
 			{#if recipientID}
-				<Button type="submit" disabled={!canSubmit} loading={submitting}>Assign roles</Button>
+				<Button type="submit" disabled={!canSubmit} loading={submitting}>
+					{assignments.length > 1 ? 'Assign roles' : 'Assign role'}
+				</Button>
 			{/if}
 		</div>
 	</div>

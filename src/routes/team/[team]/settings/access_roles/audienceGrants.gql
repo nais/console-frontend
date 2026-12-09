@@ -9,6 +9,7 @@ query AudienceAccessGrants($team: Slug, $audience: AccessGrantAudience!, $after:
 				condition
 				expiresAt
 				managed
+				assignmentSource
 			}
 		}
 		pageInfo {

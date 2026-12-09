@@ -38,7 +38,7 @@ export function activityTooltip(typename: string): string {
 			return 'Repository';
 		case 'TeamMemberAddedActivityLogEntry':
 		case 'TeamMemberRemovedActivityLogEntry':
-		case 'TeamMemberSetRoleActivityLogEntry':
+		case 'TeamMembershipTypeChangedActivityLogEntry':
 		case 'TeamConfirmDeleteKeyActivityLogEntry':
 		case 'TeamCreateDeleteKeyActivityLogEntry':
 		case 'TeamCreatedActivityLogEntry':

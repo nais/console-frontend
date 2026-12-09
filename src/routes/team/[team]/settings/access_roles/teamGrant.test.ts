@@ -97,7 +97,7 @@ test.each([
 	[{ managed: true }, 'Active'],
 	[{ recipientID: null, repositoryName: 'org/repo' }, 'Active'],
 	[{ expiresAt: new Date(0) }, 'Expired'],
-	[{ revokedAt: new Date(0) }, 'Revoked']
+	[{ revokedAt: new Date(0) }, 'Removed']
 ])('allows inspection without editing for %j', async (overrides, status) => {
 	showGrant(overrides);
 	await expect(loadTeamGrant(event, 'team-a', 'grant-id')).resolves.toMatchObject({

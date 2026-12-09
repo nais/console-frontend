@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, TeamMemberOrderField } from '$houdini';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
+	import { membershipTypeLabels } from '#lib/domain/team/membershipType.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
 	import Confirm from '#lib/ui/Confirm.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -58,13 +59,11 @@
 	const sortFields: { value: TeamMemberOrderFieldOptions; label: string }[] = [
 		{ value: TeamMemberOrderField.NAME, label: 'Name' },
 		{ value: TeamMemberOrderField.EMAIL, label: 'Email' },
-		{ value: TeamMemberOrderField.ROLE, label: 'Role' }
+		{ value: TeamMemberOrderField.MEMBERSHIP_TYPE, label: 'Membership type' }
 	];
 
 	const currentSortField: TeamMemberOrderFieldOptions = $derived(
-		(Object.values(TeamMemberOrderField).find((f) =>
-			page.url.searchParams.get('sort')?.startsWith(f)
-		) as TeamMemberOrderFieldOptions | undefined) ?? TeamMemberOrderField.NAME
+		$Members.variables?.orderBy?.field ?? TeamMemberOrderField.NAME
 	);
 
 	const currentSortDirection: OrderDirectionOptions = $derived(
@@ -127,7 +126,7 @@
 					</button>
 				{/snippet}
 				{#if $Members.data?.team.members.edges}
-					{#each $Members.data?.team.members.edges as edge (edge.node.user.id + edge.node.role)}
+					{#each $Members.data?.team.members.edges as edge (edge.node.user.id)}
 						<ListItem interactive>
 							<div class="item">
 								<div>
@@ -139,14 +138,16 @@
 									</BodyShort>
 								</div>
 
-								<div class="role-and-buttons">
-									<div class="role">
-										<BodyShort size="small">{edge.node.role}</BodyShort>
+								<div class="membership-and-buttons">
+									<div class="membership">
+										<BodyShort size="small">
+											{membershipTypeLabels[edge.node.membershipType]}
+										</BodyShort>
 									</div>
 									{#if canEdit}
 										<div>
 											<Button
-												aria-label="Edit member"
+												aria-label="Change membership type for {edge.node.user.name}"
 												size="small"
 												variant="tertiary"
 												onclick={() => {
@@ -198,9 +199,12 @@
 			/>
 			<div class="permissions-link">
 				<BodyShort size="small" textColor="subtle">
-					Go to <a href={resolve('/team/[team]/settings/access_roles', { team: team.slug })}>
-						Access Roles
-					</a> to view or change role grants for this team.
+					Membership describes how someone belongs to the team. Viewers have read-only access by
+					default. Go to <a
+						href={resolve('/team/[team]/settings/access_roles', { team: team.slug })}
+					>
+						Access
+					</a> to view or change role assignments.
 				</BodyShort>
 			</div>
 		</div>
@@ -276,19 +280,15 @@
 		grid-template-columns: 1fr 174px;
 		gap: var(--nais-space-8);
 	}
-	.role-and-buttons {
+	.membership-and-buttons {
 		display: flex;
 		flex-direction: row;
 		justify-content: space-between;
 		align-items: center;
 		width: 174px;
 	}
-	.role {
+	.membership {
 		color: var(--muted-foreground);
-		text-transform: lowercase;
-	}
-	.role::first-letter {
-		text-transform: uppercase;
 	}
 
 	@media (max-width: 767px), (max-height: 500px) {
@@ -296,7 +296,7 @@
 			grid-template-columns: 1fr;
 		}
 
-		.role-and-buttons {
+		.membership-and-buttons {
 			width: 100%;
 		}
 	}

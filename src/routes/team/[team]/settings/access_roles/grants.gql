@@ -119,6 +119,7 @@ fragment AccessGrantListPage on AccessGrantConnection {
 			condition
 			expiresAt
 			managed
+			assignmentSource
 		}
 	}
 	pageInfo {

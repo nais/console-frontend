@@ -413,7 +413,7 @@
 					}
 					... on TeamMemberAddedActivityLogEntry {
 						teamMemberAdded: data {
-							role
+							membershipType
 							userEmail
 						}
 					}
@@ -422,9 +422,9 @@
 							userEmail
 						}
 					}
-					... on TeamMemberSetRoleActivityLogEntry {
-						teamMemberSetRole: data {
-							role
+					... on TeamMembershipTypeChangedActivityLogEntry {
+						teamMembershipTypeChanged: data {
+							membershipType
 							userEmail
 						}
 					}

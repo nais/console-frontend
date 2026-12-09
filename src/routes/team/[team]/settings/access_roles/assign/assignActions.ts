@@ -79,7 +79,7 @@ export const actions = {
 				expectedRevision: snapshot.revision,
 				grantSnapshot: snapshot,
 				error:
-					'The recipient grants changed. Current grants have been reloaded. Configure the new assignments again.'
+					'Existing role assignments changed and have been reloaded. Review your new assignments and try again.'
 			});
 		const roleIDs = texts('roleID');
 		if (
@@ -92,7 +92,7 @@ export const actions = {
 			roleIDs.some((id) => !id.trim()) ||
 			!fields.recipient.trim()
 		) {
-			return invalid(400, 'Select a recipient and at least one role.');
+			return invalid(400, 'Choose who to assign the roles to and select at least one role.');
 		}
 		if (new Set(roleIDs).size !== roleIDs.length)
 			return invalid(400, 'Select each role only once.');
@@ -103,7 +103,7 @@ export const actions = {
 			fields.assignments.push(assignment);
 		}
 		if (!fields.expectedRevision) {
-			return invalid(400, 'Load the recipient grants before saving.');
+			return invalid(400, 'Load the existing assignments before saving.');
 		}
 		const newGrants: AccessGrantSelectionInput[] = [];
 		const now = Date.now();
@@ -201,7 +201,7 @@ export const actions = {
 						(selectedRecipient.__typename !== 'ServiceAccount' ||
 							(!teamSlug && !!selectedRecipient.team))))
 			) {
-				return invalid(400, 'The selected recipient does not match the recipient type.');
+				return invalid(400, 'The selected account does not match the account type.');
 			}
 			if (
 				(audience && fields.recipient !== grantAudienceLabel(audience)) ||
@@ -211,7 +211,7 @@ export const actions = {
 					`${selectedRecipient.name} (${selectedRecipient.team?.slug ?? 'tenant'})` !==
 						fields.recipient)
 			) {
-				return invalid(400, 'The recipient has changed. Select the recipient again.');
+				return invalid(400, 'Your selection has changed. Choose who to assign the roles to again.');
 			}
 			const environments = team?.data?.team.environments.map((env) => env.environment.name) ?? [];
 			for (const [index, assignment] of fields.assignments.entries()) {
@@ -236,7 +236,7 @@ export const actions = {
 					fields.assignments = [];
 					return invalid(
 						503,
-						`${message} Unable to reload current grants: ${error instanceof Error ? error.message : 'try again.'}`
+						`${message} Unable to reload current assignments: ${error instanceof Error ? error.message : 'try again.'}`
 					);
 				}
 			};
@@ -271,7 +271,7 @@ export const actions = {
 						!('id' in saved.recipient) ||
 						saved.recipient.id !== fields.recipientID)
 			) {
-				return failedSave('The role assignments did not return the saved recipient grants.', 502);
+				return failedSave('Unable to confirm that the role assignments were saved.', 502);
 			}
 		} catch (error) {
 			return invalid(

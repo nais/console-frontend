@@ -17,6 +17,7 @@
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { grantAudienceDescription, grantAudienceLabel } from './grantAudience';
+	import { assignmentSourceLabels } from './grantAssignmentSource';
 	import { loadGrantDetails, type GrantDetails } from './grantDetails';
 	import {
 		grantMatchesFilter,
@@ -76,7 +77,9 @@
 				}
 			].filter(({ count }) => count > 0);
 			const mixed = restrictions.some(({ count }) => count < roleGrants.length);
-			const managed = roleGrants.filter((grant) => grant.managed).length;
+			const sources = new Set(
+				roleGrants.map(({ assignmentSource }) => assignmentSourceLabels[assignmentSource])
+			);
 			return {
 				id,
 				name: role?.__typename === 'AccessRole' ? role.name : 'Role unavailable',
@@ -84,13 +87,8 @@
 					hasGrantTermsFilter(filters) &&
 					roleGrants.some((grant) => grantMatchesFilter(grant, filters)),
 				restrictions,
-				restrictionSummary: `${mixed ? 'Some grants: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
-				managed:
-					managed === roleGrants.length
-						? 'Managed'
-						: managed
-							? 'Some grants are managed'
-							: undefined
+				restrictionSummary: `${mixed ? 'Some assignments: ' : ''}${restrictions.map(({ label }) => label).join(', ')}`,
+				sourceLabels: Object.values(assignmentSourceLabels).filter((label) => sources.has(label))
 			};
 		});
 	});
@@ -119,7 +117,7 @@
 			};
 		}
 		if (repositoryName) return { icon: BranchingIcon, label: `${repositoryName} (repository)` };
-		return { icon: ShieldCheckmarkIcon, label: 'Recipient unavailable' };
+		return { icon: ShieldCheckmarkIcon, label: 'Assignment target unavailable' };
 	}
 
 	async function loadMore() {
@@ -195,14 +193,13 @@
 							size="small"
 							variant={role.matches ? 'success' : role.restrictions.length ? 'info' : 'neutral'}
 							icon={role.matches || role.restrictions.length ? indicators : undefined}
-							title={role.managed}
 						>
 							<span class="role-name">
 								{role.name}{#if role.restrictionSummary}
 									<span class="role-restrictions">{` (${role.restrictionSummary})`}</span>
 								{/if}
 								{#if role.matches}<span class="sr-only"> (Matches filters)</span>{/if}
-								{#if role.managed}<span class="sr-only"> ({role.managed})</span>{/if}
+								<span class="role-source"> · {role.sourceLabels.join(' · ')}</span>
 							</span>
 						</Tag>
 					</li>
@@ -230,9 +227,9 @@
 					variant="secondary"
 					size="small"
 					icon={PencilIcon}
-					ariaLabel={`Edit roles for ${identity.label}`}
+					ariaLabel={`Edit assignments for ${identity.label}`}
 				>
-					Edit roles
+					Edit assignments
 				</Button>
 			</div>
 		{/if}
@@ -267,7 +264,8 @@
 		align-items: center;
 		gap: var(--nais-space-2);
 	}
-	.role-restrictions {
+	.role-restrictions,
+	.role-source {
 		font-weight: normal;
 	}
 	@container (max-width: 500px) {

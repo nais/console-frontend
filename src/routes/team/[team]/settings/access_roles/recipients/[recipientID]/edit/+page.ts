@@ -14,11 +14,11 @@ export const load: PageLoad = async (event) => {
 	return {
 		...(await loadRecipientRoleEditor(event, team, recipientID, caller.id)),
 		...(await addPageMeta(event, {
-			title: 'Edit roles',
+			title: 'Edit role assignments',
 			pageHeaderTitle: 'Edit roles',
 			breadcrumbs: [
 				{ label: 'Team Settings', href: '/team/[team]/settings' },
-				{ label: 'Access Roles', href: '/team/[team]/settings/access_roles' }
+				{ label: 'Access', href: '/team/[team]/settings/access_roles' }
 			]
 		}))
 	};

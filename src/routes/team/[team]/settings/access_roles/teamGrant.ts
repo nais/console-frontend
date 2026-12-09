@@ -21,7 +21,8 @@ export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: strin
 		policy: 'NetworkOnly',
 		blocking: true
 	});
-	if (!access.data || access.errors?.length) error(503, 'Unable to check access to team grants.');
+	if (!access.data || access.errors?.length)
+		error(503, 'Unable to check access to team role assignments.');
 	if (!hasApproval(access.data, 'iam.bindings.read'))
 		error(403, 'You do not have access to view role assignments for this team.');
 
@@ -37,10 +38,10 @@ export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: strin
 		grant.teamSlug !== team ||
 		grant.id !== id
 	) {
-		if (!result.data) error(503, 'Unable to load the grant. Try again.');
-		error(404, 'Grant not found on this team.');
+		if (!result.data) error(503, 'Unable to load the assignment. Try again.');
+		error(404, 'Assignment not found on this team.');
 	}
-	if (result.errors?.length) error(503, 'Unable to load the grant. Try again.');
+	if (result.errors?.length) error(503, 'Unable to load the assignment. Try again.');
 
 	const lookup = (id: string) =>
 		new TeamAccessNodeStore().fetch({
@@ -61,7 +62,7 @@ export async function loadTeamGrant(event: LoadEvent | RequestEvent, team: strin
 			? recipientNode
 			: null;
 	const status = grant.revokedAt
-		? 'Revoked'
+		? 'Removed'
 		: grant.expiresAt && grant.expiresAt.getTime() <= Date.now()
 			? 'Expired'
 			: 'Active';

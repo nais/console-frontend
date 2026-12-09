@@ -26,7 +26,7 @@ export const actions = {
 		const changed = () =>
 			invalid(
 				409,
-				'The recipient’s grants changed. Reload this page before trying again.',
+				'The role assignments changed. Reload this page before trying again.',
 				undefined,
 				true
 			);
@@ -69,7 +69,7 @@ export const actions = {
 				grant.managed ||
 				!editableRole(access, details[grant.roleID], isAudience, team)
 			) {
-				return invalid(403, 'You cannot edit or remove one of these grants.');
+				return invalid(403, 'You cannot edit or remove one of these assignments.');
 			}
 		}
 		const newRoleIDs = draft.entries

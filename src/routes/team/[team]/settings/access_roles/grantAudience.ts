@@ -4,13 +4,13 @@ const labels: Record<AccessGrantAudience$options, string> = {
 	ALL_USERS: 'All signed-in users',
 	TENANT_USERS: 'All tenant users',
 	TEAM_OWNERS: 'Team owners',
-	TEAM_MEMBERS: 'Team members'
+	TEAM_MEMBERS: 'Regular team members'
 };
 
 const descriptions: Partial<Record<AccessGrantAudience$options, string>> = {
 	TENANT_USERS: 'Excludes users synced from the nais.io organization',
 	TEAM_OWNERS: 'All owners of this team',
-	TEAM_MEMBERS: 'All members of this team'
+	TEAM_MEMBERS: 'Members of this team, excluding owners and viewers'
 };
 
 export const tenantGrantRecipients = [

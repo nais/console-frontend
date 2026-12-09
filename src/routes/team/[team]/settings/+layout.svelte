@@ -28,7 +28,7 @@
 		},
 		{
 			value: '/team/[team]/settings/access_roles',
-			label: 'Access Roles',
+			label: 'Access',
 			href: resolve('/team/[team]/settings/access_roles', { team: data.teamSlug })
 		},
 		{

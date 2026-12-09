@@ -80,7 +80,7 @@ export const actions = {
 			if (result.errors?.some((error) => error.extensions?.code === 'ROLE_IN_USE')) {
 				return invalid(
 					409,
-					'This role has active grants. Revoke them or wait for them to expire before deleting it.'
+					'This role has active assignments. Remove them or wait for them to expire before deleting it.'
 				);
 			}
 			if (result.errors?.length) return invalid(400, result.errors[0].message);

@@ -25,7 +25,7 @@ test.each([
 		}
 	},
 	{
-		recipient: { __typename: 'Audience', id: 'TEAM_MEMBERS', name: 'Team members' }
+		recipient: { __typename: 'Audience', id: 'TEAM_MEMBERS', name: 'Regular team members' }
 	}
 ] as const)(
 	'stages additions and removals for $recipient.name and keeps managed grants read-only',
@@ -80,8 +80,21 @@ test.each([
 					snapshot: {
 						revision: 'v1',
 						grants: [
-							{ ...grant, id: 'editable', roleID: 'editor', managed: false },
-							{ ...grant, id: 'read-only', roleID: 'admin', managed: true }
+							{
+								...grant,
+								id: 'editable',
+								roleID: 'editor',
+								managed: false,
+								assignmentSource: 'DIRECT'
+							},
+							{
+								...grant,
+								id: 'read-only',
+								roleID: 'admin',
+								managed: true,
+								assignmentSource:
+									recipient.__typename === 'Audience' ? 'TEAM_MEMBERSHIP' : 'MANAGED'
+							}
 						]
 					},
 					TeamAccessRoles: Object.assign(
@@ -113,10 +126,12 @@ test.each([
 			field.value = value;
 			field.dispatchEvent(new Event('change', { bubbles: true }));
 		}
-		expect(form.querySelector('h2')?.textContent).toBe(recipient.name);
+		expect(form.querySelector('h2')?.textContent).toBe(`Assigned to: ${recipient.name}`);
 		if (recipient.__typename === 'Audience') {
 			expect(form.textContent).toContain('Changes apply to everyone in this group');
+			expect(form.textContent).toContain('From team membership');
 		}
+		expect(form.textContent).toContain('Assigned directly');
 		expect(form.querySelector('table')?.textContent).toContain('Managed role');
 		expect(rowAction('Edit Managed role')).toBeNull();
 		expect(new FormData(form).getAll('grantID')).toEqual(['editable']);
@@ -143,7 +158,7 @@ test.each([
 		expect(new FormData(form).getAll('assignment.0.environments')).toEqual(['dev']);
 		expect(form.textContent).toContain('1 edited');
 
-		button(form, 'Add role').click();
+		button(form, 'Assign role').click();
 		await tick();
 		const picker = dialog().querySelector('select')!;
 		if (recipient.__typename === 'Audience') {
@@ -156,7 +171,7 @@ test.each([
 		await tick();
 		expect(new FormData(form).getAll('roleID')).toEqual(['editor', 'viewer']);
 
-		rowAction('Remove Valkey editor').click();
+		rowAction('Remove assignment for Valkey editor').click();
 		await tick();
 		expect(form.textContent).toContain('Pending removal');
 		expect(submit.disabled).toBe(false);
@@ -167,7 +182,7 @@ test.each([
 		expect(new FormData(form).getAll('removeGrantID')).toEqual([]);
 		expect(submit.disabled).toBe(false);
 
-		rowAction('Remove Valkey editor').click();
+		rowAction('Remove assignment for Valkey editor').click();
 		await tick();
 
 		expect(submit.disabled).toBe(false);

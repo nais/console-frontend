@@ -82,19 +82,21 @@
 		<Heading as="h2" size="medium" id={`${uid}-title`}>Delete custom role</Heading>
 		<BodyLong>
 			Delete <strong>{data.role.name}</strong>? This permanently removes the role from the
-			{team ? "team's" : "tenant's"} catalogue. A role with active grants cannot be deleted. Expired and
-			revoked grants stay in grant history.
+			{team ? "team's" : "tenant's"} catalogue. A role with active assignments cannot be deleted. Expired
+			and removed assignments stay in assignment history.
 		</BodyLong>
 		{#if !team}
 			<BodyLong>
-				Grants on individual teams can also block deletion. To remove those, open Access Roles in
-				the team's settings.
+				Assignments on individual teams can also block deletion. To remove those, open Access in the
+				team's settings.
 			</BodyLong>
 		{/if}
 		{#if form?.message}
 			<Alert variant="error">{form.message}</Alert>
 		{/if}
-		<p><a href={roleGrants(data.role.id)}>View {team ? '' : 'tenant '}grants using this role</a></p>
+		<p>
+			<a href={roleGrants(data.role.id)}>View {team ? '' : 'tenant '}assignments for this role</a>
+		</p>
 		<form
 			method="POST"
 			class="actions"
@@ -126,7 +128,7 @@
 						? 'Choose the permissions this role should give. Creating a role does not assign it to anyone.'
 						: team
 							? 'Permission changes apply to everyone who already has this role.'
-							: 'Permission changes apply to every existing grant of this role, including grants on individual teams.'}
+							: 'Permission changes apply to every assignment of this role, including assignments on individual teams.'}
 				</BodyLong>
 			</div>
 			{#if data.mode === 'edit' && data.canDelete}
@@ -137,7 +139,7 @@
 		</div>
 		{#if data.mode === 'edit'}
 			<p>
-				<a href={roleGrants(data.role.id)}>View {team ? '' : 'tenant '}grants using this role</a>
+				<a href={roleGrants(data.role.id)}>View {team ? '' : 'tenant '}assignments for this role</a>
 			</p>
 		{/if}
 		{#if data.mode === 'edit' && !data.canUpdate}

@@ -328,19 +328,21 @@
 				{disabled}
 				onclick={changeRecipient}
 			>
-				Change recipient
+				Change selection
 			</Button>
 		{/if}
 	</div>
 	{#if audience}
 		<Alert variant="warning">
 			{audience === 'TENANT_USERS'
-				? 'These grants apply to current and future tenant users, excluding users synced from the nais.io organization.'
-				: 'These grants apply to everyone who signs in, including future users.'}
+				? 'These assignments apply to current and future tenant users, excluding users synced from the nais.io organization.'
+				: 'These assignments apply to everyone who signs in, including future users.'}
 		</Alert>
 	{/if}
 	{#if confirmingChange}
-		<Alert variant="warning">Changing the recipient will clear the roles you’ve added.</Alert>
+		<Alert variant="warning">
+			Changing who roles are assigned to will clear the roles you’ve added.
+		</Alert>
 		<div class="recipient-actions">
 			<Button
 				id={`${uid}-keep-recipient`}
@@ -352,16 +354,16 @@
 					void focusField('change-recipient');
 				}}
 			>
-				Keep recipient
+				Keep selection
 			</Button>
 			<Button type="button" variant="tertiary" {disabled} onclick={changeRecipient}>
-				Change recipient
+				Change selection
 			</Button>
 		</div>
 	{/if}
 {:else}
 	<Select
-		label="Recipient type"
+		label="Assign to"
 		value={recipientType}
 		{disabled}
 		onchange={(event) => {

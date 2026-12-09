@@ -15,7 +15,8 @@ afterEach(async () => {
 
 async function renderGrant(
 	condition: string | null,
-	audience: Props['data']['grant']['audience'] = null
+	audience: Props['data']['grant']['audience'] = null,
+	assignmentSource: Props['data']['grant']['assignmentSource'] = 'DIRECT'
 ) {
 	const data = {
 		teamSlug: 'example',
@@ -26,7 +27,8 @@ async function renderGrant(
 			createdAt: new Date('2026-01-01T10:00:00Z'),
 			expiresAt: null,
 			revokedAt: null,
-			managed: false
+			managed: assignmentSource !== 'DIRECT',
+			assignmentSource
 		},
 		role: null,
 		recipient: null,
@@ -60,8 +62,9 @@ test('does not render a code block for an unconditional grant', async () => {
 	expect(document.querySelector('pre[data-language="cel"]')).toBeNull();
 });
 
-test('identifies the group recipient of an audience grant', async () => {
-	await renderGrant(null, 'TEAM_OWNERS');
+test('identifies the team owners assignment and its membership source', async () => {
+	await renderGrant(null, 'TEAM_OWNERS', 'TEAM_MEMBERSHIP');
 
 	expect(document.querySelector('dd')?.textContent?.trim()).toBe('Team owners');
+	expect(document.body.textContent).toContain('From team membership');
 });

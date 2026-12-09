@@ -56,7 +56,7 @@ import TeamDeployKeyUpdatedActivityLogEntryText from './shared/texts/TeamDeployK
 import TeamEnvironmentUpdatedActivityLogEntryText from './shared/texts/TeamEnvironmentUpdatedActivityLogEntryText.svelte';
 import TeamMemberAddedActivityLogEntryText from './shared/texts/TeamMemberAddedActivityLogEntryText.svelte';
 import TeamMemberRemovedActivityLogEntryText from './shared/texts/TeamMemberRemovedActivityLogEntryText.svelte';
-import TeamMemberSetRoleActivityLogEntryText from './shared/texts/TeamMemberSetRoleActivityLogEntryText.svelte';
+import TeamMembershipTypeChangedActivityLogEntryText from './shared/texts/TeamMembershipTypeChangedActivityLogEntryText.svelte';
 import TeamUpdatedActivityLogEntryText from './shared/texts/TeamUpdatedActivityLogEntryText.svelte';
 import TunnelCreatedActivityLogEntryText from './shared/texts/TunnelCreatedActivityLogEntryText.svelte';
 import TunnelDeletedActivityLogEntryText from './shared/texts/TunnelDeletedActivityLogEntryText.svelte';
@@ -195,8 +195,8 @@ export function activityTextComponent(typename: string | null): Component<textCo
 			return TeamMemberAddedActivityLogEntryText as Component<textComponentProps>;
 		case 'TeamMemberRemovedActivityLogEntry':
 			return TeamMemberRemovedActivityLogEntryText as Component<textComponentProps>;
-		case 'TeamMemberSetRoleActivityLogEntry':
-			return TeamMemberSetRoleActivityLogEntryText as Component<textComponentProps>;
+		case 'TeamMembershipTypeChangedActivityLogEntry':
+			return TeamMembershipTypeChangedActivityLogEntryText as Component<textComponentProps>;
 		case 'TeamUpdatedActivityLogEntry':
 			return TeamUpdatedActivityLogEntryText as Component<textComponentProps>;
 		case 'UnleashInstanceCreatedActivityLogEntry':

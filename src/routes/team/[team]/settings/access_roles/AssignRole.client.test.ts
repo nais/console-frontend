@@ -300,10 +300,10 @@ test('offers All tenant users first and loads that group’s grant revision', as
 		errors: null
 	});
 	await renderForm(true, false, undefined, roleNodes, false, true);
-	const picker = field('Recipient type') as HTMLSelectElement;
+	const picker = field('Assign to') as HTMLSelectElement;
 	expect(picker.options[0].text).toBe('All tenant users');
 
-	await input('Recipient type', 'tenant-users');
+	await input('Assign to', 'tenant-users');
 
 	expect(mocks.audienceGrants).toHaveBeenCalledExactlyOnceWith(
 		expect.objectContaining({ variables: { audience: 'TENANT_USERS' } })
@@ -326,7 +326,7 @@ test('waits for all grant pages before enabling assignment or posting a revision
 	await renderForm();
 	await chooseUser();
 	expect(submitButton().disabled).toBe(true);
-	expect(document.body.textContent).toContain('Checking existing roles');
+	expect(document.body.textContent).toContain('Checking existing assignments');
 	expect(new FormData(form()).get('expectedRevision')).toBe('');
 	pending.resolve(grantResult());
 	await tick();
@@ -343,7 +343,7 @@ test('a late grant response cannot restore the previous recipient revision', asy
 		.mockResolvedValueOnce(grantResult('other-user', 'current-revision'));
 	await renderForm();
 	await input('User name or email', 'user@example.com');
-	await click('Change recipient');
+	await click('Change selection');
 	await input('User name or email', 'person@example.com');
 	await tick();
 	flushSync();
@@ -363,7 +363,7 @@ test('a grant read error blocks saving until an explicit successful reload', asy
 	expect(submitButton().disabled).toBe(true);
 	expect(document.body.textContent).toContain('Grant read denied');
 	expect(new FormData(form()).get('expectedRevision')).toBe('');
-	await click('Reload current grants');
+	await click('Reload assignments');
 	await tick();
 	flushSync();
 	expect(new FormData(form()).get('expectedRevision')).toBe('revision-1');
@@ -474,18 +474,18 @@ test('searches names and partial emails on the server and clears a selection aft
 	await addRole('role-id');
 	expect(new FormData(form()).get('recipientID')).toBe(remoteUser.id);
 	expect(submitButton().disabled).toBe(false);
-	await click('Change recipient');
-	expect(form().textContent).toContain('Changing the recipient will clear');
-	await click('Keep recipient');
+	await click('Change selection');
+	expect(form().textContent).toContain('Changing who roles are assigned to will clear');
+	await click('Keep selection');
 	expect(submitButton().disabled).toBe(false);
-	await click('Change recipient');
-	await click('Change recipient');
+	await click('Change selection');
+	await click('Change selection');
 	await input('User name or email', 'unmatched');
 	expect(submitButton()).toBeNull();
 	await input('User name or email', 'person@example.com');
 	expect(submitButton().disabled).toBe(true);
 	expect(new FormData(form()).getAll('roleID')).toEqual([]);
-	await click('Change recipient');
+	await click('Change selection');
 	await input('User name or email', 'unmatched');
 	await vi.advanceTimersByTimeAsync(200);
 	expect(document.body.textContent).toContain('No matching users.');
@@ -642,7 +642,7 @@ test('browses from a team to its service accounts and searches account names', a
 			errors: null
 		})
 		.mockResolvedValueOnce(remoteAccounts);
-	await input('Recipient type', 'service-account');
+	await input('Assign to', 'service-account');
 	await input('Service account name', 'AUTOMATION');
 	await vi.advanceTimersByTimeAsync(200);
 	expect(mocks.accounts).toHaveBeenLastCalledWith({
@@ -696,7 +696,7 @@ test('searches tenant accounts and ignores stale results after switching recipie
 			errors: null
 		})
 		.mockReturnValueOnce(pending.promise);
-	await input('Recipient type', 'service-account');
+	await input('Assign to', 'service-account');
 	await input('Service account team', 'Tenant service accounts');
 	await input('Service account name', 'deploy');
 	await vi.advanceTimersByTimeAsync(200);
@@ -707,11 +707,11 @@ test('searches tenant accounts and ignores stale results after switching recipie
 	expect(matches('service accounts')).toEqual(['Deploy bot (tenant)']);
 	await click('Deploy bot (tenant)');
 	expect(new FormData(form()).get('recipientID')).toBe('tenant-account');
-	await click('Change recipient');
+	await click('Change selection');
 	await input('Service account name', 'new search');
 	await vi.advanceTimersByTimeAsync(200);
 	expect(document.body.textContent).toContain('Searching service accounts...');
-	await input('Recipient type', 'user');
+	await input('Assign to', 'user');
 	pending.resolve({ data: { serviceAccounts: accounts.team.serviceAccounts }, errors: null });
 	await tick();
 	flushSync();

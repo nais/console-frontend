@@ -41,16 +41,13 @@
 </script>
 
 <BodyLong spacing>
-	These grants were issued directly {team ? 'on this team' : 'at tenant scope'}. They do not show
-	inherited or effective access.
+	An access role is a set of permissions. Assignments {team ? 'on this team' : 'at tenant scope'}
+	are grouped by who they’re assigned to. This list doesn’t show everyone’s effective access.
 </BodyLong>
 <GraphErrors {errors} />
 <div class="layout-two-column">
 	<div>
-		<Collection
-			title={team ? 'Team grant recipients' : 'Tenant grant recipients'}
-			count={subjects?.pageInfo.totalCount}
-		>
+		<Collection title="Role assignments" count={subjects?.pageInfo.totalCount}>
 			{#snippet actions()}
 				<Button as="a" href={customRolesPath(team)} variant="tertiary" size="small">
 					Custom roles
@@ -63,7 +60,7 @@
 					size="small"
 					icon={PlusIcon}
 				>
-					Assign roles
+					Assign role
 				</Button>
 				<button
 					type="button"
@@ -95,8 +92,8 @@
 				<ListItem>
 					<BodyLong>
 						{filtered
-							? 'No recipients match these filters.'
-							: `No current grants have been issued ${team ? 'on this team' : 'at tenant scope'}.`}
+							? 'No role assignments match these filters.'
+							: `No roles are currently assigned ${team ? 'on this team' : 'at tenant scope'}.`}
 					</BodyLong>
 				</ListItem>
 			{/if}

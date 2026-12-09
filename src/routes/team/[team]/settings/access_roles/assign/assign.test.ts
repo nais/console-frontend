@@ -408,15 +408,15 @@ test.each([
 	{
 		overrides: { recipientType: 'service-account' },
 		environments: ['dev'],
-		error: 'recipient type'
+		error: 'account type'
 	},
 	{
 		overrides: { recipient: 'other@example.com' },
 		environments: ['dev'],
-		error: 'recipient has changed'
+		error: 'selection has changed'
 	},
 	{ overrides: {}, environments: ['outside-team'], error: 'environments belonging to this team' },
-	{ overrides: { recipientID: '' }, environments: ['dev'], error: 'Select a recipient' }
+	{ overrides: { recipientID: '' }, environments: ['dev'], error: 'Choose who to assign' }
 ])(
 	'rejects invalid recipient or environment inputs: $error',
 	async ({ overrides, environments, error }) => {
@@ -503,7 +503,7 @@ test('a failed refresh after a mutation denial cannot reuse the old snapshot', a
 		data: {
 			assignments: [],
 			grantSnapshot: undefined,
-			error: 'Denied after preflight Unable to reload current grants: Read unavailable'
+			error: 'Denied after preflight Unable to reload current assignments: Read unavailable'
 		}
 	});
 	expect(mocks.mutate).toHaveBeenCalledOnce();

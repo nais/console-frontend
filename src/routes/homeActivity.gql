@@ -603,7 +603,7 @@ query HomeActivity($from: Time!) {
 					resourceType
 					teamSlug
 				}
-				... on TeamMemberSetRoleActivityLogEntry {
+				... on TeamMembershipTypeChangedActivityLogEntry {
 					id
 					createdAt
 					actor

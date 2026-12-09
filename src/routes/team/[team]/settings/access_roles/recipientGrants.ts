@@ -44,7 +44,7 @@ export async function loadRecipientGrants(
 			(recipient?.__typename !== 'User' && recipient?.__typename !== 'ServiceAccount') ||
 			recipient.id !== recipientID
 		) {
-			throw new Error('Unable to load grants for the selected recipient.');
+			throw new Error('Unable to load assignments for the selected user or service account.');
 		}
 		return recipient.accessGrants;
 	});
@@ -68,7 +68,7 @@ export function loadTeamRecipientGrants(
 		});
 		checkGrantErrors(result.errors);
 		if (!result.data?.accessGrants) {
-			throw new Error('Unable to load grants for the selected group.');
+			throw new Error('Unable to load assignments for the selected group.');
 		}
 		return result.data.accessGrants;
 	});
@@ -90,7 +90,7 @@ async function loadGrantSnapshot(
 			const connection = await fetchPage(after);
 			if (!connection.revision) {
 				throw new Error(
-					'The recipient grants did not include a revision. Reload them before saving.'
+					'The role assignments did not include a revision. Reload them before saving.'
 				);
 			}
 			if (revision !== undefined && revision !== connection.revision) break;
@@ -102,14 +102,14 @@ async function loadGrantSnapshot(
 			const cursor = connection.pageInfo.endCursor;
 			if (!cursor || cursors.has(cursor)) {
 				throw new Error(
-					'Unable to read every page of recipient grants. Reload them before saving.'
+					'Unable to read every page of role assignments. Reload them before saving.'
 				);
 			}
 			cursors.add(cursor);
 			after = cursor;
 		}
 	}
-	throw new Error('The recipient grants keep changing. Reload them before saving.');
+	throw new Error('The role assignments keep changing. Reload them before saving.');
 }
 
 export function manualGrantSelections(snapshot: GrantSnapshot) {

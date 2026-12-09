@@ -29,6 +29,9 @@ enum AccessAvailability {
 An assignment of an access role to an individual identity or a group of users.
 """
 type AccessGrant implements Node {
+  """Where this access role assignment comes from."""
+  assignmentSource: AccessGrantAssignmentSource!
+
   """The group receiving the grant, if it was issued to a group."""
   audience: AccessGrantAudience
 
@@ -112,6 +115,20 @@ type AccessGrantActivityLogEntryData {
   recipientIdentity: String!
 }
 
+"""How an access role assignment was created."""
+enum AccessGrantAssignmentSource {
+  """A role assigned directly to a user, service account, or group."""
+  DIRECT
+
+  """
+  A role assignment controlled by another source, such as a directory group or a repository link.
+  """
+  MANAGED
+
+  """An automatic role assignment for team owners or regular team members."""
+  TEAM_MEMBERSHIP
+}
+
 """A group of signed-in users that can receive an access grant."""
 enum AccessGrantAudience {
   """
@@ -120,7 +137,7 @@ enum AccessGrantAudience {
   ALL_USERS
 
   """
-  Users listed as regular members of the selected team. Does not include owners or Viewers. Only available at team scope.
+  Regular team members. Does not include owners or Viewers. Only available at team scope.
   """
   TEAM_MEMBERS
 
@@ -724,7 +741,7 @@ enum ActivityLogActivityType {
   """Team member was removed."""
   TEAM_MEMBER_REMOVED
 
-  """Team member role was set."""
+  """A user's team membership type changed."""
   TEAM_MEMBER_SET_ROLE
 
   """Team was updated."""
@@ -1080,9 +1097,15 @@ type AddSecretValuePayload {
   secret: Secret
 }
 
+"""Selects a user and their membership type when adding them to a team."""
 input AddTeamMemberInput {
-  """The role that the user will have in the team."""
-  role: TeamMemberRole!
+  """
+  The membership type to give the user. Supply this or the deprecated `role` field, not both.
+  """
+  membershipType: TeamMembershipType
+
+  """The membership type to give the user, for legacy clients."""
+  role: TeamMemberRole
 
   """Slug of the team that should receive a new member."""
   teamSlug: Slug!
@@ -5780,7 +5803,7 @@ type Mutation {
   """
   Add a team member
   
-  If the user is already a member or an owner of the team, the mutation will result in an error.
+  If the user is already on the team roster, the mutation will result in an error.
   """
   addTeamMember(input: AddTeamMemberInput!): AddTeamMemberPayload!
 
@@ -6004,7 +6027,7 @@ type Mutation {
   """
   Remove a team member
   
-  If the user is not already a member or an owner of the team, the mutation will result in an error.
+  If the user is not on the team roster, the mutation will result in an error.
   """
   removeTeamMember(input: RemoveTeamMemberInput!): RemoveTeamMemberPayload!
 
@@ -6042,12 +6065,15 @@ type Mutation {
   """
   setAccessGrants(input: SetAccessGrantsInput!): SetAccessGrantsPayload!
 
+  """Change a user's membership type on a team using the legacy API."""
+  setTeamMemberRole(input: SetTeamMemberRoleInput!): SetTeamMemberRolePayload! @deprecated(reason: "Use `setTeamMembershipType` to change team membership.")
+
   """
-  Assign a role to a team member
+  Change a user's membership type on a team. This does not edit their direct access role assignments.
   
-  The user must already be a member of the team for this mutation to succeed.
+  The user must already be on the team roster.
   """
-  setTeamMemberRole(input: SetTeamMemberRoleInput!): SetTeamMemberRolePayload!
+  setTeamMembershipType(input: SetTeamMembershipTypeInput!): SetTeamMembershipTypePayload!
 
   """
   Set workload assessments atomically. Requires permission to update vulnerability assessments for the team.
@@ -10010,8 +10036,9 @@ type SetAccessGrantsPayload {
   recipient: AccessGrantRecipient
 }
 
+"""Selects a user's new membership type using the legacy API."""
 input SetTeamMemberRoleInput {
-  """The role to assign."""
+  """The user's new membership type."""
   role: TeamMemberRole!
 
   """The slug of the team."""
@@ -10021,8 +10048,27 @@ input SetTeamMemberRoleInput {
   userEmail: String!
 }
 
+"""The result of changing a user's membership type using the legacy API."""
 type SetTeamMemberRolePayload {
-  """The updated team member."""
+  """The team member with the updated membership type."""
+  member: TeamMember
+}
+
+"""Selects a user's new membership type on a team."""
+input SetTeamMembershipTypeInput {
+  """The user's new membership type."""
+  membershipType: TeamMembershipType!
+
+  """The slug of the team."""
+  teamSlug: Slug!
+
+  """The email address of the user."""
+  userEmail: String!
+}
+
+"""The result of changing a user's team membership type."""
+type SetTeamMembershipTypePayload {
+  """The team member with the updated membership type."""
   member: TeamMember
 }
 
@@ -10358,7 +10404,7 @@ External resources (e.g. entraIDGroupID, gitHubTeamSlug) are managed by the plat
 """
 type Team implements ActivityLogger & Node {
   """
-  Recipients with active grants issued directly on this team. Team owners and team members come first, in that order, followed by other recipients alphabetically.
+  Recipients with active grants issued directly on this team. Team owners and regular team members come first, in that order, followed by other recipients alphabetically.
   """
   accessGrantSubjects(
     """Continue after this cursor."""
@@ -10871,7 +10917,7 @@ type Team implements ActivityLogger & Node {
   viewerIsMember: Boolean!
 
   """Whether or not the viewer is an owner of the team."""
-  viewerIsOwner: Boolean! @deprecated(reason: "Use `viewerAccess` to check specific team permissions for the current caller instead of relying on role names.")
+  viewerIsOwner: Boolean! @deprecated(reason: "Use `viewerAccess` to check specific team permissions instead of relying on membership type.")
 
   """Current vulnerability findings for this team's workloads."""
   vulnerabilityFindings(
@@ -11614,9 +11660,15 @@ input TeamJobsFilter {
   states: [JobState!]
 }
 
+"""A user on a team's roster."""
 type TeamMember {
-  """The role that the user has in the team."""
-  role: TeamMemberRole!
+  """
+  How the user belongs to this team, independent of any direct access role assignments.
+  """
+  membershipType: TeamMembershipType!
+
+  """The user's membership type, exposed for legacy clients."""
+  role: TeamMemberRole! @deprecated(reason: "Use `membershipType`.")
 
   """Team instance."""
   team: Team!
@@ -11659,9 +11711,13 @@ type TeamMemberAddedActivityLogEntry implements ActivityLogEntry & Node {
   teamSlug: Slug!
 }
 
+"""Details of a user joining the team roster."""
 type TeamMemberAddedActivityLogEntryData {
-  """The role that the user was added with."""
-  role: TeamMemberRole!
+  """The membership type the user was added with."""
+  membershipType: TeamMembershipType!
+
+  """The membership type the user was added with, for legacy clients."""
+  role: TeamMemberRole! @deprecated(reason: "Use `membershipType`.")
 
   """The email address of the user that was added."""
   userEmail: String!
@@ -11703,11 +11759,14 @@ enum TeamMemberOrderField {
   """The email address of the user."""
   EMAIL
 
+  """The user's membership type."""
+  MEMBERSHIP_TYPE
+
   """The name of user."""
   NAME
 
-  """The role the user has in the team."""
-  ROLE
+  """The user's membership type, for legacy clients."""
+  ROLE @deprecated(reason: "Use `MEMBERSHIP_TYPE`.")
 }
 
 type TeamMemberRemovedActivityLogEntry implements ActivityLogEntry & Node {
@@ -11752,25 +11811,40 @@ type TeamMemberRemovedActivityLogEntryData {
   userID: ID!
 }
 
-"""Team member roles."""
+"""Legacy representation of `TeamMembershipType`."""
 enum TeamMemberRole {
+  """Regular team member."""
+  MEMBER
+
+  """Team owner."""
+  OWNER
+
+  """Viewer, with read-only access by default."""
+  VIEWER
+}
+
+"""
+How a user belongs to a team. Membership determines which team groups apply, but does not list all of the user's access.
+"""
+enum TeamMembershipType {
   """
-  Regular team member. Receives the team’s member grants and syncs to external groups.
+  Regular team member. Receives access assigned to regular team members and syncs to external groups.
   """
   MEMBER
 
   """
-  Team owner. Receives the team’s owner grants and syncs to external groups.
+  Team owner. Receives access assigned to team owners and syncs to external groups.
   """
   OWNER
 
   """
-  Read-only membership. Viewers do not receive team owner or member grants and do not sync to external groups.
+  Read-only access by default. Viewers do not join the owner, regular member, or external groups, but may receive separate access assignments.
   """
   VIEWER
 }
 
-type TeamMemberSetRoleActivityLogEntry implements ActivityLogEntry & Node {
+"""An activity recorded when a user's team membership type changes."""
+type TeamMembershipTypeChangedActivityLogEntry implements ActivityLogEntry & Node {
   """
   The identity of the actor who performed the action. The value is either the name of a service account, or the email address of a user.
   """
@@ -11780,7 +11854,7 @@ type TeamMemberSetRoleActivityLogEntry implements ActivityLogEntry & Node {
   createdAt: Time!
 
   """Data associated with the action."""
-  data: TeamMemberSetRoleActivityLogEntryData!
+  data: TeamMembershipTypeChangedActivityLogEntryData!
 
   """The environment name that the entry belongs to."""
   environmentName: String
@@ -11804,14 +11878,15 @@ type TeamMemberSetRoleActivityLogEntry implements ActivityLogEntry & Node {
   teamSlug: Slug!
 }
 
-type TeamMemberSetRoleActivityLogEntryData {
-  """The role that the user was assigned."""
-  role: TeamMemberRole!
+"""Details of a change to a user's team membership type."""
+type TeamMembershipTypeChangedActivityLogEntryData {
+  """The user's new membership type."""
+  membershipType: TeamMembershipType!
 
-  """The email address of the user that was added."""
+  """The email address of the user whose membership changed."""
   userEmail: String!
 
-  """The ID of the user that was added."""
+  """The ID of the user whose membership changed."""
   userID: ID!
 }
 

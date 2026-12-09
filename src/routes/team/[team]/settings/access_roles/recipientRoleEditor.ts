@@ -56,13 +56,13 @@ async function loadRecipientNode(
 		blocking: true
 	});
 	const recipient = result.data?.node;
-	if (result.errors?.length) error(503, 'Unable to load the grant recipient.');
+	if (result.errors?.length) error(503, 'Unable to load who the roles are assigned to.');
 	if (
 		(recipient?.__typename !== 'User' && recipient?.__typename !== 'ServiceAccount') ||
 		recipient.id !== recipientID ||
 		(recipient.__typename === 'ServiceAccount' && recipient.team && recipient.team.slug !== team)
 	) {
-		error(404, 'Recipient not found at this scope.');
+		error(404, 'Assignment target not found at this scope.');
 	}
 	return recipient;
 }
@@ -113,7 +113,7 @@ export async function loadRecipientRoleEditor(
 
 	const target: TeamGrantRecipient = audience ? { audience } : { recipientID: recipientKey };
 	const snapshot = await loadTeamRecipientGrants(target, team, event).catch(() => {
-		error(503, 'Unable to load current grants for this recipient. Try again.');
+		error(503, 'Unable to load current assignments. Try again.');
 	});
 	const { details, errors } = await loadGrantDetails(
 		snapshot.grants.map(({ roleID }) => roleID),

@@ -39,8 +39,10 @@
 	{#if form?.message}<Alert variant="error">{form.message}</Alert>{/if}
 	<input type="hidden" name="revision" value={data.revision} />
 	<section aria-labelledby={`${uid}-terms`}>
-		<Heading as="h2" size="small" id={`${uid}-terms`} spacing>Grant terms</Heading>
-		<BodyShort spacing>Recipient: {recipient}. The recipient and role stay the same.</BodyShort>
+		<Heading as="h2" size="small" id={`${uid}-terms`} spacing>Assignment terms</Heading>
+		<BodyShort spacing>
+			Assigned to: {recipient}. Only the assignment terms can be changed here.
+		</BodyShort>
 		<RoleAssignmentEditor
 			bind:assignment
 			role={data.role}
@@ -54,7 +56,7 @@
 	</section>
 	<div class="actions">
 		{#if form?.stale}
-			<Button as="a" href={`${back}/edit`} data-sveltekit-reload>Reload grant</Button>
+			<Button as="a" href={`${back}/edit`} data-sveltekit-reload>Reload assignment</Button>
 		{:else}
 			<Button
 				type="submit"

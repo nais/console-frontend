@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { membershipTypeLabels } from '#lib/domain/team/membershipType.js';
 	import Meta from '../../Meta.svelte';
 
 	import type { ActivityLogEntry, TimelineModes } from './types';
@@ -7,14 +8,14 @@
 		data,
 		mode
 	}: {
-		data: ActivityLogEntry<'TeamMemberSetRoleActivityLogEntry'>;
+		data: ActivityLogEntry<'TeamMembershipTypeChangedActivityLogEntry'>;
 		mode?: TimelineModes;
 	} = $props();
 </script>
 
 <div>
-	{data.teamMemberSetRole.userEmail} was set to
-	<strong>{data.teamMemberSetRole.role.toLocaleLowerCase()}</strong>
+	Changed membership type for {data.teamMembershipTypeChanged.userEmail} to
+	<strong>{membershipTypeLabels[data.teamMembershipTypeChanged.membershipType]}</strong>
 	<Meta
 		actor={data.actor}
 		createdAt={data.createdAt}

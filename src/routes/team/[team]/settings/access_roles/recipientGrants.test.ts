@@ -17,12 +17,16 @@ vi.mock('$houdini', () => ({
 	}
 }));
 
-const grant = (id: string) => ({
+const grant = (
+	id: string,
+	assignmentSource: RecipientGrantSnapshot['grants'][number]['assignmentSource'] = 'DIRECT'
+) => ({
 	id,
 	roleID: `role-${id}`,
 	condition: null,
 	expiresAt: null,
-	managed: false
+	managed: assignmentSource !== 'DIRECT',
+	assignmentSource
 });
 function page(
 	__typename: 'User' | 'ServiceAccount',
@@ -111,7 +115,7 @@ test('reads all grants in the selected team and audience with a consistent revis
 			}
 		}
 	});
-	const managed = { ...grant('managed'), managed: true };
+	const managed = grant('managed', 'TEAM_MEMBERSHIP');
 	const editable = grant('editable');
 	mocks.fetchAudience
 		.mockResolvedValueOnce(audiencePage('old', [grant('discard')], 'next'))
@@ -135,11 +139,7 @@ test('retains existing IDs and explicit terms while excluding managed grants', a
 	const expiresAt = new Date('2027-01-01T10:00:00Z');
 	const manual = { ...grant('manual'), condition: 'resource.environment == "dev"', expiresAt };
 	mocks.fetch.mockResolvedValueOnce(
-		page('ServiceAccount', 'revision', [
-			manual,
-			grant('unrestricted'),
-			{ ...grant('managed'), managed: true }
-		])
+		page('ServiceAccount', 'revision', [manual, grant('unrestricted'), grant('managed', 'MANAGED')])
 	);
 	expect(manualGrantSelections(await loadRecipientGrants('recipient'))).toEqual([
 		{
@@ -176,7 +176,7 @@ test.each([
 		},
 		message: 'every page'
 	},
-	{ result: { data: { node: null } }, message: 'selected recipient' }
+	{ result: { data: { node: null } }, message: 'selected user or service account' }
 ])('rejects unusable snapshots: $message', async ({ result, message }) => {
 	mocks.fetch.mockResolvedValueOnce(result);
 	await expect(loadRecipientGrants('recipient')).rejects.toThrow(message);

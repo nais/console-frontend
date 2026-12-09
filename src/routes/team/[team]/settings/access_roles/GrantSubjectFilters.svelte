@@ -141,29 +141,27 @@
 {/if}
 {#key retryKey}
 	<fieldset disabled={pending} aria-busy={pending}>
-		<legend class="sr-only">Filter grant recipients</legend>
+		<legend class="sr-only">Filter role assignments</legend>
 		<ListFilters
 			filter={search}
-			searchLabel="Search recipients"
+			searchLabel="Search by who roles are assigned to"
 			searchPlaceholder="Name, email or repository"
 			onFilterInput={(value) => (search = value)}
 			onFilterSubmit={() => changeFilter({ q: search.trim() })}
 			onFilterClear={() => changeFilter({ q: '' })}
 		>
 			<details class="filter-section" open>
-				<summary class="section-heading" id={`${uid}-recipientType-heading`}>
-					Recipient type
-				</summary>
+				<summary class="section-heading" id={`${uid}-recipientType-heading`}> Assigned to </summary>
 				{@render choices('recipientType', filters.recipientTypes, recipientChoices)}
 			</details>
 
 			<details class="filter-section" open>
-				<summary class="section-heading" id={`${uid}-source-heading`}>Grant source</summary>
+				<summary class="section-heading" id={`${uid}-source-heading`}>Assignment source</summary>
 				{@render choices('source', filters.sources, sourceChoices)}
 			</details>
 
 			<details class="filter-section" open>
-				<summary class="section-heading">Grant terms</summary>
+				<summary class="section-heading">Assignment terms</summary>
 				<div class="facet-list">
 					<label class="facet-item">
 						<input
@@ -198,7 +196,7 @@
 				/>
 				{@render choices('role', filters.roleIDs, roleChoices)}
 				{#if roleSearch && facets && !roleOptions.length}
-					<BodyShort size="small">No granted roles match this search.</BodyShort>
+					<BodyShort size="small">No assigned roles match this search.</BodyShort>
 				{/if}
 				{@render rolePages(facets?.roles.pageInfo, 'role', 'roles')}
 				{@render rolePages(facets?.selectedRoles.pageInfo, 'selectedRole', 'selected roles')}

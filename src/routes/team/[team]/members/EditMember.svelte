@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { graphql, type TeamMemberRole$options } from '$houdini';
+	import { graphql, type TeamMembershipType$options } from '$houdini';
+	import { membershipTypeLabels } from '#lib/domain/team/membershipType.js';
 	import { Alert, Heading, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
 
 	interface Props {
@@ -16,7 +17,7 @@
 		query TeamMember($team: Slug!, $email: String!) {
 			team(slug: $team) {
 				member(email: $email) {
-					role
+					membershipType
 					user {
 						id
 						name
@@ -35,26 +36,26 @@
 		});
 	});
 
-	const alterRole = graphql(`
-		mutation UpdateMemberRoleMutation($input: SetTeamMemberRoleInput!) {
-			setTeamMemberRole(input: $input) {
+	const setMembershipType = graphql(`
+		mutation ChangeMembershipType($input: SetTeamMembershipTypeInput!) {
+			setTeamMembershipType(input: $input) {
 				member {
-					role
+					membershipType
 				}
 			}
 		}
 	`);
 
 	let errors: string[] = [];
-	const updateRole = async (e: Event) => {
+	const updateMembershipType = async (e: Event) => {
 		if (!e.target) return;
 		if (!(e.target instanceof HTMLSelectElement)) return;
 
-		await alterRole.mutate({
+		await setMembershipType.mutate({
 			input: {
 				teamSlug: team,
 				userEmail: email,
-				role: e.target.value as TeamMemberRole$options
+				membershipType: e.target.value as TeamMembershipType$options
 			}
 		});
 		store.fetch({ policy: 'NetworkOnly' });
@@ -65,7 +66,7 @@
 
 <Modal bind:open onclose={() => onclosed?.()}>
 	{#snippet header()}
-		<Heading>Edit Member</Heading>
+		<Heading>Change membership type</Heading>
 	{/snippet}
 
 	{#if $store.data}
@@ -80,13 +81,14 @@
 			<p>{member.user.name}</p>
 
 			<Select
-				label="Membership role"
-				description="Direct role grants are managed separately in Access Roles."
-				value={member.role}
-				onchange={updateRole}
+				label="Membership type"
+				description="Viewers have read-only access by default. Additional access can be assigned in Access."
+				value={member.membershipType}
+				onchange={updateMembershipType}
 			>
-				<option value="OWNER">Owner</option>
-				<option value="MEMBER">Member</option>
+				<option value="OWNER">{membershipTypeLabels.OWNER}</option>
+				<option value="MEMBER">{membershipTypeLabels.MEMBER}</option>
+				<option value="VIEWER">{membershipTypeLabels.VIEWER}</option>
 			</Select>
 		</div>
 	{/if}

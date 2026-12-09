@@ -5,11 +5,11 @@ import type { PageLoad } from './$types';
 export const load: PageLoad = async (event) => ({
 	...(await loadTeamGrant(event, event.params.team, event.params.grantID)),
 	...(await addPageMeta(event, {
-		title: 'Grant details',
-		pageHeaderTitle: 'Grant details',
+		title: 'Assignment details',
+		pageHeaderTitle: 'Assignment details',
 		breadcrumbs: [
 			{ label: 'Team Settings', href: '/team/[team]/settings' },
-			{ label: 'Access Roles', href: '/team/[team]/settings/access_roles' }
+			{ label: 'Access', href: '/team/[team]/settings/access_roles' }
 		]
 	}))
 });

@@ -46,11 +46,11 @@ export async function load(event) {
 		...users,
 		...accounts,
 		...(await addPageMeta(event, {
-			title: 'Assign roles',
+			title: 'Assign role',
 			pageHeaderTitle: 'Assign roles',
 			breadcrumbs: [
 				{ label: 'Team Settings', href: '/team/[team]/settings' },
-				{ label: 'Access Roles', href: '/team/[team]/settings/access_roles' }
+				{ label: 'Access', href: '/team/[team]/settings/access_roles' }
 			]
 		}))
 	};

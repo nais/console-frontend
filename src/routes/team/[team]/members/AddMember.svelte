@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { graphql } from '$houdini';
 	import type { AddTeamMemberInput } from '$houdini/graphql/inputs';
+	import { membershipTypeLabels } from '#lib/domain/team/membershipType.js';
 	import { Alert, Button, Heading, Modal, Select, TextField } from '#lib/shadcn/ui/index.js';
 	import { PlusIcon } from '#lib/icons/index.js';
 
@@ -69,7 +70,7 @@
 		return allEmails.filter((email) => !teamMemberEmails.has(email));
 	});
 
-	let role: AddTeamMemberInput['role'] = $state('MEMBER');
+	let membershipType: AddTeamMemberInput['membershipType'] = $state('MEMBER');
 	let email: string = $state('');
 
 	let errors: string[] = $state.raw([]);
@@ -87,7 +88,7 @@
 		}
 
 		const input: AddTeamMemberInput = {
-			role,
+			membershipType,
 			teamSlug: team,
 			userEmail: userID
 		};
@@ -136,12 +137,13 @@
 		</datalist>
 		<br />
 		<Select
-			label="Membership role"
-			description="Direct role grants are managed separately in Access Roles."
-			bind:value={role}
+			label="Membership type"
+			description="Viewers have read-only access by default. Additional access can be assigned in Access."
+			bind:value={membershipType}
 		>
-			<option value="OWNER">Owner</option>
-			<option value="MEMBER">Member</option>
+			<option value="OWNER">{membershipTypeLabels.OWNER}</option>
+			<option value="MEMBER">{membershipTypeLabels.MEMBER}</option>
+			<option value="VIEWER">{membershipTypeLabels.VIEWER}</option>
 		</Select>
 	</form>
 

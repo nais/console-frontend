@@ -126,7 +126,7 @@ test('keeps the role when the API reports active grants and can delete once they
 	const request = () => event(`role=${role.id}&delete=1`);
 	await expect(actions.default(request())).resolves.toMatchObject({
 		status: 409,
-		data: { message: expect.stringContaining('This role has active grants.') }
+		data: { message: expect.stringContaining('This role has active assignments.') }
 	});
 	await expect(actions.default(request())).rejects.toMatchObject({ status: 303, location: path });
 });

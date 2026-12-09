@@ -23,6 +23,7 @@
 		newRoleAssignment,
 		type RoleAssignment
 	} from '../../../assignment';
+	import { assignmentSourceLabels } from '../../../grantAssignmentSource';
 	import { editedExpiry, grantAssignment } from '../../../grantTerms';
 	import {
 		canEditRole,
@@ -238,7 +239,7 @@
 		};
 	}}
 >
-	<Heading as="h2" size="small">{data.recipient.name || recipient}</Heading>
+	<Heading as="h2" size="small">Assigned to: {data.recipient.name || recipient}</Heading>
 	{#if data.recipient.name && data.recipient.name !== recipient}
 		<BodyShort>{recipient}</BodyShort>
 	{/if}
@@ -262,7 +263,7 @@
 	<section class="grant-list" aria-labelledby={`${uid}-roles`}>
 		<div class="section-header">
 			<Heading as="h3" size="xsmall" id={`${uid}-roles`}>
-				Role grants ({activeEntries.length + locked.length})
+				Role assignments ({activeEntries.length + locked.length})
 			</Heading>
 			<Button
 				type="button"
@@ -273,7 +274,7 @@
 					openEditor(event.currentTarget)}
 				disabled={readOnly || (!available.length && !hasMoreRoles)}
 			>
-				Add role
+				Assign role
 			</Button>
 		</div>
 		{#if entries.length || locked.length}
@@ -291,6 +292,7 @@
 						{#each entries as entry, index (entry.key)}
 							{const term = $derived(terms[index])}
 							{const name = $derived(term.role?.name ?? 'Role unavailable')}
+							{const originalGrant = $derived(grants.get(entry.grantID))}
 							<Tr>
 								<Th scope="row">
 									<div class="role-name">
@@ -303,6 +305,11 @@
 											<Tag size="small">Edited</Tag>
 										{/if}
 									</div>
+									{#if originalGrant}
+										<BodyShort size="small" textColor="subtle">
+											{assignmentSourceLabels[originalGrant.assignmentSource]}
+										</BodyShort>
+									{/if}
 								</Th>
 								<Td id={`${uid}-scope-${entry.key}`}>
 									{#if term.condition.error}
@@ -350,12 +357,14 @@
 											type="button"
 											variant="tertiary"
 											size="small"
-											ariaLabel={term.isRemoved ? `Undo removal of ${name}` : `Remove ${name}`}
+											ariaLabel={term.isRemoved
+												? `Undo removal of ${name}`
+												: `Remove assignment for ${name}`}
 											aria-describedby={`${uid}-scope-${entry.key} ${uid}-expiry-${entry.key}`}
 											disabled={readOnly}
 											onclick={() => toggleRemoval(entry)}
 										>
-											{term.isRemoved ? 'Undo' : 'Remove'}
+											{term.isRemoved ? 'Undo' : 'Remove assignment'}
 										</Button>
 									</div>
 								</Td>
@@ -366,13 +375,16 @@
 				{#if locked.length}
 					<Tbody>
 						<Tr>
-							<Th scope="rowgroup" colspan={4}>Read-only grants · These will not be changed</Th>
+							<Th scope="rowgroup" colspan={4}>Read-only assignments</Th>
 						</Tr>
 						{#each locked as grant (grant.id)}
 							{const role = $derived(data.details[grant.roleID])}
 							<Tr>
 								<Th scope="row">
 									{role?.__typename === 'AccessRole' ? role.name : 'Role unavailable'}
+									<BodyShort size="small" textColor="subtle">
+										{assignmentSourceLabels[grant.assignmentSource]}
+									</BodyShort>
 								</Th>
 								<Td>
 									{grant.condition
@@ -382,7 +394,7 @@
 											: 'No restrictions'}
 								</Td>
 								<Td>{@render expires(grant.expiresAt)}</Td>
-								<Td align="right">{grant.managed ? 'Managed' : 'Not editable'}</Td>
+								<Td align="right">Not editable</Td>
 							</Tr>
 						{/each}
 					</Tbody>
@@ -406,7 +418,7 @@
 						href={recipientRolesPath(data.teamSlug, data.recipient.id)}
 						data-sveltekit-reload
 					>
-						Reload roles
+						Reload assignments
 					</Button>
 				{:else}
 					<Button type="submit" disabled={!canSave} loading={submitting}>Save changes</Button>
@@ -418,7 +430,7 @@
 
 <RoleGrantPanel
 	bind:open={editorOpen}
-	heading={editedEntry ? `Edit ${draftRole?.name ?? 'role'}` : 'Add role'}
+	heading={editedEntry ? `Edit ${draftRole?.name ?? 'role'} assignment` : 'Assign role'}
 	onclose={() => editorTrigger?.focus()}
 >
 	{#snippet footer()}
