@@ -241,11 +241,16 @@ export function analyzeQueryPlan(plan: QueryPlan) {
 				(['Semi', 'Anti'].includes(String(step.raw['Join Type'])) ||
 					step.raw['Inner Unique'] === true) &&
 				relationship !== 'Outer';
+			const outerMayStop =
+				step.operation === 'Hash Join' &&
+				!['Left', 'Full', 'Anti'].includes(String(step.raw['Join Type'])) &&
+				relationship === 'Outer';
 			const mayStop =
 				special ||
 				step.operation === 'Limit' ||
 				step.operation === 'Merge Join' ||
 				innerMayStop ||
+				outerMayStop ||
 				(step.operation === 'WindowAgg' && step.raw['Run Condition'] !== undefined) ||
 				(earlyStop && !fullyConsumesInput(step));
 			visit(

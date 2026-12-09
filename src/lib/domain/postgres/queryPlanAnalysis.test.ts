@@ -318,6 +318,54 @@ test.each([
 	expect(result.nodes[2].earlyStop).toBe(true);
 });
 
+test('does not diagnose a hash-join outer input stopped after one tuple by an empty build side', () => {
+	const result = analyze({
+		'Node Type': 'Hash Join',
+		'Join Type': 'Inner',
+		Plans: [
+			scan({ 'Actual Rows': 1, 'Plan Rows': 20000 }),
+			{
+				'Node Type': 'Hash',
+				'Parent Relationship': 'Inner',
+				'Actual Rows': 0,
+				'Plan Rows': 20000,
+				'Actual Loops': 1,
+				Plans: [scan({ 'Actual Rows': 0, 'Plan Rows': 20000 })]
+			}
+		]
+	});
+	const outer = result.nodes[1];
+	expect(outer.earlyStop).toBe(true);
+	expect(outer.rowDifference).toBeUndefined();
+	expect(result.findings.some((finding) => finding.nodeId === outer.id)).toBe(false);
+	expect(result.primaryFindings.some((finding) => finding.nodeId === outer.id)).toBe(false);
+	expect(outer.step.values).toMatchObject({ 'Actual Rows': 1, 'Plan Rows': 20000 });
+	expect(result.nodes[2].earlyStop).toBe(false);
+	expect(result.nodes[3].earlyStop).toBe(false);
+	expect(result.nodes[3].rowDifference?.label).toBe('No rows returned');
+});
+
+test.each(['Left', 'Full', 'Anti'])(
+	'preserves outer-input cardinality observations for %s hash joins that must emit unmatched outer rows',
+	(join) => {
+		const result = analyze({
+			'Node Type': 'Hash Join',
+			'Join Type': join,
+			Plans: [
+				scan({ 'Actual Rows': 1, 'Plan Rows': 20000 }),
+				{
+					'Node Type': 'Hash',
+					'Parent Relationship': 'Inner',
+					'Actual Rows': 0,
+					'Actual Loops': 1
+				}
+			]
+		});
+		expect(result.nodes[1].earlyStop).toBe(false);
+		expect(result.nodes[1].rowDifference?.label).toBe('20,000× over');
+	}
+);
+
 test('does not mistake merge-join inner row re-emissions for underestimated cardinality', () => {
 	const result = analyze({
 		'Node Type': 'Merge Join',
