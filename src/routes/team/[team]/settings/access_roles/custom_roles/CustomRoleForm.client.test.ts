@@ -90,6 +90,31 @@ test('filters by resource and search terms without losing permissions outside th
 	]);
 });
 
+test('finds application and job permissions when searching for workloads', () => {
+	render({
+		permissions: [
+			...permissions,
+			{
+				name: 'postgres.restart',
+				description: 'Restart a database.',
+				targetKind: 'Postgres',
+				teamScope: true,
+				tenantScope: false,
+				customRoleAllowed: true
+			}
+		]
+	});
+	search('workload');
+	expect(visiblePermissions()).toEqual([
+		'applications.restart',
+		'applications.update',
+		'jobs.restart'
+	]);
+
+	search('restart workloads');
+	expect(visiblePermissions()).toEqual(['applications.restart', 'jobs.restart']);
+});
+
 test('reviews edits from a failed save and can restore a permission no longer in the catalogue', () => {
 	const original = {
 		name: 'Operators',

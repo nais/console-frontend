@@ -84,14 +84,16 @@
 				? [...selected, ...removed]
 				: groups
 						.filter(({ kind }) => !resource || resource === kind)
-						.flatMap(({ label, items }) =>
-							items
+						.flatMap(({ kind, label, items }) => {
+							const resourceText =
+								kind === 'Application' || kind === 'Job' ? `${label} workloads` : label;
+							return items
 								.filter(({ name, description }) => {
-									const text = `${label} ${name} ${description}`.toLowerCase();
+									const text = `${resourceText} ${name} ${description}`.toLowerCase();
 									return terms.every((term) => text.includes(term));
 								})
-								.map(({ name }) => name)
-						)
+								.map(({ name }) => name);
+						})
 		)
 	);
 
