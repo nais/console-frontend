@@ -3,12 +3,16 @@
 	import type { TeamCustomRolePermissionCatalogue$result } from '$houdini';
 	import {
 		Alert,
-		BodyLong,
+		BodyShort,
 		Button,
 		Checkbox,
 		Heading,
+		Select,
+		Tag,
 		Textarea,
-		TextField
+		TextField,
+		ToggleGroup,
+		ToggleGroupItem
 	} from '#lib/shadcn/ui/index.js';
 	import { untrack } from 'svelte';
 	import type { Role } from './customRoles';
@@ -38,10 +42,21 @@
 	let description = $state(initial.description);
 	let selected = $state([...initial.permissions]);
 	let search = $state('');
-	let selectedOnly = $state(false);
+	let resource = $state('');
+	let view = $state('browse');
+	let results: HTMLDivElement | undefined = $state();
 	let saving = $state(false);
 
-	const needle = $derived(search.trim().toLowerCase());
+	const originalPermissions = new Set(original.permissions);
+	const selectedPermissions = $derived(new Set(selected));
+	const review = $derived(view === 'review');
+	const terms = $derived(search.toLowerCase().trim().split(/\s+/).filter(Boolean));
+	const addedCount = $derived(
+		selected.filter((permission) => !originalPermissions.has(permission)).length
+	);
+	const removed = $derived(
+		original.permissions.filter((permission) => !selectedPermissions.has(permission))
+	);
 	const groups = $derived.by(() => {
 		const entries: Pick<Permission, 'name' | 'description' | 'targetKind'>[] = [...permissions];
 		const available = new Set(permissions.map((permission) => permission.name));
@@ -49,31 +64,46 @@
 			if (!available.has(permission)) {
 				entries.push({
 					name: permission,
-					description: 'This permission is not available in the team catalogue.',
+					description: 'This permission is no longer listed in the catalogue.',
 					targetKind: 'Other'
 				});
 			}
 		}
-		return Object.entries(
-			Object.groupBy(entries, (entry) => entry.targetKind.replace(/([a-z])([A-Z])/g, '$1 $2'))
-		).sort(([a], [b]) => a.localeCompare(b));
+		return Object.entries(Object.groupBy(entries, (entry) => entry.targetKind))
+			.map(([kind, items]) => ({
+				kind,
+				label: kind.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
+				items: (items ?? []).sort((a, b) => a.name.localeCompare(b.name))
+			}))
+			.sort((a, b) => a.label.localeCompare(b.label));
 	});
-	const filtered = $derived(
-		groups.map(([group, entries]) => ({
-			group,
-			items:
-				entries?.map((entry) => ({
-					...entry,
-					visible:
-						(!selectedOnly || selected.includes(entry.name)) &&
-						`${group} ${entry.name} ${entry.description}`.toLowerCase().includes(needle)
-				})) ?? []
-		}))
+	const hasFilters = $derived(Boolean(resource || terms.length));
+	const visiblePermissions = $derived(
+		new Set(
+			review
+				? [...selected, ...removed]
+				: groups
+						.filter(({ kind }) => !resource || resource === kind)
+						.flatMap(({ label, items }) =>
+							items
+								.filter(({ name, description }) => {
+									const text = `${label} ${name} ${description}`.toLowerCase();
+									return terms.every((term) => text.includes(term));
+								})
+								.map(({ name }) => name)
+						)
+		)
 	);
-	const hasMatches = $derived(filtered.some(({ items }) => items.some(({ visible }) => visible)));
+
+	function resetResults() {
+		if (results) results.scrollTop = 0;
+	}
 
 	function toggle(permission: string, checked: boolean) {
 		selected = checked ? [...selected, permission] : selected.filter((name) => name !== permission);
+		if (review && !checked && !originalPermissions.has(permission)) {
+			results?.focus({ preventScroll: true });
+		}
 	}
 </script>
 
@@ -106,62 +136,113 @@
 	</div>
 
 	<section class="permissions" aria-labelledby={`${uid}-permissions`}>
-		<Heading as="h3" size="small" id={`${uid}-permissions`}>Permissions</Heading>
-		<BodyLong>
-			Choose at least one permission. Search by resource, action, or permission name.
-		</BodyLong>
-		<div class="permission-controls">
-			<TextField
-				label="Search permissions"
-				type="search"
-				bind:value={search}
-				onkeydown={(event) => {
-					if (event.key === 'Enter') event.preventDefault();
-				}}
-			/>
-			<Checkbox bind:checked={selectedOnly} size="small">Show selected only</Checkbox>
+		<div class="permission-heading">
+			<Heading as="h3" size="small" id={`${uid}-permissions`}>Permissions</Heading>
+			<BodyShort id={`${uid}-count`} role="status" weight="semibold">
+				{selected.length}
+				{selected.length === 1 ? 'permission' : 'permissions'} selected
+				{#if role && (addedCount || removed.length)}
+					({addedCount} added, {removed.length} removed)
+				{/if}
+			</BodyShort>
 		</div>
-		<BodyLong aria-live="polite">
-			{selected.length}
-			{selected.length === 1 ? 'permission' : 'permissions'} selected
-		</BodyLong>
-		{#if !hasMatches}
-			<BodyLong>
-				{needle
-					? 'No permissions match your search.'
-					: selectedOnly
-						? 'No permissions selected.'
-						: 'No permissions are available.'}
-			</BodyLong>
+		<ToggleGroup label="Permission view" size="small" bind:value={view} onchange={resetResults}>
+			<ToggleGroupItem value="browse">Browse permissions</ToggleGroupItem>
+			<ToggleGroupItem value="review">Review selection</ToggleGroupItem>
+		</ToggleGroup>
+		{#if review}
+			{#if role}
+				<BodyShort>
+					Uncheck a permission to remove it. Check it again to undo the removal.
+				</BodyShort>
+			{/if}
+		{:else}
+			<BodyShort>Choose at least one permission.</BodyShort>
+			<div class="permission-controls">
+				<TextField
+					label="Search permissions"
+					placeholder="Search by name, action, or description"
+					type="search"
+					bind:value={search}
+					oninput={resetResults}
+					onkeydown={(event) => {
+						if (event.key === 'Enter') event.preventDefault();
+					}}
+				/>
+				<Select label="Resource" bind:value={resource} onchange={resetResults}>
+					<option value="">All resources</option>
+					{#each groups as { kind, label } (kind)}
+						<option value={kind}>{label}</option>
+					{/each}
+				</Select>
+			</div>
 		{/if}
-		<div class="permission-groups">
-			{#each filtered as { group, items } (group)}
-				{const visibleCount = $derived(items.filter(({ visible }) => visible).length)}
-				{const selectedCount = $derived(items.filter(({ name }) => selected.includes(name)).length)}
-				<details hidden={!visibleCount} open={!!needle || selectedOnly}>
-					<summary>
-						{group}
-						({needle || selectedOnly
-							? `${visibleCount} shown`
-							: `${selectedCount} of ${items.length} selected`})
-					</summary>
+		<div
+			class="permission-results"
+			role="region"
+			aria-label={review ? 'Selection and changes' : 'Permission catalogue'}
+			aria-describedby={`${uid}-count`}
+			tabindex="-1"
+			bind:this={results}
+		>
+			{#if !visiblePermissions.size}
+				<div class="permission-empty">
+					<BodyShort>
+						{review
+							? 'No permissions selected. Browse permissions to add some.'
+							: hasFilters
+								? 'No permissions match your filters.'
+								: 'No permissions are available.'}
+					</BodyShort>
+					{#if !review && hasFilters}
+						<Button
+							variant="tertiary"
+							size="small"
+							onclick={() => {
+								search = '';
+								resource = '';
+								resetResults();
+							}}
+						>
+							Clear filters
+						</Button>
+					{/if}
+				</div>
+			{/if}
+			{#each groups as { kind, label, items } (kind)}
+				<div
+					class="permission-group"
+					hidden={!items.some(({ name }) => visiblePermissions.has(name))}
+				>
+					<Heading as="h4" size="xsmall" class="resource-heading">{label}</Heading>
 					<ul>
 						{#each items as item (item.name)}
-							<li hidden={!item.visible}>
+							{const checked = $derived(selectedPermissions.has(item.name))}
+							<li hidden={!visiblePermissions.has(item.name)}>
 								<Checkbox
 									name="permissions"
 									value={item.name}
-									checked={selected.includes(item.name)}
+									{checked}
 									size="small"
+									description={permissionDescription}
 									onchange={(event) => toggle(item.name, event.currentTarget.checked)}
-									description={item.description}
 								>
-									{item.name}
+									<code>{item.name}</code>
 								</Checkbox>
+								{#snippet permissionDescription()}
+									{item.description}
+									{#if review && role}
+										{#if !checked}
+											<Tag variant="warning" size="xsmall">Removed</Tag>
+										{:else if !originalPermissions.has(item.name)}
+											<Tag variant="success" size="xsmall">Added</Tag>
+										{/if}
+									{/if}
+								{/snippet}
 							</li>
 						{/each}
 					</ul>
-				</details>
+				</div>
 			{/each}
 		</div>
 	</section>
@@ -177,8 +258,7 @@
 <style>
 	.role-form,
 	.role-details,
-	.permissions,
-	.permission-groups {
+	.permissions {
 		display: grid;
 		gap: var(--nais-space-12);
 	}
@@ -191,33 +271,68 @@
 		max-inline-size: 65ch;
 	}
 
-	.permission-controls,
+	.permission-heading,
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: end;
+		align-items: center;
 		gap: var(--nais-space-12);
 	}
 
-	.permission-groups details {
+	.permission-heading {
+		justify-content: space-between;
+	}
+
+	.permission-controls {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		gap: var(--nais-space-12);
+		align-items: end;
+	}
+
+	.permission-results {
+		max-block-size: 50dvh;
+		overflow: auto;
 		border: var(--sh-border-width) solid var(--border);
 		border-radius: var(--nais-radius-8);
 		background: var(--card);
 	}
 
-	.permission-groups summary {
-		cursor: pointer;
-		padding: var(--nais-space-12);
-		font-weight: var(--sh-font-weight-semibold);
+	.permission-group :global(.resource-heading) {
+		padding: var(--nais-space-8) var(--nais-space-12);
+		background: var(--secondary);
 	}
 
-	.permission-groups ul {
+	.permission-group ul {
 		list-style: none;
 		margin: 0;
-		padding: 0 var(--nais-space-12) var(--nais-space-12);
+		padding: 0;
 	}
 
-	.permission-groups li:not([hidden]) + li {
-		margin-block-start: var(--nais-space-8);
+	.permission-group li,
+	.permission-empty {
+		padding: var(--nais-space-8) var(--nais-space-12);
+	}
+
+	.permission-group li:not([hidden]) + li {
+		border-block-start: var(--sh-border-width) solid var(--border);
+	}
+
+	.permission-group code {
+		font-family: var(--sh-font-family-mono);
+		overflow-wrap: anywhere;
+	}
+
+	.permission-empty {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--nais-space-8);
+	}
+
+	@media (max-width: 767px) {
+		.permission-controls {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>
