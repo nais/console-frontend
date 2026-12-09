@@ -187,14 +187,14 @@ describe('home navigation and search', () => {
 
 	test('handles nullable activity team slugs and encodes entry identifiers', () => {
 		const entry: HomeActivityEntry = {
-			__typename: 'TunnelCreatedActivityLogEntry',
+			__typename: 'ServiceAccountCreatedActivityLogEntry',
 			id: 'entry/with+symbols',
 			createdAt: new Date(),
 			actor: 'operator',
-			message: 'Tunnel created',
+			message: 'Service account created',
 			environmentName: 'prod-gcp',
-			resourceName: 'tunnel',
-			resourceType: 'TUNNEL',
+			resourceName: 'service-account',
+			resourceType: 'SERVICE_ACCOUNT',
 			optionalTeamSlug: 'my-team'
 		};
 		const url = new URL(homeActivityHref(entry), 'https://console.example.com');
