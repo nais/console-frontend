@@ -1,4 +1,17 @@
 <script lang="ts">
+	import JobTableRow from '#lib/domain/workload/JobTableRow.svelte';
+	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
+	import { BriefcaseClockIcon, FunnelIcon } from '#lib/icons/index.js';
+	import { Th, type TableSortState } from '#lib/shadcn/ui/index.js';
+	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import Collection from '#lib/ui/Collection.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import GraphErrors from '#lib/ui/GraphErrors.svelte';
+	import Pagination from '#lib/ui/Pagination.svelte';
+	import ResourceTable from '#lib/ui/ResourceTable.svelte';
+	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
+	import { pageSizeParam } from '#lib/utils/pageSize.js';
+	import { changeParams } from '#lib/utils/searchparams.js';
 	import { page } from '$app/state';
 	import {
 		JobOrderField,
@@ -6,18 +19,6 @@
 		type JobOrderField$options,
 		type OrderDirection$options
 	} from '$houdini';
-	import JobTableRow from '#lib/domain/workload/JobTableRow.svelte';
-	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
-	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import Collection from '#lib/ui/Collection.svelte';
-	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import Pagination from '#lib/ui/Pagination.svelte';
-	import ResourceTable from '#lib/ui/ResourceTable.svelte';
-	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
-	import { changeParams } from '#lib/utils/searchparams.js';
-	import { Th, type TableSortState } from '#lib/shadcn/ui/index.js';
-	import { BriefcaseClockIcon, FunnelIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -177,6 +178,14 @@
 		{#if totalJobs > 0}
 			<Pagination
 				page={jobs?.pageInfo}
+				pageSize={{
+					value: data.pageSize,
+					onchange: (value) =>
+						changeParams(
+							{ [pageSizeParam]: String(value), after: '', before: '' },
+							{ noScroll: true, keepFocus: true }
+						)
+				}}
 				loaders={{
 					loadPreviousPage: () => {
 						changeQuery({ after: '', before: jobs?.pageInfo.startCursor ?? '' });

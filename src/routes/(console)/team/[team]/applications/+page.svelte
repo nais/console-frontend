@@ -1,13 +1,16 @@
 <script lang="ts">
 	import ApplicationTableRow from '#lib/domain/workload/ApplicationTableRow.svelte';
 	import WorkloadListFilters from '#lib/domain/workload/WorkloadListFilters.svelte';
+	import { FunnelIcon, PackageIcon } from '#lib/icons/index.js';
+	import { Button, Th, type TableSortState } from '#lib/shadcn/ui/index.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import ResourceTable from '#lib/ui/ResourceTable.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
+	import { pageSizeParam } from '#lib/utils/pageSize.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
 	import { page } from '$app/state';
 	import {
@@ -16,8 +19,6 @@
 		type ApplicationOrderField$options,
 		type OrderDirection$options
 	} from '$houdini';
-	import { Button, Th, type TableSortState } from '#lib/shadcn/ui/index.js';
-	import { FunnelIcon, PackageIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -196,6 +197,14 @@
 		{#if totalApplications > 0}
 			<Pagination
 				page={apps?.pageInfo}
+				pageSize={{
+					value: data.pageSize,
+					onchange: (value) =>
+						changeParams(
+							{ [pageSizeParam]: String(value), after: '', before: '' },
+							{ noScroll: true, keepFocus: true }
+						)
+				}}
 				loaders={{
 					loadPreviousPage: () => {
 						changeQuery({ before: apps?.pageInfo.startCursor ?? '', after: '' });

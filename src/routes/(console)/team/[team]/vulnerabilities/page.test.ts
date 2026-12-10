@@ -1,9 +1,9 @@
+import type { TeamV0sOverview$result } from '$houdini';
 import { Kind, parse, print } from 'graphql';
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { get, writable } from 'svelte/store';
-import type { TeamV0sOverview$result } from '$houdini';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const loadV0s = vi.hoisted(() => vi.fn(async () => ({ TeamV0sOverview: {} })));
@@ -32,8 +32,8 @@ vi.mock('$app/paths', () => ({
 			.replace(/\[(\w+)\]/g, (_, key: string) => encodeURIComponent(params[key]))
 }));
 
-import { load } from './+page';
 import TeamV0sWorkloads from '#lib/domain/vulnerability/TeamV0sWorkloads.svelte';
+import { load } from './+page';
 
 function event(query = ''): Parameters<typeof load>[0] {
 	return {
@@ -62,7 +62,7 @@ describe('team vulnerability workload view', () => {
 					labels: [{ key: 'owner', value: 'team' }],
 					scanStatuses: null,
 					orderBy: { field: 'VULNERABILITY_UNIQUE_HIGH', direction: 'ASC' },
-					first: 20,
+					first: 25,
 					after: 'next',
 					last: null,
 					before: null
@@ -85,19 +85,39 @@ describe('team vulnerability workload view', () => {
 	});
 
 	it('loads only the backward page when both v0s cursors are present', async () => {
-		await load(event('?v0sWorkloadsBefore=previous&v0sWorkloadsAfter=next'));
+		const result = await load(
+			event('?v0sWorkloadsPageSize=50&v0sWorkloadsBefore=previous&v0sWorkloadsAfter=next')
+		);
 
+		expect(result.pageSize).toBe(50);
 		expect(loadV0s).toHaveBeenCalledWith(
 			expect.objectContaining({
 				variables: expect.objectContaining({
 					first: null,
 					after: null,
-					last: 20,
+					last: 50,
 					before: 'previous'
 				})
 			})
 		);
 	});
+
+	it.each([
+		{ requested: '50', expected: 50 },
+		{ requested: '500', expected: 25 }
+	])(
+		'uses $expected rows for forward pagination with size $requested',
+		async ({ requested, expected }) => {
+			const result = await load(event(`?v0sWorkloadsPageSize=${requested}&v0sWorkloadsAfter=next`));
+
+			expect(result.pageSize).toBe(expected);
+			expect(loadV0s).toHaveBeenCalledWith(
+				expect.objectContaining({
+					variables: expect.objectContaining({ first: expected, after: 'next' })
+				})
+			);
+		}
+	);
 
 	it.each([
 		{ totalCount: 0, message: 'No workloads match the selection.', showRows: false },
@@ -159,6 +179,7 @@ describe('team vulnerability workload view', () => {
 			props: {
 				store: Object.assign(store, writable({ ...get(store), data, fetching: false })),
 				team: 'example',
+				pageSize: 25,
 				selection: { environmentName: null, labels: [] },
 				orderBy: { field: 'NAME', direction: 'ASC' }
 			}
@@ -202,7 +223,8 @@ describe('team vulnerability workload view', () => {
 				pager?.querySelector('button[aria-label="Next page"]')?.getAttribute('aria-disabled')
 			).toBeNull();
 		} else {
-			expect(pager).toBeNull();
+			expect(pager?.querySelector('select')?.value).toBe('25');
+			expect(pager?.querySelector('button')).toBeNull();
 		}
 	});
 
