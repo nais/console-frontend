@@ -49,6 +49,72 @@ async function hydrated(page: Page) {
 	await page.keyboard.press('Escape');
 }
 
+test('revealed secret values keep line breaks when viewed, copied and edited', async ({
+	page,
+	context,
+	auth
+}) => {
+	const value = ['BEGIN SAMPLE', 'a'.repeat(64), '  indented', '', 'next', 'END SAMPLE'].join('\n');
+	const longValue = Array.from({ length: 25 }, (_, index) => `Line ${index + 1}`).join('\n');
+	await auth.session('valid');
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.route('**/graphql', async (route) => {
+		if (route.request().postDataJSON()?.operationName !== 'RevealSecretValues') {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({
+			json: {
+				data: {
+					viewSecretValues: {
+						values: [
+							{ name: 'sample', value, encoding: 'PLAIN_TEXT' },
+							{ name: 'long', value: longValue, encoding: 'PLAIN_TEXT' }
+						]
+					}
+				}
+			}
+		});
+	});
+	await page.goto('/team/test/dev-gcp/secret/test-secret');
+
+	const row = page.getByRole('row').filter({ hasText: 'sample' });
+	await expect(row.getByText('BEGIN SAMPLE')).toHaveCount(0);
+	await expect(async () => {
+		await page.getByRole('button', { name: 'View values' }).click({ timeout: 1000 });
+		await expect(page.getByRole('dialog')).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await page
+		.getByRole('textbox', { name: 'Why do you need to view this secret?' })
+		.fill('Browser test');
+	await page.getByRole('button', { name: 'Confirm and view secrets' }).click();
+	const displayed = row.locator('code');
+	await expect.poll(() => displayed.innerText()).toBe(value);
+	await row.getByRole('button', { name: 'Copy to clipboard' }).click();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+
+	await row.getByRole('button', { name: 'Edit secret value' }).click();
+	const editor = page.getByRole('textbox', { name: 'Value', exact: true });
+	await expect(editor).toHaveValue(value);
+	const scrolls = () => editor.evaluate((element) => element.scrollHeight > element.clientHeight);
+	expect(await scrolls()).toBe(false);
+	await editor.fill(longValue);
+	expect(await scrolls()).toBe(true);
+	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+	await page.setViewportSize({ width: 390, height: 640 });
+	const table = page.getByRole('region', { name: 'Secret key-value pairs' });
+	expect(await table.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+	await page
+		.getByRole('row')
+		.filter({ hasText: 'long' })
+		.getByRole('button', { name: 'Edit secret value' })
+		.click();
+	await expect(editor).toHaveValue(longValue);
+	expect(await scrolls()).toBe(true);
+	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+});
+
 test('admin filters compose during navigation, preserve history and clear with zero results', async ({
 	page,
 	auth

@@ -66,6 +66,7 @@
 	let keyToDelete = $state('');
 	let keyToEdit = $state('');
 	let valueToEdit = $state('');
+	let editValueRows = $state(5);
 
 	// Secrets are hidden by default - revealed when user provides justification
 	let secretsRevealed = $state(false);
@@ -260,6 +261,7 @@
 		}
 		keyToEdit = key;
 		valueToEdit = value;
+		editValueRows = Math.max(5, Math.min(12, value.split(/\r\n?|\n/).length));
 		editValueOpen = true;
 	};
 
@@ -405,7 +407,7 @@
 				</div>
 				<GraphErrors errors={$deleteMutation.errors} />
 
-				<div class="table-scroll" role="region" aria-label="Secret key-value pairs">
+				<div class="table-scroll secret-values" role="region" aria-label="Secret key-value pairs">
 					<Table size="small">
 						<Thead>
 							<Tr>
@@ -429,7 +431,7 @@
 													Binary data ({formatBinarySize(revealedValues.get(keyName)?.value ?? '')})
 												</span>
 											{:else}
-												<code class="value">
+												<code class="value revealed-value">
 													{revealedValues.get(keyName)?.value}
 												</code>
 											{/if}
@@ -541,7 +543,12 @@
 			</Alert>
 		{/if}
 		<div class="entry">
-			<Textarea bind:text={valueToEdit} label="Value" description="Example: some-value" />
+			<Textarea
+				bind:text={valueToEdit}
+				label="Value"
+				description="Example: some-value"
+				rows={editValueRows}
+			/>
 		</div>
 		{#snippet footer()}
 			<Button variant="primary" size="small" onclick={editValueForKey}>Save</Button>
@@ -589,10 +596,18 @@
 		margin: var(--nais-space-32) 0;
 	}
 
+	.secret-values :global(table) {
+		width: 100%;
+	}
+
 	.value {
 		font-family: monospace;
 		font-size: var(--sh-font-size-sm);
-		word-break: break-all;
+		overflow-wrap: anywhere;
+	}
+
+	.revealed-value {
+		white-space: pre-wrap;
 	}
 
 	.binary-label {
