@@ -8,7 +8,7 @@ environmentKinds:
 values:
   legacyDeployDisabled:
     computed:
-      template: '{{ .Env.legacyDeployDisabled | default "false" }}'
+      template: '{{ .Env.legacy_deploy_disabled | default "false" }}'
   host:
     displayName: hostname override
     computed:
