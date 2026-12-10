@@ -1,5 +1,5 @@
+import { test as base, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { expect, test as base, type Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4176';
 const test = base.extend<{
@@ -48,6 +48,176 @@ async function hydrated(page: Page) {
 	}).toPass();
 	await page.keyboard.press('Escape');
 }
+
+test('admin filters compose during navigation, preserve history and clear with zero results', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	await page.goto('/admin?keep=1');
+	await hydrated(page);
+
+	const nais = page.getByRole('checkbox', { name: /^Nais/ });
+	const tenant = page.getByRole('checkbox', { name: /^Tenant/ });
+	const admins = page.getByRole('radio', { name: /^Admins/ });
+	const nonAdmins = page.getByRole('radio', { name: /^Non-admins/ });
+	const all = page.getByRole('radio', { name: 'All users' });
+	await expect(all).toBeChecked();
+	const sourceCount = page
+		.getByText('Source', { exact: true })
+		.locator('..')
+		.getByText('23', { exact: true });
+	const adminCount = page
+		.getByRole('group', { name: 'Admin access' })
+		.getByText('21', { exact: true });
+	const rightEdge = (locator: typeof sourceCount) =>
+		locator.evaluate((element) => element.getBoundingClientRect().right);
+	expect(await rightEdge(adminCount)).toBeCloseTo(await rightEdge(sourceCount), 0);
+
+	const firstRequest = page.waitForRequest('**/admin/__data.json?*source=NAIS&*');
+	let release = () => {};
+	const hold = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/admin/__data.json?*source=NAIS&*', async (route) => {
+		await hold;
+		await route.continue();
+	});
+	try {
+		await nais.check();
+		await firstRequest;
+		expect(page.url()).toBe(`${origin}/admin?keep=1`);
+		await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+		await tenant.check();
+		await expect(page).toHaveURL(/keep=1&source=NAIS%2CTENANT$/);
+	} finally {
+		release();
+	}
+	await expect(nais).toBeChecked();
+	await expect(tenant).toBeChecked();
+	await admins.check();
+	await expect(page).toHaveURL(/isAdmin=true$/);
+	await nonAdmins.check();
+	await expect(page).toHaveURL(/isAdmin=false$/);
+	await page.goBack();
+	await expect(admins).toBeChecked();
+	await page.goForward();
+	await expect(nonAdmins).toBeChecked();
+	await tenant.uncheck();
+	await expect(page.getByText('No users found.')).toBeVisible();
+	await expect(nais).toBeChecked();
+	await expect(nonAdmins).toHaveAccessibleName('Non-admins 0');
+	await all.check();
+	await expect(page).toHaveURL(/keep=1&source=NAIS$/);
+	const search = page.getByRole('textbox', { name: 'Filter users by name or email' });
+	await search.fill('Ordinary');
+	await search.press('Enter');
+	await expect(page).toHaveURL(/keep=1&source=NAIS&query=Ordinary$/);
+	await tenant.check();
+	await expect(page.getByRole('row', { name: /Ordinary user/ })).toBeVisible();
+	await page.getByRole('button', { name: 'Clear search' }).click();
+	await expect(page).toHaveURL(/keep=1&source=NAIS%2CTENANT$/);
+});
+
+test('admin mutations preserve an unfiltered page and refresh both facets', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	await page.goto('/admin?after=20&keep=1');
+	await hydrated(page);
+
+	const row = page.getByRole('row', { name: /Ordinary user/ });
+	const dialog = page.getByRole('dialog');
+	const admins = page.getByRole('radio', { name: /^Admins/ });
+	const nonAdmins = page.getByRole('radio', { name: /^Non-admins/ });
+	await expect(admins).toHaveAccessibleName('Admins 21');
+	await row.getByRole('button', { name: /Grant admin access/ }).click();
+	await expect(dialog.getByText(/global administrator privileges for/)).toBeVisible();
+	const before = (await auth.operations()).filter((name) => name === 'AdminUsers').length;
+	await dialog.getByRole('button', { name: 'Grant global admin access' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(row.getByRole('button', { name: /Revoke admin access/ })).toBeVisible();
+	await expect(admins).toHaveAccessibleName('Admins 22');
+	await expect(nonAdmins).toHaveAccessibleName('Non-admins 1');
+	await expect(page).toHaveURL(/after=20&keep=1$/);
+	expect((await auth.operations()).filter((name) => name === 'AdminUsers')).toHaveLength(
+		before + 1
+	);
+
+	await row.getByRole('button', { name: /Revoke admin access/ }).click();
+	await dialog.getByRole('button', { name: 'Revoke global admin access' }).click();
+	await expect(nonAdmins).toHaveAccessibleName('Non-admins 2');
+	await expect(page).toHaveURL(/after=20&keep=1$/);
+});
+
+test('admin mutation failures remain in the dialog and cannot be double submitted', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	await page.goto('/admin?isAdmin=false&query=Failed');
+	await hydrated(page);
+
+	await page.getByRole('button', { name: /Grant admin access/ }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Grant global admin access' }).evaluate((button) => {
+		if (!(button instanceof HTMLButtonElement)) throw new Error('Expected a submit button');
+		button.click();
+		button.click();
+	});
+	await expect(dialog.getByText('Directory change was rejected.')).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Grant global admin access' })).toBeEnabled();
+	expect((await auth.operations()).filter((name) => name === 'AdminGrantUserAdmin')).toHaveLength(
+		1
+	);
+	await expect(page).toHaveURL(/isAdmin=false&query=Failed$/);
+});
+
+test('admin mutations reset an explicit filter, including a singleton later page', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	await page.goto('/admin?isAdmin=true&source=TENANT&keep=1');
+	await hydrated(page);
+	await page.getByRole('button', { name: 'Next page' }).click();
+	await expect(page).toHaveURL(/after=20$/);
+	const dialog = page.getByRole('dialog');
+	const lastAdmin = page.getByRole('row', { name: /Admin 20/ });
+	const ordinary = page.getByRole('row', { name: /Ordinary user/ });
+	await expect(page.getByRole('row')).toHaveCount(2);
+	await lastAdmin.getByRole('button', { name: /Revoke admin access/ }).click();
+	await expect(dialog.getByText(/remove your own global administrator privileges/)).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Revoke global admin access' }).click();
+	await expect(page).toHaveURL(/isAdmin=true&source=TENANT&keep=1$/);
+	await expect(page.getByRole('radio', { name: 'Admins 20' })).toBeChecked();
+
+	await page.getByRole('radio', { name: /^Non-admins/ }).check();
+	await expect(ordinary).toBeVisible();
+	const before = (await auth.operations()).filter((name) => name === 'AdminUsers').length;
+	await ordinary.getByRole('button', { name: /Grant admin access/ }).click();
+	await dialog.getByRole('button', { name: 'Grant global admin access' }).click();
+	await expect(ordinary).toHaveCount(0);
+	await expect(page).toHaveURL(/isAdmin=false&source=TENANT&keep=1$/);
+	expect((await auth.operations()).filter((name) => name === 'AdminUsers')).toHaveLength(
+		before + 1
+	);
+});
+
+test('self-revocation warns the viewer and returns to an accessible page', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	await page.goto('/admin?query=Current');
+	await hydrated(page);
+
+	await page.getByRole('button', { name: /Revoke admin access/ }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByText(/remove your own global administrator privileges/)).toBeVisible();
+	await dialog.getByRole('button', { name: 'Revoke global admin access' }).click();
+	await expect(page).toHaveURL(`${origin}/`);
+	await expect(page.getByRole('navigation', { name: 'Admin navigation' })).toHaveCount(0);
+});
 
 test('cookieless root access redirects before any page query', async ({ request }) => {
 	const response = await request.get('/', { maxRedirects: 0 });

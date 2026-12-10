@@ -7,6 +7,7 @@ process.env.TENANT_NAME = 'authentication-test';
 process.env.LEGACY_DEPLOY_DISABLED = 'false';
 const { handler } = await import('../../build/handler.js');
 const requests = new Map();
+const adminUsers = new Map();
 const pageInfo = {
 	__typename: 'PageInfo',
 	hasNextPage: false,
@@ -31,6 +32,60 @@ const user = {
 	isAdmin: false,
 	teams: memberships
 };
+
+function managedUsers(id) {
+	if (!adminUsers.has(id)) {
+		adminUsers.set(
+			id,
+			[
+				{ ...user, name: 'Admin 00 (Current admin)', isAdmin: true },
+				...Array.from({ length: 20 }, (_, index) => {
+					const name = `Admin ${String(index + 1).padStart(2, '0')}`;
+					return { ...user, id: name, name, email: `admin${index + 1}@example.com`, isAdmin: true };
+				}),
+				{ ...user, id: 'failure', name: 'Failed change', email: 'failure@example.com' },
+				{ ...user, id: 'ordinary', name: 'Ordinary user', email: 'ordinary@example.com' }
+			].map((entry) => ({ ...entry, externalID: entry.id, source: 'TENANT' }))
+		);
+	}
+	return adminUsers.get(id);
+}
+
+function usersConnection(users, { filter, first, after, before }) {
+	const matching = users.filter(
+		(user) =>
+			(filter.isAdmin === undefined || user.isAdmin === filter.isAdmin) &&
+			(!filter.sources || filter.sources.includes(user.source)) &&
+			(!filter.query ||
+				`${user.name} ${user.email}`.toLowerCase().includes(filter.query.toLowerCase()))
+	);
+	const start = after ? Number(after) : 0;
+	const end = before ? Number(before) - 1 : start + (first ?? 20);
+	const entries = matching.slice(start, end);
+	return {
+		__typename: 'UserConnection',
+		edges: entries.map((node) => ({ __typename: 'UserEdge', node })),
+		facets: {
+			__typename: 'UserFacets',
+			sources: [{ __typename: 'UserSourceFacetItem', source: 'TENANT', count: matching.length }],
+			isAdmin: [true, false].map((value) => ({
+				__typename: 'BooleanFacetItem',
+				value,
+				count: matching.filter((user) => user.isAdmin === value).length
+			}))
+		},
+		pageInfo: {
+			...pageInfo,
+			totalCount: matching.length,
+			hasPreviousPage: start > 0,
+			hasNextPage: end < matching.length,
+			startCursor: entries.length ? String(start + 1) : null,
+			endCursor: entries.length ? String(start + entries.length) : null,
+			pageStart: entries.length ? start + 1 : 0,
+			pageEnd: entries.length ? start + entries.length : 0
+		}
+	};
+}
 
 function json(response, data, status = 200) {
 	response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -69,7 +124,7 @@ async function serve(request, response) {
 		json(response, { errors: [{ message: 'Unauthorized' }] }, 401);
 		return;
 	}
-	const { operationName } = JSON.parse(body);
+	const { operationName, variables } = JSON.parse(body);
 	if (id) {
 		if (!requests.has(id)) requests.set(id, []);
 		requests.get(id).push(operationName);
@@ -83,10 +138,11 @@ async function serve(request, response) {
 		json(response, { errors: [{ message: 'Unauthorized' }] }, 401);
 		return;
 	}
-	if (session !== 'valid' && session !== 'valid-other') {
+	if (session !== 'valid' && session !== 'valid-other' && session !== 'valid-admin') {
 		json(response, { errors: [{ message: 'Unauthorized' }] });
 		return;
 	}
+	const entries = session === 'valid-admin' ? managedUsers(id) : [];
 	const viewer =
 		session === 'valid-other'
 			? {
@@ -95,9 +151,30 @@ async function serve(request, response) {
 					name: 'Other Authentication Test User',
 					email: 'other-auth-test@example.com'
 				}
-			: user;
+			: (entries.find((entry) => entry.id === user.id) ?? user);
 
 	switch (operationName) {
+		case 'AdminReconcilerStatus':
+			json(response, { data: { reconcilers: { edges: [], pageInfo } } });
+			return;
+		case 'AdminUsers':
+			json(response, { data: { users: usersConnection(entries, variables) } });
+			return;
+		case 'AdminGrantUserAdmin':
+		case 'AdminRevokeUserAdmin': {
+			const target = entries.find((user) => user.email === variables.email);
+			if (!viewer.isAdmin || !target || target.id === 'failure') {
+				json(response, { errors: [{ message: 'Directory change was rejected.' }] });
+				return;
+			}
+			target.isAdmin = operationName === 'AdminGrantUserAdmin';
+			json(response, {
+				data: {
+					[target.isAdmin ? 'grantUserAdmin' : 'revokeUserAdmin']: { user: target }
+				}
+			});
+			return;
+		}
 		case 'ConsoleViewer':
 		case 'UserTeams':
 			json(response, { data: { me: viewer } });

@@ -1,20 +1,17 @@
-import { load_AdminUsers, UserSource } from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
+import { load_AdminUsers } from '$houdini';
+import { userAdminFilter, userSources, usersDependency } from './userFilters.js';
 
 export async function load(event) {
-	const requestedSources = event.url.searchParams.get('source')?.split(',') ?? [];
-	const sources = Object.values(UserSource).filter((source) => requestedSources.includes(source));
+	const sources = userSources(event.url.searchParams);
 	const query = event.url.searchParams.get('query')?.trim() ?? '';
-	const admin = event.url.searchParams.get('isAdmin');
-	const isAdmin = admin === 'true' ? true : admin === 'false' ? false : undefined;
+	const isAdmin = userAdminFilter(event.url.searchParams);
 	const after = event.url.searchParams.get('after');
 	const before = event.url.searchParams.get('before');
 
-	event.depends('admin:users');
+	event.depends(usersDependency);
 
 	return {
-		sources,
-		isAdmin,
 		query,
 		...(await addPageMeta(event, { title: 'Users' })),
 		...(await load_AdminUsers({

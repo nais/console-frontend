@@ -1,8 +1,16 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
-	import { graphql, UserSource } from '$houdini';
 	import { FunnelIcon, PersonGroupIcon } from '#lib/icons/index.js';
-	import { Button, Modal, Tag, Td, Th, Tr } from '#lib/shadcn/ui/index.js';
+	import {
+		Alert,
+		Button,
+		Modal,
+		Radio,
+		RadioGroup,
+		Tag,
+		Td,
+		Th,
+		Tr
+	} from '#lib/shadcn/ui/index.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -11,35 +19,71 @@
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import ResourceTable from '#lib/ui/ResourceTable.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
-	import { changeParams } from '#lib/utils/searchparams.js';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { navigating, page } from '$app/state';
+	import { graphql } from '$houdini';
 	import type { PageProps } from './$types';
-
-	type Source = (typeof UserSource)[keyof typeof UserSource];
+	import {
+		sourceOptions,
+		userAdminFilter,
+		userSources,
+		usersDependency,
+		type Source
+	} from './userFilters.js';
 
 	let { data }: PageProps = $props();
 
-	let { AdminUsers } = $derived(data);
+	let { AdminUsers, UserInfo } = $derived(data);
 	let users = $derived($AdminUsers.data?.users);
+	let viewerId = $derived(
+		$UserInfo.data?.me.__typename === 'User' ? $UserInfo.data.me.id : undefined
+	);
 	let filtersOpen = $state(false);
 	let search = $derived(data.query);
-	const sourceLabels: Record<Source, string> = { NAIS: 'Nais', TENANT: 'Tenant' };
-	let sourceFacets = $derived([
-		...(users?.facets?.sources ?? []),
-		...data.sources
-			.filter((source) => !users?.facets?.sources.some((facet) => facet.source === source))
-			.map((source) => ({ source, count: null }))
-	]);
-	let adminFacets = $derived(users?.facets?.isAdmin ?? []);
+	const adminOptions = [
+		{ value: '', label: 'All users' },
+		{ value: 'true', label: 'Admins' },
+		{ value: 'false', label: 'Non-admins' }
+	];
+	const listRoute = '/(console)/admin';
+	const navigationOptions = { noScroll: true, keepFocus: true };
+	let filterParams = $derived(listUrl().searchParams);
+	let filteredSources = $derived(userSources(filterParams));
+	let adminFilter = $derived(userAdminFilter(filterParams));
+	let paginating = $derived(Boolean(navigating.to) || $AdminUsers.fetching);
 
-	function changeFilters(filters: Record<string, string>) {
-		return changeParams({ ...filters, after: '', before: '' }, { noScroll: true, keepFocus: true });
+	function listUrl() {
+		return new URL(navigating.to?.route.id === listRoute ? navigating.to.url : page.url);
 	}
 
-	function toggleSource(source: Source) {
-		const sources = data.sources.includes(source)
-			? data.sources.filter((selected) => selected !== source)
-			: [...data.sources, source];
-		return changeFilters({ source: sources.join(',') });
+	function changeFilter(url: URL, key: string, value: string) {
+		if (value) url.searchParams.set(key, value);
+		else url.searchParams.delete(key);
+		url.searchParams.delete('after');
+		url.searchParams.delete('before');
+		return goto(url, navigationOptions);
+	}
+
+	function changeSource(source: Source, checked: boolean) {
+		const url = listUrl();
+		const sources = userSources(url.searchParams);
+		return changeFilter(
+			url,
+			'source',
+			sourceOptions
+				.filter(({ value }) => (value === source ? checked : sources.includes(value)))
+				.map(({ value }) => value)
+				.join(',')
+		);
+	}
+
+	function goToPage(direction: 'after' | 'before', cursor: string | null | undefined) {
+		if (navigating.to || $AdminUsers.fetching || !cursor) return;
+		const url = new URL(page.url);
+		url.searchParams.delete(direction === 'after' ? 'before' : 'after');
+		url.searchParams.set(direction, cursor);
+		return goto(url, navigationOptions);
 	}
 
 	const grantAdmin = graphql(`
@@ -63,23 +107,29 @@
 		}
 	`);
 
-	let selectedUser = $state<{ email: string; isAdmin: boolean } | null>(null);
+	let selectedUser = $state<{ id: string; email: string; isAdmin: boolean } | null>(null);
 	let open = $state(false);
 	let saving = $state(false);
 	let errors = $state<{ message: string }[]>([]);
-	let action = $derived(selectedUser?.isAdmin ? 'Revoke admin access' : 'Grant admin access');
+	let refreshError = $state(false);
+	let action = $derived(
+		selectedUser?.isAdmin ? 'Revoke global admin access' : 'Grant global admin access'
+	);
+	let selfRevocation = $derived(selectedUser?.isAdmin && selectedUser.id === viewerId);
 
-	function confirmChange(user: { email: string; isAdmin: boolean }) {
-		selectedUser = { email: user.email, isAdmin: user.isAdmin };
+	function confirmChange(user: { id: string; email: string; isAdmin: boolean }) {
+		selectedUser = { id: user.id, email: user.email, isAdmin: user.isAdmin };
 		errors = [];
 		open = true;
 	}
 
 	async function changeAdmin() {
 		if (!selectedUser || saving) return;
-		const { email, isAdmin } = selectedUser;
+		const { id, email, isAdmin } = selectedUser;
+		const revokeOwnAccess = selfRevocation;
 		saving = true;
 		errors = [];
+		refreshError = false;
 		try {
 			const result = isAdmin
 				? await revokeAdmin.mutate({ email })
@@ -88,18 +138,46 @@
 				errors = result.errors;
 				return;
 			}
+			const updatedUser =
+				result.data &&
+				('revokeUserAdmin' in result.data
+					? result.data.revokeUserAdmin?.user
+					: result.data.grantUserAdmin?.user);
+			if (updatedUser?.id !== id || updatedUser.isAdmin !== !isAdmin) {
+				errors = [
+					{ message: 'The API did not confirm the change. Refresh the list before trying again.' }
+				];
+				return;
+			}
 			open = false;
-		} catch {
-			errors = [{ message: 'Unable to update admin access. Try again.' }];
-			return;
+			try {
+				if (page.route.id !== listRoute || (navigating.to && navigating.to.route.id !== listRoute))
+					return;
+				if (revokeOwnAccess) {
+					await goto(resolve('/(console)'), { invalidateAll: true, replaceState: true });
+				} else {
+					const url = listUrl();
+					if (userAdminFilter(url.searchParams) !== undefined) {
+						url.searchParams.delete('after');
+						url.searchParams.delete('before');
+					}
+					await goto(url, {
+						...navigationOptions,
+						invalidate: [usersDependency],
+						replaceState: true
+					});
+				}
+			} catch (error) {
+				console.error('Unable to refresh after updating global admin access:', error);
+				refreshError = true;
+			}
+		} catch (error) {
+			console.error('Unable to update global admin access:', error);
+			errors = [
+				{ message: 'Unable to update global admin access. Refresh the list before trying again.' }
+			];
 		} finally {
 			saving = false;
-		}
-		// Changing admin status can move a user out of the filtered list and change facet counts.
-		if (data.isAdmin !== undefined && users?.edges.length === 1 && users.pageInfo.hasPreviousPage) {
-			await changeFilters({});
-		} else {
-			await invalidate('admin:users');
 		}
 	}
 </script>
@@ -123,6 +201,12 @@
 					Filters
 				</button>
 			{/snippet}
+			{#if refreshError}
+				<Alert variant="warning">
+					Global admin access was updated, but the page could not be refreshed. Reload the page to
+					see the current status.
+				</Alert>
+			{/if}
 			<GraphErrors errors={$AdminUsers.errors} />
 			{#if users?.edges.length}
 				<ResourceTable label="Users" interactive={false}>
@@ -144,12 +228,13 @@
 							<Td>{user.email}</Td>
 							<Td>{user.externalID}</Td>
 							<Td>
-								{user.source ? (sourceLabels[user.source] ?? 'Unknown') : 'Unknown'}
+								{sourceOptions.find(({ value }) => value === user.source)?.label ?? 'Unknown'}
 							</Td>
 							<Td>
 								<Button
 									variant="secondary"
 									size="small"
+									disabled={saving}
 									aria-label={`${user.isAdmin ? 'Revoke' : 'Grant'} admin access for ${user.email}`}
 									onclick={() => confirmChange(user)}
 								>
@@ -166,13 +251,13 @@
 				/>
 			{/if}
 		</Collection>
-		{#if users}
+		{#if users || paginating}
 			<Pagination
-				page={users.pageInfo}
+				page={users?.pageInfo}
+				fetching={paginating}
 				loaders={{
-					loadNextPage: () => changeParams({ after: users?.pageInfo.endCursor ?? '', before: '' }),
-					loadPreviousPage: () =>
-						changeParams({ before: users?.pageInfo.startCursor ?? '', after: '' })
+					loadNextPage: () => goToPage('after', users?.pageInfo.endCursor),
+					loadPreviousPage: () => goToPage('before', users?.pageInfo.startCursor)
 				}}
 			/>
 		{/if}
@@ -184,50 +269,56 @@
 				searchPlaceholder="Filter by name or email"
 				searchLabel="Filter users by name or email"
 				onFilterInput={(value) => (search = value)}
-				onFilterSubmit={() => changeFilters({ query: (search = search.trim()) })}
+				onFilterSubmit={() => changeFilter(listUrl(), 'query', (search = search.trim()))}
 				onFilterClear={() => {
 					search = '';
-					return changeFilters({ query: '' });
+					return changeFilter(listUrl(), 'query', '');
 				}}
 			>
-				{#if sourceFacets.length}
-					<details class="filter-section" open>
-						<summary class="section-heading">Source</summary>
-						<div class="facet-list">
-							{#each sourceFacets as { source, count } (source)}
-								<label class="facet-item">
-									<input
-										type="checkbox"
-										checked={data.sources.includes(source)}
-										onchange={() => toggleSource(source)}
-									/>
-									<span class="facet-label">{sourceLabels[source] ?? source}</span>
-									{#if count !== null}<span class="facet-count">{count}</span>{/if}
-								</label>
-							{/each}
-						</div>
-					</details>
-				{/if}
-				{#if adminFacets.length || data.isAdmin !== undefined}
-					<details class="filter-section" open>
-						<summary class="section-heading">Admin access</summary>
-						<div class="facet-list">
-							{#each [true, false] as value (value)}
-								{const count = $derived(adminFacets.find((facet) => facet.value === value)?.count)}
-								<label class="facet-item">
-									<input
-										type="checkbox"
-										checked={data.isAdmin === value}
-										onchange={() =>
-											changeFilters({ isAdmin: data.isAdmin === value ? '' : String(value) })}
-									/>
-									<span class="facet-label">{value ? 'Admin' : 'Non-admin'}</span>
-									{#if count !== undefined}<span class="facet-count">{count}</span>{/if}
-								</label>
-							{/each}
-						</div>
-					</details>
-				{/if}
+				<details class="filter-section" open>
+					<summary class="section-heading">Source</summary>
+					<div class="facet-list">
+						{#each sourceOptions as { value, label } (value)}
+							{const count = $derived(
+								users?.facets
+									? (users.facets.sources.find((facet) => facet.source === value)?.count ?? 0)
+									: undefined
+							)}
+							<label class="facet-item">
+								<input
+									type="checkbox"
+									checked={filteredSources.includes(value)}
+									onchange={(event) => changeSource(value, event.currentTarget.checked)}
+								/>
+								<span class="facet-label">{label}</span>
+								{#if count !== undefined}<span class="facet-count">{count}</span>{/if}
+							</label>
+						{/each}
+					</div>
+				</details>
+				<details class="filter-section admin-filter" open>
+					<summary class="section-heading">Admin access</summary>
+					<RadioGroup
+						class="facet-list"
+						legend="Admin access"
+						hideLegend
+						value={adminFilter === undefined ? '' : String(adminFilter)}
+						onchange={(value) => changeFilter(listUrl(), 'isAdmin', value)}
+					>
+						{#each adminOptions as { value, label } (value)}
+							{const count = $derived(
+								value && users?.facets
+									? (users.facets.isAdmin.find((facet) => String(facet.value) === value)?.count ??
+											0)
+									: undefined
+							)}
+							<Radio {value}>
+								<span class="facet-label">{label}</span>
+								{#if count !== undefined}<span class="facet-count">{count}</span>{/if}
+							</Radio>
+						{/each}
+					</RadioGroup>
+				</details>
 			</ListFilters>
 		</SurfaceCard>
 	</CollapsibleSidebar>
@@ -236,10 +327,29 @@
 {#if selectedUser}
 	<Modal bind:open header={action} width="small" onBeforeClose={() => !saving}>
 		<GraphErrors {errors} />
-		<p>{action} for <strong>{selectedUser.email}</strong>?</p>
+		{#if selfRevocation}
+			<p>
+				You are about to remove your own global administrator privileges. You may lose access to the
+				administration pages.
+			</p>
+		{:else}
+			<p>
+				{selectedUser.isAdmin ? 'Revoke' : 'Grant'} global administrator privileges for
+				<strong>{selectedUser.email}</strong>?
+			</p>
+		{/if}
 		{#snippet footer()}
 			<Button variant="secondary" disabled={saving} onclick={() => (open = false)}>Cancel</Button>
 			<Button disabled={saving} onclick={changeAdmin}>{saving ? 'Saving…' : action}</Button>
 		{/snippet}
 	</Modal>
 {/if}
+
+<style>
+	.admin-filter :global(.sh-radio__label) {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: var(--nais-space-8);
+	}
+</style>
