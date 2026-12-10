@@ -154,6 +154,52 @@ async function serve(request, response) {
 			: (entries.find((entry) => entry.id === user.id) ?? user);
 
 	switch (operationName) {
+		case 'TeamRoles':
+			json(response, {
+				data: {
+					team: {
+						__typename: 'Team',
+						id: 'test-team',
+						postgreses: { pageInfo },
+						members: { pageInfo },
+						viewerIsOwner: false,
+						viewerIsMember: true,
+						deletionInProgress: false,
+						lastSuccessfulSync: null,
+						externalResources: { gitHubTeam: null },
+						purpose: ''
+					}
+				}
+			});
+			return;
+		case 'Secret':
+			json(response, {
+				data: {
+					me: viewer,
+					team: {
+						__typename: 'Team',
+						id: 'test-team',
+						viewerIsMember: true,
+						environment: {
+							__typename: 'TeamEnvironment',
+							id: 'test-environment',
+							secret: {
+								__typename: 'Secret',
+								id: 'test-secret',
+								name: variables.secret,
+								keys: ['sample', 'long'],
+								labels: [],
+								teamEnvironment: { environment: { name: variables.env } },
+								workloads: { nodes: [] },
+								lastModifiedAt: '2026-01-01T00:00:00Z',
+								lastModifiedBy: { name: viewer.name, email: viewer.email },
+								activityLog: { edges: [], pageInfo }
+							}
+						}
+					}
+				}
+			});
+			return;
 		case 'AdminReconcilerStatus':
 			json(response, { data: { reconcilers: { edges: [], pageInfo } } });
 			return;
