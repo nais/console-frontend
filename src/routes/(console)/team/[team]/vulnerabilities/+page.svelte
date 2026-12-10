@@ -3,7 +3,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let { TeamV0sOverview, orderBy, teamSlug, selection } = $derived(data);
+	let { TeamV0sOverview, orderBy, pageSize, teamSlug, selection } = $derived(data);
 </script>
 
-<TeamV0sWorkloads store={TeamV0sOverview} {selection} {orderBy} team={teamSlug} />
+<TeamV0sWorkloads store={TeamV0sOverview} {selection} {orderBy} {pageSize} team={teamSlug} />

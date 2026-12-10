@@ -1,10 +1,10 @@
-import { ApplicationOrderField, load_Applications, OrderDirection } from '$houdini';
-import type { TeamApplicationsFilter } from '$houdini/graphql/inputs';
 import { parseLabelsParam } from '#lib/domain/labels/labels.js';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
+import { ApplicationOrderField, load_Applications, OrderDirection } from '$houdini';
+import type { TeamApplicationsFilter } from '$houdini/graphql/inputs';
 
-const rows = 25;
+import { pageSizeParam, parsePageSize } from '#lib/utils/pageSize.js';
 
 export async function load(event) {
 	const filter: string = event.url.searchParams.get('filter') || '';
@@ -18,6 +18,7 @@ export async function load(event) {
 
 	const after = event.url.searchParams.get('after') || '';
 	const before = event.url.searchParams.get('before') || '';
+	const pageSize = parsePageSize(event.url.searchParams.get(pageSizeParam));
 
 	return {
 		...(await addPageMeta(event, {
@@ -35,8 +36,9 @@ export async function load(event) {
 					field: urlToOrderField(ApplicationOrderField, ApplicationOrderField.ISSUES, event.url),
 					direction: urlToOrderDirection(event.url, OrderDirection.DESC)
 				},
-				...(before ? { before, last: rows } : { after, first: rows })
+				...(before ? { before, last: pageSize } : { after, first: pageSize })
 			}
-		}))
+		})),
+		pageSize
 	};
 }
