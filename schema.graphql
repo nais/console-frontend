@@ -12063,6 +12063,11 @@ type UserConnection {
   """List of edges."""
   edges: [UserEdge!]!
 
+  """
+  Facet counts for matching users across all pages. Values present in the unfiltered list may have a count of zero.
+  """
+  facets: UserFacets
+
   """List of nodes."""
   nodes: [User!]!
 
@@ -12121,12 +12126,28 @@ type UserEdge {
   node: User!
 }
 
+"""Distributions of users by filterable fields."""
+type UserFacets {
+  """Distribution by global admin status."""
+  isAdmin: [BooleanFacetItem!]!
+
+  """
+  Distribution by recorded user source. Users without a recorded source are omitted from this facet.
+  """
+  sources: [UserSourceFacetItem!]!
+}
+
 """Filters for the list of users."""
 input UserFilter {
   """
   True to include only global admins, false to include only non-admins. Omit this field to include both.
   """
   isAdmin: Boolean
+
+  """
+  Match a case-insensitive substring of the user's full name or email address. Blank text is ignored.
+  """
+  query: String
 
   """
   Include users from any of these categories. Omit this field to allow any source, including users without a recorded source. An empty list matches no users.
@@ -12159,6 +12180,15 @@ enum UserSource {
 
   """A user belonging to the tenant."""
   TENANT
+}
+
+"""Number of matching users from a recorded source."""
+type UserSourceFacetItem {
+  """Number of matching users."""
+  count: Int!
+
+  """The recorded user source."""
+  source: UserSource!
 }
 
 """Interface for user sync log entries."""

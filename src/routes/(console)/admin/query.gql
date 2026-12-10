@@ -1,11 +1,22 @@
-query AdminUsers {
-	users(first: 20) @paginate(mode: SinglePage) {
+query AdminUsers($filter: UserFilter, $first: Int, $last: Int, $after: Cursor, $before: Cursor) {
+	users(first: $first, last: $last, after: $after, before: $before, filter: $filter) {
+		facets {
+			sources {
+				source
+				count
+			}
+			isAdmin {
+				value
+				count
+			}
+		}
 		edges {
 			node {
 				id
 				name
 				email
 				externalID
+				source
 				isAdmin
 			}
 		}
