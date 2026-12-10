@@ -68,7 +68,7 @@ test.each([true, false])(
 		expect(new FormData(element).get('initialAutoExplain')).toBe(String(autoExplain));
 		expect(new FormData(element).get('autoExplain')).toBe(autoExplain ? 'on' : null);
 		expect(document.querySelector(`label[for="${toggle.id}"]`)?.textContent).toContain(
-			'Automatic query plan logging'
+			'Enable query plan logging'
 		);
 		const descriptionId = toggle.getAttribute('aria-describedby');
 		expect(descriptionId && document.getElementById(descriptionId)?.textContent).toMatch(
