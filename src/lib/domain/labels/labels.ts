@@ -5,6 +5,9 @@ const KEY_CHARSET_MESSAGE =
 	'Must consist of letters, numbers, hyphens, underscores, slashes or dots';
 const VALUE_CHARSET = /^[a-zA-Z0-9._-]+$/;
 const VALUE_CHARSET_MESSAGE = 'Must consist of letters, numbers, hyphens, underscores, or dots';
+const LABEL_PREFIX_MAX_LENGTH = 253;
+const LABEL_PREFIX = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
+const LABEL_NAME = /^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$/;
 
 export interface Label {
 	key: string;
@@ -113,6 +116,27 @@ export interface LabelFacet {
 export interface LabelFilter {
 	key: string;
 	value?: string;
+}
+
+export function labelFilterKeyError(input: string): string {
+	const key = input.trim();
+	const separator = key.indexOf('/');
+	const name = separator === -1 ? key : key.slice(separator + 1);
+
+	if (separator !== -1) {
+		const prefix = key.slice(0, separator);
+		if (prefix.length > LABEL_PREFIX_MAX_LENGTH) {
+			return `Key prefix must be at most ${LABEL_PREFIX_MAX_LENGTH} characters`;
+		}
+		if (!LABEL_PREFIX.test(prefix)) return 'Key prefix must be a lowercase DNS subdomain';
+	}
+	if (!name) return 'Key is required';
+	if (name.length > LABEL_MAX_LENGTH)
+		return `Key name must be at most ${LABEL_MAX_LENGTH} characters`;
+	if (!LABEL_NAME.test(name)) {
+		return `${VALUE_CHARSET_MESSAGE}, and start and end with a letter or number`;
+	}
+	return '';
 }
 
 export function labelFilterId({ key, value }: LabelFilter): string {
