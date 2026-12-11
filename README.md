@@ -100,9 +100,9 @@ reads v13s does not copy v0s assessments back to v13s.
 Console uses scan coverage for scan status and does not use the retired KEV-based Issues as an
 Urgent signal.
 
-Deploy `nais-api` with `VulnerabilityCoverage.failureReason` and `nextFetchAt` before
-deploying this version of Console. Older API schemas reject the workload vulnerabilities
-query for both apps and jobs. If rolling back both components, roll back Console first.
+Console loads structured failure reasons and the next SBOM retry time separately from
+workload findings. With older `nais-api` versions, the findings and basic scan status are
+still available.
 
 ### Production assets
 
