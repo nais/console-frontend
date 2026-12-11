@@ -375,17 +375,38 @@
 						}
 					}
 					... on TeamMemberAddedActivityLogEntry {
+						__typename
+						id
+						createdAt
+						actor
+						environmentName
+						resourceType
+						teamMemberTeamSlug: teamSlug
 						teamMemberAdded: data {
 							role
 							userEmail
 						}
 					}
 					... on TeamMemberRemovedActivityLogEntry {
+						__typename
+						id
+						createdAt
+						actor
+						environmentName
+						resourceType
+						teamMemberTeamSlug: teamSlug
 						teamMemberRemoved: data {
 							userEmail
 						}
 					}
 					... on TeamMemberSetRoleActivityLogEntry {
+						__typename
+						id
+						createdAt
+						actor
+						environmentName
+						resourceType
+						teamMemberTeamSlug: teamSlug
 						teamMemberSetRole: data {
 							role
 							userEmail
@@ -549,6 +570,9 @@
 		}
 		if ('assessmentTeamSlug' in resolved) {
 			return { ...resolved, teamSlug: resolved.assessmentTeamSlug };
+		}
+		if ('teamMemberTeamSlug' in resolved) {
+			return { ...resolved, teamSlug: resolved.teamMemberTeamSlug };
 		}
 		return resolved;
 	}) as unknown as typeof $data;

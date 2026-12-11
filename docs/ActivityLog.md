@@ -2,6 +2,9 @@
 
 This domain handles the activity log entries, rendering different text components, icons, and tooltips based on the activity's GraphQL union `__typename`.
 
+Team member additions, removals, and role changes link to the affected team in the
+tenant activity log. Team-scoped timelines omit the team link in the message.
+
 ## Application and Job Updates
 
 Application and Job updates share `FieldChanges.svelte`. In full mode, the existing

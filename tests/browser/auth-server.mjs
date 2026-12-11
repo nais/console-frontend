@@ -87,6 +87,47 @@ function usersConnection(users, { filter, first, after, before }) {
 	};
 }
 
+function memberActivityLog({ filter, team }) {
+	const edges = [
+		['TEAM_MEMBER_ADDED', 'TeamMemberAddedActivityLogEntry', 'teamMemberAdded', 'team-alpha'],
+		['TEAM_MEMBER_REMOVED', 'TeamMemberRemovedActivityLogEntry', 'teamMemberRemoved', 'team-beta'],
+		['TEAM_MEMBER_SET_ROLE', 'TeamMemberSetRoleActivityLogEntry', 'teamMemberSetRole', 'team-gamma']
+	]
+		.filter(([type, , , slug]) => filter?.activityTypes?.includes(type) && (!team || team === slug))
+		.map(([type, __typename, dataKey, teamMemberTeamSlug]) => ({
+			__typename: 'ActivityLogEntryEdge',
+			cursor: type,
+			node: {
+				__typename,
+				id: type,
+				actor: 'audit@example.com',
+				createdAt: '2026-01-30T12:00:00Z',
+				environmentName: null,
+				message: 'Team membership changed',
+				resourceName: teamMemberTeamSlug,
+				resourceType: 'TEAM',
+				teamSlug: teamMemberTeamSlug,
+				teamMemberTeamSlug,
+				[dataKey]: {
+					__typename: `${__typename}Data`,
+					userEmail: 'member@example.com',
+					...(dataKey === 'teamMemberRemoved' ? {} : { role: 'MEMBER' })
+				}
+			}
+		}));
+	return {
+		__typename: 'ActivityLogEntryConnection',
+		edges,
+		pageInfo: { ...pageInfo, totalCount: edges.length },
+		facets: {
+			__typename: 'ActivityLogFacets',
+			activityTypes: [],
+			resourceTypes: [],
+			environments: []
+		}
+	};
+}
+
 function json(response, data, status = 200) {
 	response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 	response.end(JSON.stringify(data));
@@ -244,13 +285,16 @@ async function serve(request, response) {
 			json(response, { data: { teams: { __typename: 'TeamConnection', edges: [], pageInfo } } });
 			return;
 		case 'TenantActivityLog':
+			json(response, { data: { activityLog: memberActivityLog(variables) } });
+			return;
+		case 'ActivityLog':
 			json(response, {
 				data: {
-					activityLog: {
-						__typename: 'ActivityLogEntryConnection',
-						edges: [],
-						pageInfo,
-						facets: { activityTypes: [], resourceTypes: [], environments: [] }
+					team: {
+						__typename: 'Team',
+						id: variables.team,
+						slug: variables.team,
+						activityLog: memberActivityLog(variables)
 					}
 				}
 			});
