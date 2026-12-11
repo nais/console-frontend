@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
 
@@ -12,6 +13,6 @@ export const actions: Actions = {
 		}
 
 		const query = data.get('myTeams') === 'true' ? '?myTeams=true' : '';
-		redirect(303, `/vulnerabilities/${encodeURIComponent(normalizedCve)}${query}`);
+		redirect(303, consoleBase + `/vulnerabilities/${encodeURIComponent(normalizedCve)}${query}`);
 	}
 };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import WarningIcon from '#lib/icons/WarningIcon.svelte';
 	import IconLabel from '#lib/ui/IconLabel.svelte';
@@ -31,7 +32,7 @@
 				label: workload.teamEnvironment.environment.name,
 				variant: envTagVariant(workload.teamEnvironment.environment.name)
 			}}
-	href="/team/{workload.team.slug}/{workload.teamEnvironment.environment
+	href="{consoleBase}/team/{workload.team.slug}/{workload.teamEnvironment.environment
 		.name}/{workload.__typename === 'Job' ? 'job' : 'app'}/{workload.name}{hrefSuffix}"
 >
 	{#snippet icon()}

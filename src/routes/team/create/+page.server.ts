@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql } from '$houdini';
 import { redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
@@ -30,7 +31,7 @@ export const actions = {
 			return { input, errors: resp.errors };
 		}
 		if (resp.data?.createTeam.team?.slug) {
-			redirect(303, `/team/${resp.data.createTeam.team.slug}`);
+			redirect(303, consoleBase + `/team/${resp.data.createTeam.team.slug}`);
 		}
 	}
 } satisfies Actions;

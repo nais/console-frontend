@@ -31,6 +31,7 @@ const queries = vi.hoisted(() => ({
 
 vi.mock('$houdini', () => queries);
 vi.mock('$app/paths', () => ({
+	base: '',
 	resolve: (route: string, params: Record<string, string>) =>
 		route.replace(/\[(\w+)\]/g, (_, key) => params[key])
 }));

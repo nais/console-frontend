@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { UtilizationResourceType, type TenantUtilization$result } from '$houdini';
 	import ChartBoundary from '#lib/chart/ChartBoundary.svelte';
@@ -141,7 +142,7 @@
 	});
 
 	function handleBarClick({ key }: { key: string }) {
-		goto(`/team/${key}/utilization`);
+		goto(consoleBase + `/team/${key}/utilization`);
 	}
 </script>
 

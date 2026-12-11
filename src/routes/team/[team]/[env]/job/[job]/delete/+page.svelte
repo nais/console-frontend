@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { type DeleteJobPage$result, graphql } from '$houdini';
 	import PersistenceItem from '#lib/domain/persistence/PersistenceItem.svelte';
@@ -38,7 +39,7 @@
 		});
 
 		if (resp.data?.deleteJob.success) {
-			goto(`/team/${job.team.slug}?deleted=job/${job.name}`);
+			goto(consoleBase + `/team/${job.team.slug}?deleted=job/${job.name}`);
 		}
 	};
 

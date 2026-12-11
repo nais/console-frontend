@@ -26,6 +26,7 @@ vi.mock('$app/state', () => ({
 	}
 }));
 vi.mock('$app/paths', () => ({
+	base: '',
 	resolve: (route: string, params: Record<string, string>) =>
 		route.replace(/\[(\w+)\]/g, (_, key: string) => encodeURIComponent(params[key]))
 }));

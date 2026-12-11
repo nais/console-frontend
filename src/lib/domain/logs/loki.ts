@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 export type LogEntry = {
 	timestamp: string;
 	message: string;
@@ -102,13 +103,16 @@ async function request(
 	signal?: AbortSignal,
 	endpoint: 'query_range' | 'query' = 'query_range'
 ): Promise<{ data: Record<string, unknown>; warnings: string[] }> {
-	const response = await fetch(`/api/loki/api/v1/${endpoint}?${new URLSearchParams(parameters)}`, {
-		signal: signal
-			? AbortSignal.any([signal, AbortSignal.timeout(60_000)])
-			: AbortSignal.timeout(60_000),
-		credentials: 'same-origin',
-		headers: { Accept: 'application/json' }
-	});
+	const response = await fetch(
+		consoleBase + `/api/loki/api/v1/${endpoint}?${new URLSearchParams(parameters)}`,
+		{
+			signal: signal
+				? AbortSignal.any([signal, AbortSignal.timeout(60_000)])
+				: AbortSignal.timeout(60_000),
+			credentials: 'same-origin',
+			headers: { Accept: 'application/json' }
+		}
+	);
 	if (response.status === 401)
 		throw new Error('Your session has expired. Reload the page to sign in.');
 	const text = await response.text();

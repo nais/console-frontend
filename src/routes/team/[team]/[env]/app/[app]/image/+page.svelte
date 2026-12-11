@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { applyAction, enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -58,10 +59,13 @@
 	}
 
 	const close = async () => {
-		await goto(`/team/${page.params.team}/${page.params.env}/app/${page.params.app}`, {
-			replaceState: isPossiblyInModal(),
-			invalidateAll: true
-		});
+		await goto(
+			consoleBase + `/team/${page.params.team}/${page.params.env}/app/${page.params.app}`,
+			{
+				replaceState: isPossiblyInModal(),
+				invalidateAll: true
+			}
+		);
 	};
 </script>
 
@@ -76,7 +80,7 @@
 {:else}
 	<form
 		method="POST"
-		action="/team/{page.params.team}/{page.params.env}/app/{page.params.app}/image"
+		action="{consoleBase}/team/{page.params.team}/{page.params.env}/app/{page.params.app}/image"
 		use:enhance={() => {
 			return async ({ result }) => {
 				if (result.type === 'redirect') {

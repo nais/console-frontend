@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import {
 	graphql,
 	PostgresAvailableValuesStore,
@@ -337,7 +338,8 @@ export const actions = {
 		if (postgres?.id && postgres.name && postgres.teamEnvironment?.environment?.name) {
 			redirect(
 				303,
-				`/team/${event.params.team}/${postgres.teamEnvironment.environment.name}/postgres/${postgres.name}`
+				consoleBase +
+					`/team/${event.params.team}/${postgres.teamEnvironment.environment.name}/postgres/${postgres.name}`
 			);
 		}
 		if (result.errors?.length) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { OrderDirection, ValkeyOrderField } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -71,7 +72,7 @@
 
 	let create = $derived({
 		buttonText: 'Create Valkey',
-		url: `/team/${data.teamSlug}/valkey/create`,
+		url: consoleBase + `/team/${data.teamSlug}/valkey/create`,
 		page: CreatePage,
 		header: 'Create Valkey',
 		reason: creationDisabledReason(
@@ -189,8 +190,8 @@
 									<div class="resource-name-group">
 										<a
 											class="resource-name"
-											href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-												.name}/valkey/{instance.name}"
+											href="{consoleBase}/team/{instance.team.slug}/{instance.teamEnvironment
+												.environment.name}/valkey/{instance.name}"
 										>
 											{instance.name}
 										</a>

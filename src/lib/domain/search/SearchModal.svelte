@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { graphql, type SearchQuery$input } from '$houdini';
 	import { envTagVariant } from '#lib/envTagVariant.js';
@@ -385,7 +386,7 @@
 					: exhaustive($store.data?.search.nodes ?? []).map((result) => {
 							const { icon, urlName } = categories[result.__typename];
 							if (result.__typename === 'Team') {
-								const href = `/team/${result.slug}`;
+								const href = `${consoleBase}/team/${result.slug}`;
 								return {
 									icon,
 									label: result.slug,
@@ -396,7 +397,7 @@
 									type: 'link'
 								};
 							}
-							const href = `/team/${result.team.slug}/${result.teamEnvironment.environment.name}/${urlName}/${result.name}`;
+							const href = `${consoleBase}/team/${result.team.slug}/${result.teamEnvironment.environment.name}/${urlName}/${result.name}`;
 							return {
 								icon,
 								label: result.name,

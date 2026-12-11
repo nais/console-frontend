@@ -19,7 +19,10 @@ export default defineConfig({
 				extends: true,
 				resolve: {
 					conditions: ['browser'],
-					alias: { $app: path.resolve('./node_modules/@sveltejs/kit/src/runtime/app') }
+					alias: {
+						'$app/paths': path.resolve('./tests/kit-paths.ts'),
+						$app: path.resolve('./node_modules/@sveltejs/kit/src/runtime/app')
+					}
 				},
 				test: {
 					name: 'client',
@@ -31,6 +34,7 @@ export default defineConfig({
 	},
 	resolve: {
 		alias: {
+			'$app/paths': path.resolve('./tests/kit-paths.ts'),
 			$houdini: path.resolve('./.houdini')
 		}
 	}

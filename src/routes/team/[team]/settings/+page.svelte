@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
 	import {
@@ -405,7 +406,7 @@
 			{#if $TeamSettings.data?.team}
 				<TeamActivityCard
 					{teamSlug}
-					viewAllHref="/team/{teamSlug}/activity-log"
+					viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 					filter={{
 						activityTypes: [
 							ActivityLogActivityType.TEAM_CONFIRM_DELETE_KEY,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { graphql } from '$houdini';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import IconLabel from '#lib/ui/IconLabel.svelte';
@@ -61,8 +62,8 @@
 				<IconLabel
 					label={secret.node.name}
 					icon={PadlockLockedIcon}
-					href="/team/{$secrets.data.team.slug}/{$secrets.data.team.environment.environment
-						.name}/secret/{secret.node.name}"
+					href="{consoleBase}/team/{$secrets.data.team.slug}/{$secrets.data.team.environment
+						.environment.name}/secret/{secret.node.name}"
 				/>
 			{/each}
 		</div>

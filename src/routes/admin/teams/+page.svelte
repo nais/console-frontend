@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { TeamOrderField } from '$houdini';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
@@ -147,9 +148,11 @@
 			<Tbody>
 				{#each $Teams.data?.teams.edges || [] as t (t.node.slug)}
 					<Tr>
-						<Td><a href="/team/{t.node.slug}">{t.node.slug}</a></Td>
+						<Td><a href="{consoleBase}/team/{t.node.slug}">{t.node.slug}</a></Td>
 						<Td>
-							<a href="/team/{t.node.slug}/members">{t.node.members.pageInfo.totalCount} members</a>
+							<a href="{consoleBase}/team/{t.node.slug}/members">
+								{t.node.members.pageInfo.totalCount} members
+							</a>
 						</Td>
 						<Td>
 							{inventoryItemsForTeam(

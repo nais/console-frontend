@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { docURL } from '#lib/doc.js';
@@ -183,7 +184,7 @@
 				{#snippet actions()}
 					<ButtonWithDisabledReason
 						as="a"
-						href="/team/{page.params.team}/postgres/create"
+						href="{consoleBase}/team/{page.params.team}/postgres/create"
 						reason={creationDisabledReason(
 							$ResourceCreationAccess,
 							$UserInfo.data?.me,
@@ -224,8 +225,8 @@
 								<Td>
 									<a
 										class="resource-name"
-										href="/team/{page.params.team}/{postgres.teamEnvironment.environment
-											.name}/postgres/{postgres.name}"
+										href="{consoleBase}/team/{page.params.team}/{postgres.teamEnvironment
+											.environment.name}/postgres/{postgres.name}"
 									>
 										{postgres.name}
 									</a>

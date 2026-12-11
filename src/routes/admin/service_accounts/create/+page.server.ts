@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql } from '$houdini';
 import { fail, redirect } from '@sveltejs/kit';
 
@@ -57,7 +58,7 @@ export const actions = {
 
 		return redirect(
 			303,
-			`/admin/service_accounts/${res.data.createServiceAccount.serviceAccount!.id}`
+			consoleBase + `/admin/service_accounts/${res.data.createServiceAccount.serviceAccount!.id}`
 		);
 	}
 };

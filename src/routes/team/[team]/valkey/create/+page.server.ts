@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import {
 	graphql,
 	ValkeyMajorVersion,
@@ -93,7 +94,8 @@ export const actions = {
 
 		return redirect(
 			303,
-			`/team/${params.team}/${res.data.createValkey.valkey.teamEnvironment.environment.name}/valkey/${res.data.createValkey.valkey.name}`
+			consoleBase +
+				`/team/${params.team}/${res.data.createValkey.valkey.teamEnvironment.environment.name}/valkey/${res.data.createValkey.valkey.name}`
 		);
 	}
 };

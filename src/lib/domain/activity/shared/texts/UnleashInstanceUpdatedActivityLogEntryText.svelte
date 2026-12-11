@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Meta from '../../Meta.svelte';
 
 	import type { ActivityLogEntry, TimelineModes } from './types';
@@ -18,9 +19,11 @@
 <div>
 	{data.message}
 	{#if u.allowedTeamSlug}
-		Allowed <a href="/team/{u.allowedTeamSlug}">{u.allowedTeamSlug}</a> to access the instance{environmentSuffix}.
+		Allowed <a href="{consoleBase}/team/{u.allowedTeamSlug}">{u.allowedTeamSlug}</a> to access the
+		instance{environmentSuffix}.
 	{:else if u.revokedTeamSlug}
-		Revoked access for <a href="/team/{u.revokedTeamSlug}">{u.revokedTeamSlug}</a> to the instance{environmentSuffix}.
+		Revoked access for <a href="{consoleBase}/team/{u.revokedTeamSlug}">{u.revokedTeamSlug}</a> to
+		the instance{environmentSuffix}.
 	{:else if u.updatedReleaseChannel}
 		Changed release channel to <strong>{u.updatedReleaseChannel}</strong>{environmentSuffix}.
 	{:else}

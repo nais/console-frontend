@@ -8,6 +8,7 @@ import Overview from '../../../routes/team/[team]/[env]/postgres/[postgres]/(sin
 const fixture = vi.hoisted(() => ({ overview: {} }));
 
 vi.mock('$app/paths', () => ({
+	base: '',
 	resolve: (_route: string, params: { team: string; env: string; postgres: string }) =>
 		`/team/${params.team}/${params.env}/postgres/${params.postgres}`
 }));

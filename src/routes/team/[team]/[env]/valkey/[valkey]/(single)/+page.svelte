@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { graphql, ValkeyAccessOrderField } from '$houdini';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
@@ -160,7 +161,8 @@
 						as="a"
 						variant="danger"
 						size="small"
-						href="/team/{page.params.team}/{page.params.env}/valkey/{page.params.valkey}/delete"
+						href="{consoleBase}/team/{page.params.team}/{page.params.env}/valkey/{page.params
+							.valkey}/delete"
 						icon={TrashIcon}
 						reason={actionDisabledReason(valkeyAccess, 'valkeys.delete')}
 					>
@@ -177,7 +179,8 @@
 							as="a"
 							variant="secondary"
 							size="small"
-							href="/team/{page.params.team}/{page.params.env}/valkey/{page.params.valkey}/edit"
+							href="{consoleBase}/team/{page.params.team}/{page.params.env}/valkey/{page.params
+								.valkey}/edit"
 							icon={NotePencilIcon}
 							reason={actionDisabledReason(valkeyAccess, 'valkeys.update')}
 						>

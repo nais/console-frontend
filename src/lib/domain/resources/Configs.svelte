@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { graphql } from '$houdini';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import IconLabel from '#lib/ui/IconLabel.svelte';
@@ -61,8 +62,8 @@
 				<IconLabel
 					label={config.node.name}
 					icon={FileTextIcon}
-					href="/team/{$configs.data.team.slug}/{$configs.data.team.environment.environment
-						.name}/config/{config.node.name}"
+					href="{consoleBase}/team/{$configs.data.team.slug}/{$configs.data.team.environment
+						.environment.name}/config/{config.node.name}"
 				/>
 			{/each}
 		</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import Meta from '../../Meta.svelte';
 
@@ -22,7 +23,7 @@
 <div>
 	{#if triggerURL && data.environmentName && !page.data.legacyDeployDisabled}
 		<a
-			href="/team/{data.teamSlug}/{data.environmentName}/{workloadType}/{data.resourceName}/deploys?deployId={id}"
+			href="{consoleBase}/team/{data.teamSlug}/{data.environmentName}/{workloadType}/{data.resourceName}/deploys?deployId={id}"
 		>
 			Deployed
 		</a>

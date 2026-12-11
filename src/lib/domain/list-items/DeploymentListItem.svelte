@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import type { DeploymentStatusState } from '$houdini';
 	import DeploymentStatus from '#lib/ui/DeploymentStatus.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
@@ -66,11 +67,15 @@
 						{#each deployment.resources.nodes as r (r.id)}
 							<li>
 								{#if r.kind === 'Application'}
-									<a href="/team/{deployment.teamSlug}/{deployment.environmentName}/app/{r.name}">
+									<a
+										href="{consoleBase}/team/{deployment.teamSlug}/{deployment.environmentName}/app/{r.name}"
+									>
 										{r.name}
 									</a>
 								{:else if r.kind === 'Naisjob'}
-									<a href="/team/{deployment.teamSlug}/{deployment.environmentName}/job/{r.name}">
+									<a
+										href="{consoleBase}/team/{deployment.teamSlug}/{deployment.environmentName}/job/{r.name}"
+									>
 										{r.name}
 									</a>
 								{:else}
@@ -88,11 +93,15 @@
 						{#each deployment.resources.nodes as r (r.id)}
 							<li>
 								{#if r.kind === 'Application'}
-									<a href="/team/{deployment.teamSlug}/{deployment.environmentName}/app/{r.name}">
+									<a
+										href="{consoleBase}/team/{deployment.teamSlug}/{deployment.environmentName}/app/{r.name}"
+									>
 										{r.name}
 									</a>
 								{:else if r.kind === 'Naisjob'}
-									<a href="/team/{deployment.teamSlug}/{deployment.environmentName}/job/{r.name}">
+									<a
+										href="{consoleBase}/team/{deployment.teamSlug}/{deployment.environmentName}/job/{r.name}"
+									>
 										{r.name}
 									</a>
 								{:else}

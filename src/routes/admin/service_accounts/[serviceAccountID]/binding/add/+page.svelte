@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { graphql } from '$houdini';
 	import { envTagVariant } from '#lib/envTagVariant.js';
@@ -137,7 +138,7 @@
 				as="a"
 				size="small"
 				variant="secondary"
-				href="/admin/service_accounts/{serviceAccount.id}"
+				href="{consoleBase}/admin/service_accounts/{serviceAccount.id}"
 			>
 				Back to service account
 			</Button>

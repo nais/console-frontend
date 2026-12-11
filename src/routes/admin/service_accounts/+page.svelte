@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import ServiceAccountListItem from '#lib/domain/list-items/ServiceAccountListItem.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
@@ -38,7 +39,7 @@
 			variant="secondary"
 			icon={PlusIcon}
 			as="a"
-			href="/admin/service_accounts/create"
+			href="{consoleBase}/admin/service_accounts/create"
 		>
 			Create service account
 		</Button>
@@ -52,7 +53,10 @@
 				: ''}"
 		>
 			{#each serviceAccounts.edges as { node: sa } (sa.id)}
-				<ServiceAccountListItem serviceAccount={sa} href="/admin/service_accounts/{sa.id}" />
+				<ServiceAccountListItem
+					serviceAccount={sa}
+					href="{consoleBase}/admin/service_accounts/{sa.id}"
+				/>
 			{/each}
 		</Collection>
 		<Pagination

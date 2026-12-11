@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ValueEncoding, cache, graphql, type ValueEncoding$options } from '$houdini';
@@ -247,7 +248,7 @@
 			cache.get('Secret', { id: secretId }).delete();
 		}
 
-		await goto('/team/' + teamSlug + '/secrets');
+		await goto(consoleBase + '/team/' + teamSlug + '/secrets');
 	};
 
 	const openDeleteModal = () => {

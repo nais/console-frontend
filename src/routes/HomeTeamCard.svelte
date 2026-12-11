@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import type { HomeTeamSummaries$result, UserTeams$result } from '$houdini';
 	import { ArrowRightIcon, PersonGroupIcon } from '#lib/icons/index.js';
 	import { Badge, Heading } from '#lib/shadcn/ui/index.js';
@@ -19,7 +20,7 @@
 </script>
 
 <article class="team-card">
-	<a href="/team/{team.slug}" class="team-card-main">
+	<a href="{consoleBase}/team/{team.slug}" class="team-card-main">
 		<div class="team-heading">
 			<span class="surface-icon"><PersonGroupIcon aria-hidden="true" /></span>
 			<div class="team-title">
@@ -32,17 +33,17 @@
 		{/if}
 	</a>
 	<div class="team-links">
-		<a href="/team/{team.slug}/applications">
+		<a href="{consoleBase}/team/{team.slug}/applications">
 			{summary
 				? `${summary.inventoryCounts.applications.total} ${pluralize(summary.inventoryCounts.applications.total, 'app')}`
 				: 'Apps: unavailable'}
 		</a>
-		<a href="/team/{team.slug}/jobs">
+		<a href="{consoleBase}/team/{team.slug}/jobs">
 			{summary
 				? `${summary.inventoryCounts.jobs.total} ${pluralize(summary.inventoryCounts.jobs.total, 'job')}`
 				: 'Jobs: unavailable'}
 		</a>
-		<a href="/team/{team.slug}/issues">
+		<a href="{consoleBase}/team/{team.slug}/issues">
 			{#if summary && summary.criticalIssues.pageInfo.totalCount > 0}
 				<Badge variant="destructive">
 					{summary.criticalIssues.pageInfo.totalCount} critical
@@ -52,7 +53,7 @@
 				{pluralize(summary.issues.pageInfo.totalCount, 'issue')}
 			{:else}Issues: unavailable{/if}
 		</a>
-		<a href="/team/{team.slug}/vulnerabilities">Vulnerabilities</a>
+		<a href="{consoleBase}/team/{team.slug}/vulnerabilities">Vulnerabilities</a>
 	</div>
 </article>
 

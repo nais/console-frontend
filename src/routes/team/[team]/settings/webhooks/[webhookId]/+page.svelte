@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import WebhookActivityCard from '#lib/domain/webhooks/WebhookActivityCard.svelte';
@@ -98,7 +99,7 @@
 				</ActionMenuItem>
 			{/if}
 			<ActionMenuItem
-				href="/team/{teamSlug}/settings/webhooks/{webhook.id}/edit"
+				href="{consoleBase}/team/{teamSlug}/settings/webhooks/{webhook.id}/edit"
 				icon={PencilIcon}
 				disabledReason={updateReason}
 			>

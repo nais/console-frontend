@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { BigQueryDatasetOrderField, OrderDirection } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -106,8 +107,8 @@
 								<Td>
 									<a
 										class="resource-name"
-										href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-											.name}/bigquery/{instance.name}"
+										href="{consoleBase}/team/{instance.team.slug}/{instance.teamEnvironment
+											.environment.name}/bigquery/{instance.name}"
 									>
 										{instance.name}
 									</a>

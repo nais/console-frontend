@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { graphql } from '$houdini';
 	import { ShSpinner, StatusIndicator } from '#lib/shadcn/ui/index.js';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
@@ -96,55 +97,55 @@
 			items.push({
 				label: 'Cloud SQL',
 				count: counts.sqlInstances.total,
-				href: `/team/${teamSlug}/cloudsql`
+				href: consoleBase + `/team/${teamSlug}/cloudsql`
 			});
 		if (postgresCount > 0)
 			items.push({
 				label: 'Postgres',
 				count: postgresCount,
-				href: `/team/${teamSlug}/postgres`
+				href: consoleBase + `/team/${teamSlug}/postgres`
 			});
 		if (counts.buckets.total > 0)
 			items.push({
 				label: 'Buckets',
 				count: counts.buckets.total,
-				href: `/team/${teamSlug}/buckets`
+				href: consoleBase + `/team/${teamSlug}/buckets`
 			});
 		if (counts.valkeys.total > 0)
 			items.push({
 				label: 'Valkey',
 				count: counts.valkeys.total,
-				href: `/team/${teamSlug}/valkey`
+				href: consoleBase + `/team/${teamSlug}/valkey`
 			});
 		if (counts.openSearches.total > 0)
 			items.push({
 				label: 'OpenSearch',
 				count: counts.openSearches.total,
-				href: `/team/${teamSlug}/opensearch`
+				href: consoleBase + `/team/${teamSlug}/opensearch`
 			});
 		if (counts.kafkaTopics.total > 0)
 			items.push({
 				label: 'Kafka',
 				count: counts.kafkaTopics.total,
-				href: `/team/${teamSlug}/kafka`
+				href: consoleBase + `/team/${teamSlug}/kafka`
 			});
 		if (counts.bigQueryDatasets.total > 0)
 			items.push({
 				label: 'BigQuery',
 				count: counts.bigQueryDatasets.total,
-				href: `/team/${teamSlug}/bigquery`
+				href: consoleBase + `/team/${teamSlug}/bigquery`
 			});
 		if (counts.secrets.total > 0)
 			items.push({
 				label: 'Secrets',
 				count: counts.secrets.total,
-				href: `/team/${teamSlug}/secrets`
+				href: consoleBase + `/team/${teamSlug}/secrets`
 			});
 		if (counts.configs.total > 0)
 			items.push({
 				label: 'Config',
 				count: counts.configs.total,
-				href: `/team/${teamSlug}/configs`
+				href: consoleBase + `/team/${teamSlug}/configs`
 			});
 		return items;
 	});
@@ -158,7 +159,7 @@
 	{:else}
 		<div class="inventory">
 			<div class="workloads">
-				<a href="/team/{teamSlug}/applications" class="workload-card">
+				<a href="{consoleBase}/team/{teamSlug}/applications" class="workload-card">
 					<div class="workload-header">
 						<PackageIcon />
 						<span class="workload-label">Applications</span>
@@ -211,7 +212,7 @@
 					</div>
 				</a>
 
-				<a href="/team/{teamSlug}/jobs" class="workload-card">
+				<a href="{consoleBase}/team/{teamSlug}/jobs" class="workload-card">
 					<div class="workload-header">
 						<BriefcaseClockIcon />
 						<span class="workload-label">Jobs</span>

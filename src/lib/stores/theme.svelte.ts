@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { browser } from '$app/env';
 
 type Themes = 'dark' | 'light';
@@ -12,7 +13,7 @@ class ThemeSwitch {
 			const formData = new FormData();
 			formData.append('theme', theme);
 			try {
-				const response = await fetch('/api/theme', {
+				const response = await fetch(consoleBase + '/api/theme', {
 					method: 'POST',
 					body: formData
 				});

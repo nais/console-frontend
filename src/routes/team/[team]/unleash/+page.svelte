@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import { invalidate } from '$app/navigation';
 	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
@@ -306,7 +307,7 @@
 			if (result.errors && result.errors.length > 0) {
 				deleteError = extractErrorMessages(result.errors).join(', ');
 			} else if (result.data?.deleteUnleashInstance.unleashDeleted) {
-				goto(`/team/${page.params.team}?deleted=unleash`);
+				goto(consoleBase + `/team/${page.params.team}?deleted=unleash`);
 			} else {
 				deleteError = 'Failed to delete the Unleash instance. Please try again.';
 			}
@@ -628,7 +629,7 @@
 							{#each unleash.allowedTeams.edges as { node: team } (team.slug)}
 								<Tr>
 									<Td>
-										<a href="/team/{team.slug}">{team.slug}</a>
+										<a href="{consoleBase}/team/{team.slug}">{team.slug}</a>
 									</Td>
 									<Td align="right">
 										{#if team.slug !== teamSlug}

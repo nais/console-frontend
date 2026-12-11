@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { graphql } from '$houdini';
 	import CreationSubmit from '#lib/domain/persistence/CreationSubmit.svelte';
@@ -115,7 +116,8 @@
 			}
 			open = false;
 			await goto(
-				`/team/${input.team}/${created.teamEnvironment.environment.name}/${kind}/${created.name}`
+				consoleBase +
+					`/team/${input.team}/${created.teamEnvironment.environment.name}/${kind}/${created.name}`
 			);
 		} finally {
 			submitting = false;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, ConfigOrderField, OrderDirection } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -195,7 +196,7 @@
 								<Td>
 									<a
 										class="resource-name"
-										href="/team/{teamSlug}/{config.teamEnvironment.environment
+										href="{consoleBase}/team/{teamSlug}/{config.teamEnvironment.environment
 											.name}/config/{config.name}"
 									>
 										{config.name}
@@ -260,7 +261,7 @@
 			{#snippet extras()}
 				<TeamActivityCard
 					{teamSlug}
-					viewAllHref="/team/{teamSlug}/activity-log"
+					viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 					filter={{
 						activityTypes: [
 							ActivityLogActivityType.CONFIG_CREATED,

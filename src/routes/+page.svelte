@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { isRetiredVulnerabilityIssue } from '#lib/domain/issues/retiredVulnerabilityIssues.js';
 	import { Alert, Badge, Heading, ShButton, ShInput, Tag } from '#lib/shadcn/ui/index.js';
 	import { MagnifyingGlassIcon, PlusIcon, TreePine } from '#lib/icons/index.js';
@@ -186,7 +187,7 @@
 							<Badge variant="secondary">{membership.pageInfo.totalCount}</Badge>
 						{/if}
 					</div>
-					<ShButton variant="outline" size="sm" href="/team/create" icon={PlusIcon}>
+					<ShButton variant="outline" size="sm" href="{consoleBase}/team/create" icon={PlusIcon}>
 						Create team
 					</ShButton>
 				</div>

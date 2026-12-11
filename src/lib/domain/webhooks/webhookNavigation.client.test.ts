@@ -10,6 +10,7 @@ vi.mock('$app/state', () => ({
 	}
 }));
 vi.mock('$app/paths', () => ({
+	base: '',
 	resolve: (route: string, params: { team: string }) => route.replace('[team]', params.team)
 }));
 

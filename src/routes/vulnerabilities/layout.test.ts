@@ -12,7 +12,10 @@ const { page, navigating } = vi.hoisted(() => ({
 	navigating: { to: null as { url: URL } | null }
 }));
 vi.mock('$app/state', () => ({ page, navigating }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path.replace('/(single)', '') }));
+vi.mock('$app/paths', () => ({
+	base: '',
+	resolve: (path: string) => path.replace('/(single)', '')
+}));
 vi.mock('$app/forms', () => ({ enhance: vi.fn() }));
 
 test.each([

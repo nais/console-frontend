@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import {
 	load_OpenSearchInstance,
 	OpenSearchAccessOrderField,
@@ -30,7 +31,10 @@ export async function load(event) {
 	const instance = get(loadValkey.OpenSearchInstance).data?.team.environment.openSearch;
 	const name = instance?.name;
 	if (!!name && name !== event.params.opensearch) {
-		redirect(307, `/team/${event.params.team}/${event.params.env}/opensearch/${name}`);
+		redirect(
+			307,
+			consoleBase + `/team/${event.params.team}/${event.params.env}/opensearch/${name}`
+		);
 	}
 
 	return {

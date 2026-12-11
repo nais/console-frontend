@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import WebhookForm from '#lib/domain/webhooks/WebhookForm.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import { Heading } from '#lib/shadcn/ui/index.js';
@@ -30,7 +31,7 @@
 					enabled: webhook.enabled
 				}}
 				formData={form}
-				cancelHref="/team/{data.teamSlug}/settings/webhooks/{webhook.id}"
+				cancelHref="{consoleBase}/team/{data.teamSlug}/settings/webhooks/{webhook.id}"
 			/>
 		{/key}
 	{/if}

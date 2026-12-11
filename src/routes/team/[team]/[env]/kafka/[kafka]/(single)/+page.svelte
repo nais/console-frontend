@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Labels from '#lib/domain/labels/Labels.svelte';
 	import WorkloadLink from '#lib/domain/workload/WorkloadLink.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
@@ -99,7 +100,7 @@
 									{#if a.teamName === '*'}
 										All teams
 									{:else}
-										<a href="/team/{a.teamName}">{a.teamName}</a>
+										<a href="{consoleBase}/team/{a.teamName}">{a.teamName}</a>
 									{/if}
 								</Td>
 								<Td class="workload-cell">

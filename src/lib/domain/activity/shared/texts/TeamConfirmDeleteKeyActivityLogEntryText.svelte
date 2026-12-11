@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Meta from '../../Meta.svelte';
 
 	import type { ActivityLogEntry, TimelineModes } from './types';
@@ -13,7 +14,7 @@
 </script>
 
 <div>
-	Confirmed delete key for team <a href="/team/{data.teamSlug}">{data.resourceName}</a>
+	Confirmed delete key for team <a href="{consoleBase}/team/{data.teamSlug}">{data.resourceName}</a>
 	<Meta
 		actor={data.actor}
 		createdAt={data.createdAt}

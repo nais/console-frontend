@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { ActivityLogEntryResourceType } from '$houdini';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
@@ -63,7 +64,7 @@
 				{#each serviceAccounts.edges as { node: sa } (sa.id)}
 					<ServiceAccountListItem
 						serviceAccount={sa}
-						href="/team/{teamSlug}/settings/service_accounts/{sa.id}"
+						href="{consoleBase}/team/{teamSlug}/settings/service_accounts/{sa.id}"
 					/>
 				{/each}
 			</Collection>
@@ -98,7 +99,7 @@
 		{#snippet extras()}
 			<TeamActivityCard
 				{teamSlug}
-				viewAllHref="/team/{teamSlug}/activity-log"
+				viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 				filter={{ resourceTypes: [ActivityLogEntryResourceType.SERVICE_ACCOUNT] }}
 			/>
 		{/snippet}

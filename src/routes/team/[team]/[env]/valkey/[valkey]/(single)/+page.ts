@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import {
 	load_Valkey,
 	type OrderDirection$options,
@@ -33,7 +34,7 @@ export async function load(event) {
 	const instance = get(loadValkey.Valkey).data?.team.environment.valkey;
 	const name = instance?.name;
 	if (!!name && name !== event.params.valkey) {
-		redirect(307, `/team/${event.params.team}/${event.params.env}/valkey/${name}`);
+		redirect(307, consoleBase + `/team/${event.params.team}/${event.params.env}/valkey/${name}`);
 	}
 
 	return {

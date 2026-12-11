@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { applyAction, enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -33,10 +34,13 @@
 	let closeButtonEl: HTMLButtonElement | undefined = $state();
 
 	const close = async () => {
-		await goto(`/team/${page.params.team}/${page.params.env}/app/${page.params.app}`, {
-			replaceState: isPossiblyInModal(),
-			invalidateAll: true
-		});
+		await goto(
+			consoleBase + `/team/${page.params.team}/${page.params.env}/app/${page.params.app}`,
+			{
+				replaceState: isPossiblyInModal(),
+				invalidateAll: true
+			}
+		);
 	};
 </script>
 
@@ -48,7 +52,7 @@
 {:else if scaling}
 	<form
 		method="POST"
-		action="/team/{page.params.team}/{page.params.env}/app/{page.params.app}/resize"
+		action="{consoleBase}/team/{page.params.team}/{page.params.env}/app/{page.params.app}/resize"
 		use:enhance={() => {
 			return async ({ result }) => {
 				if (result.type === 'redirect') {

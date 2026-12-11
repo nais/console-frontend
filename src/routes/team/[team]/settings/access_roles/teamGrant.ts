@@ -1,10 +1,12 @@
+import { base as consoleBase } from '$app/paths';
 import { TeamAccessNodeStore, TeamAccessPermissionsStore, TeamGrantStore } from '$houdini';
 import { AccessGrantScope } from '$houdini/graphql/enums';
 import { error, type LoadEvent, type RequestEvent } from '@sveltejs/kit';
 import { grantManagementPermission, hasApproval, isManualTeamRole } from './conditions';
 
 export const accessRolesPath = (team?: string) =>
-	team ? `/team/${encodeURIComponent(team)}/settings/access_roles` : '/admin/access_roles';
+	consoleBase +
+	(team ? `/team/${encodeURIComponent(team)}/settings/access_roles` : '/admin/access_roles');
 
 export const customRolesPath = (team?: string) => `${accessRolesPath(team)}/custom_roles`;
 

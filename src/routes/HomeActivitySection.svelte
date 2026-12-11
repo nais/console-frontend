@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { icons } from '#lib/domain/activity/activity-log-icons.js';
 	import { envTagVariant } from '#lib/envTagVariant.js';
 	import { QuestionmarkIcon } from '#lib/icons/index.js';
@@ -22,7 +23,7 @@
 <section class="activity-section" aria-labelledby="{uid}-activity">
 	<div class="section-heading activity-heading">
 		<Heading as="h2" size="small" id="{uid}-activity">Recent activity across your teams</Heading>
-		<ShButton variant="ghost" size="sm" href="/activity-log?myTeams=true">
+		<ShButton variant="ghost" size="sm" href="{consoleBase}/activity-log?myTeams=true">
 			View activity log
 		</ShButton>
 	</div>

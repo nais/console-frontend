@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Manifest from '#lib/domain/resources/Manifest.svelte';
 	import {
 		jobPermissions,
@@ -144,7 +145,7 @@
 		</ActionMenuItem>
 		<ActionMenuItem
 			icon={PencilWritingIcon}
-			href="/team/{teamSlug}/{environment}/job/{jobName}/env"
+			href="{consoleBase}/team/{teamSlug}/{environment}/job/{jobName}/env"
 			onselect={pageModalClick}
 			disabledReason={updateDisabledReason}
 		>
@@ -155,7 +156,7 @@
 		</ActionMenuItem>
 		<ActionMenuDivider />
 		<ActionMenuItem
-			href="/team/{teamSlug}/{environment}/job/{jobName}/delete"
+			href="{consoleBase}/team/{teamSlug}/{environment}/job/{jobName}/delete"
 			icon={TrashIcon}
 			variant="danger"
 			disabledReason={deleteDisabledReason}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { type DeleteAppPage$result, graphql } from '$houdini';
 	import PersistenceItem from '#lib/domain/persistence/PersistenceItem.svelte';
@@ -38,7 +39,7 @@
 		});
 
 		if (resp.data?.deleteApplication.success) {
-			goto(`/team/${app.team.slug}?deleted=app/${app.name}`);
+			goto(consoleBase + `/team/${app.team.slug}?deleted=app/${app.name}`);
 		}
 	};
 

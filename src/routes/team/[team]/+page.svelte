@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import CriticalIssues from '#lib/domain/issues/CriticalIssues.svelte';
@@ -64,7 +65,7 @@
 		<SectionBoundary message="Latest activity failed to render.">
 			<TeamActivityCard
 				{teamSlug}
-				viewAllHref="/team/{teamSlug}/activity-log"
+				viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 				title="Latest activity"
 			/>
 		</SectionBoundary>

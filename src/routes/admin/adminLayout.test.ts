@@ -8,7 +8,7 @@ import AdminLayout from './+layout.svelte';
 
 vi.mock('$app/environment', () => ({ browser: false, building: false }));
 vi.mock('$app/env', () => ({ browser: false, dev: false }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }));
 
 vi.mock('$app/state', () => ({
 	page: {

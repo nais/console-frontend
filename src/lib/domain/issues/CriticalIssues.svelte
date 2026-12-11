@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import type { TeamHealthStore } from '$houdini';
 	import { ShButton, ShSpinner } from '#lib/shadcn/ui/index.js';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
@@ -28,7 +29,7 @@
 {:else if $store.data && hasCriticalIssues}
 	<SurfaceCard title="Critical issues ({totalCount})" bordered>
 		{#snippet headerAside()}
-			<a class="view-all" href="/team/{teamSlug}/issues">View all</a>
+			<a class="view-all" href="{consoleBase}/team/{teamSlug}/issues">View all</a>
 		{/snippet}
 		<div class="issues-list">
 			{#each $store.data?.team?.issues?.edges ?? [] as issue (issue.node.id)}

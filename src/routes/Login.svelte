@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { Alert, Button, CopyButton, Heading, TextField } from '#lib/shadcn/ui/index.js';
 	import { CheckmarkCircleIcon } from '#lib/icons/index.js';
@@ -67,7 +68,11 @@
 
 		<p>Welcome to Nais Console. Please log in with your Google Workspace account to continue.</p>
 
-		<Button as="a" href="/oauth2/login?redirect_uri={redirectPath(page.url)}" variant="primary">
+		<Button
+			as="a"
+			href="{consoleBase}/oauth2/login?redirect_uri={redirectPath(page.url)}"
+			variant="primary"
+		>
 			Log in to Nais Console
 		</Button>
 

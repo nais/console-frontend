@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 export const menuItems = ({
 	path,
 	features,
@@ -12,14 +13,15 @@ export const menuItems = ({
 		openSearch: { enabled: boolean };
 	};
 }): { label: string; href: string; active?: boolean }[][] => {
-	const split = path.split('/');
+	const relativePath = path.slice(consoleBase.length);
+	const split = relativePath.split('/');
 
 	const item =
 		(baseUrl: string, page: string) =>
 		(label: string, pageName?: string, matchSubPath?: string) => {
-			const href = pageName ? `${baseUrl}/${pageName}` : baseUrl;
+			const href = consoleBase + (pageName ? `${baseUrl}/${pageName}` : baseUrl);
 			const active =
-				(matchSubPath && path.startsWith(`/team/${team}/${page}/${matchSubPath}/`)) ||
+				(matchSubPath && relativePath.startsWith(`/team/${team}/${page}/${matchSubPath}/`)) ||
 				pageName === page;
 
 			return {

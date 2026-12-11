@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { LeaveIcon, MoonIcon, Pause, PlayIcon, SunIcon } from '#lib/icons/index.js';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
 	import { holidayMotion } from '#lib/stores/holidayMotion.svelte.js';
@@ -76,7 +77,7 @@
 		{/if}
 	{/if}
 	<ActionMenuDivider />
-	<ActionMenuItem href="/oauth2/logout" icon={LeaveIcon} data-sveltekit-reload>
+	<ActionMenuItem href="{consoleBase}/oauth2/logout" icon={LeaveIcon} data-sveltekit-reload>
 		Log out
 	</ActionMenuItem>
 </ActionMenu>

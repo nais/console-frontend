@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import {
 		graphql,
@@ -77,7 +78,7 @@
 							key: key.key,
 							team: key.team.slug
 						});
-						goto('/team/' + key.team.slug, { replaceState: true });
+						goto(consoleBase + '/team/' + key.team.slug, { replaceState: true });
 					}}
 				>
 					Confirm

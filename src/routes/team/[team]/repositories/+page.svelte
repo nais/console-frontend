@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, RepositoryOrderField } from '$houdini';
@@ -289,7 +290,7 @@
 			{#snippet extras()}
 				<TeamActivityCard
 					{teamSlug}
-					viewAllHref="/team/{teamSlug}/activity-log"
+					viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 					filter={{
 						activityTypes: [
 							ActivityLogActivityType.REPOSITORY_ADDED,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import WorkloadActivityCard from '#lib/domain/activity/WorkloadActivityCard.svelte';
 	import CostOverviewChart from '#lib/domain/cost/CostOverviewChart.svelte';
@@ -106,7 +107,8 @@
 				{#if criticalEdges.length > 0}
 					<CriticalIssuesCard
 						title={`Critical issues (${criticalEdges.length})`}
-						viewAllHref="/team/{page.params.team}/{page.params.env}/app/{page.params.app}/issues"
+						viewAllHref="{consoleBase}/team/{page.params.team}/{page.params.env}/app/{page.params
+							.app}/issues"
 						issues={criticalEdges}
 					/>
 				{/if}
@@ -163,7 +165,7 @@
 							env={environment}
 							workload={application}
 							workloadType="app"
-							viewAllHref="/team/{teamSlug}/{environment}/app/{application}/activity-log"
+							viewAllHref="{consoleBase}/team/{teamSlug}/{environment}/app/{application}/activity-log"
 						/>
 					</SectionBoundary>
 				{/if}

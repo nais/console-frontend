@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { load_InstanceGroupRedirect } from '$houdini';
 import { redirect } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -26,9 +27,13 @@ export async function load(event) {
 
 		redirect(
 			307,
-			`/team/${event.params.team}/${event.params.env}/app/${event.params.app}/instancegroup/${current.name}`
+			consoleBase +
+				`/team/${event.params.team}/${event.params.env}/app/${event.params.app}/instancegroup/${current.name}`
 		);
 	}
 
-	redirect(307, `/team/${event.params.team}/${event.params.env}/app/${event.params.app}`);
+	redirect(
+		307,
+		consoleBase + `/team/${event.params.team}/${event.params.env}/app/${event.params.app}`
+	);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { graphql, type Manifest as ManifestFragment } from '$houdini';
 	import Manifest from '#lib/domain/resources/Manifest.svelte';
@@ -151,7 +152,7 @@
 		</ActionMenuItem>
 		<ActionMenuItem
 			icon={ArrowsUpDownIcon}
-			href="/team/{teamSlug}/{environment}/app/{application}/resize"
+			href="{consoleBase}/team/{teamSlug}/{environment}/app/{application}/resize"
 			onselect={pageModalClick}
 			disabledReason={updateDisabledReason}
 		>
@@ -159,7 +160,7 @@
 		</ActionMenuItem>
 		<ActionMenuItem
 			icon={PencilWritingIcon}
-			href="/team/{teamSlug}/{environment}/app/{application}/env"
+			href="{consoleBase}/team/{teamSlug}/{environment}/app/{application}/env"
 			onselect={pageModalClick}
 			disabledReason={updateDisabledReason}
 		>
@@ -167,7 +168,7 @@
 		</ActionMenuItem>
 		<ActionMenuItem
 			icon={PackageIcon}
-			href="/team/{teamSlug}/{environment}/app/{application}/image"
+			href="{consoleBase}/team/{teamSlug}/{environment}/app/{application}/image"
 			onselect={pageModalClick}
 			disabledReason={updateDisabledReason}
 		>
@@ -178,7 +179,7 @@
 		</ActionMenuItem>
 		<ActionMenuDivider />
 		<ActionMenuItem
-			href="/team/{teamSlug}/{environment}/app/{application}/delete"
+			href="{consoleBase}/team/{teamSlug}/{environment}/app/{application}/delete"
 			icon={TrashIcon}
 			variant="danger"
 			disabledReason={deleteDisabledReason}

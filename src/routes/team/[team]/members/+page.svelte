@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, graphql, OrderDirection, TeamMemberOrderField } from '$houdini';
@@ -230,7 +231,7 @@
 			{#snippet extras()}
 				<TeamActivityCard
 					teamSlug={team.slug}
-					viewAllHref="/team/{team.slug}/activity-log"
+					viewAllHref="{consoleBase}/team/{team.slug}/activity-log"
 					filter={{
 						activityTypes: [
 							ActivityLogActivityType.TEAM_MEMBER_REMOVED,

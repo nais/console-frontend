@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ValueEncoding, graphql } from '$houdini';
@@ -201,7 +202,7 @@
 			return;
 		}
 
-		await goto('/team/' + teamSlug + '/configs');
+		await goto(consoleBase + '/team/' + teamSlug + '/configs');
 	};
 
 	const openDeleteModal = () => {

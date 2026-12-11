@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { replacer } from '#lib/replacer.js';
 	import { themeSwitch } from '#lib/stores/theme.svelte.js';
@@ -60,7 +61,7 @@
 
 		loading = true;
 		try {
-			const result = await fetch('/api/send-feedback', {
+			const result = await fetch(consoleBase + '/api/send-feedback', {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'

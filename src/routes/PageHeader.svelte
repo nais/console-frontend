@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { browser } from '$app/env';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -192,15 +193,15 @@
 	);
 
 	function teamSwitchHref(targetSlug: string) {
-		const path = page.url.pathname;
+		const path = page.url.pathname.slice(consoleBase.length);
 		if (!path.startsWith('/team/')) {
-			return `/team/${targetSlug}`;
+			return `${consoleBase}/team/${targetSlug}`;
 		}
 		const parts = path.split('/').filter(Boolean);
 		if (parts.length === 3) {
-			return `/team/${targetSlug}/${parts[2]}`;
+			return `${consoleBase}/team/${targetSlug}/${parts[2]}`;
 		}
-		return `/team/${targetSlug}`;
+		return `${consoleBase}/team/${targetSlug}`;
 	}
 
 	function userInitials(name?: string) {
@@ -272,7 +273,7 @@
 				<MenuHamburgerIcon aria-hidden="true" />
 			</button>
 
-			<a href="/" class="brand-link" title="Nais Console">
+			<a href="{consoleBase}/" class="brand-link" title="Nais Console">
 				<Logo height="22px" holiday={showHolidayTheme} />
 				<span class="brand-title">Nais Console</span>
 			</a>

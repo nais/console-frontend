@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { ShBadge } from '#lib/shadcn/ui/index.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
@@ -130,7 +131,9 @@
 		(persistence: { node: { id: string; name: string } }) => ({
 			id: persistence.node.id,
 			label: persistence.node.name,
-			href: `/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/${urlName}/${persistence.node.name}`,
+			href:
+				consoleBase +
+				`/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/${urlName}/${persistence.node.name}`,
 			icon: urlName,
 			tooltip,
 			description: undefined as string | undefined
@@ -165,7 +168,9 @@
 			.map((acl): KafkaNode => ({
 				id: `${acl.topic.team.slug}/${acl.topic.teamEnvironment.environment.name}/${acl.topic.name}/${acl.workloadName}/${acl.access}`,
 				label: acl.topic.name,
-				href: `/team/${acl.topic.team.slug}/${acl.topic.teamEnvironment.environment.name}/kafka/${acl.topic.name}`,
+				href:
+					consoleBase +
+					`/team/${acl.topic.team.slug}/${acl.topic.teamEnvironment.environment.name}/kafka/${acl.topic.name}`,
 				icon: 'kafka',
 				tooltip: 'Kafka',
 				description: acl.access
@@ -180,7 +185,9 @@
 		openSearch: ($data.openSearch ? [$data.openSearch] : []).map((os) => ({
 			id: os.id,
 			label: os.name,
-			href: `/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/opensearch/${os.name}`,
+			href:
+				consoleBase +
+				`/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/opensearch/${os.name}`,
 			icon: 'opensearch',
 			tooltip: 'OpenSearch',
 			description: os.access.edges.find((access) => access.node.workload.name == $data.name)?.node
@@ -194,7 +201,9 @@
 			.map(({ node: usage }) => ({
 				id: usage.postgres.id,
 				label: usage.postgres.name,
-				href: `/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/postgres/${usage.postgres.name}`,
+				href:
+					consoleBase +
+					`/team/${$data.team.slug}/${$data.teamEnvironment.environment.name}/postgres/${usage.postgres.name}`,
 				icon: 'postgres',
 				tooltip: 'Postgres',
 				description: undefined

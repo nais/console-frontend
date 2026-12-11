@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import IconLabel from '#lib/ui/IconLabel.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import { PersonGroupIcon } from '#lib/icons/index.js';
@@ -12,7 +13,7 @@
 	} = $props();
 </script>
 
-<ListItem href="/team/{team.slug}">
+<ListItem href="{consoleBase}/team/{team.slug}">
 	<IconLabel
 		label={team.slug}
 		icon={PersonGroupIcon}

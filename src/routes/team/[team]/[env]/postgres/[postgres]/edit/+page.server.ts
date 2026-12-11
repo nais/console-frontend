@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql } from '$houdini';
 import { requirePostgresAction } from '#lib/domain/postgres/access.server.js';
 import {
@@ -137,7 +138,8 @@ export const actions = {
 		}
 		redirect(
 			303,
-			`/team/${event.params.team}/${event.params.env}/postgres/${event.params.postgres}`
+			consoleBase +
+				`/team/${event.params.team}/${event.params.env}/postgres/${event.params.postgres}`
 		);
 	}
 } satisfies Actions;

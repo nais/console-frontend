@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 export interface TenantNavigationItem {
 	href: string;
 	label: string;
@@ -6,10 +7,10 @@ export interface TenantNavigationItem {
 }
 
 const links = [
-	{ href: '/vulnerabilities', label: 'Vulnerabilities' },
-	{ href: '/cost', label: 'Cost' },
-	{ href: '/utilization', label: 'Utilization' },
-	{ href: '/activity-log', label: 'Activity Log' }
+	{ href: consoleBase + '/vulnerabilities', label: 'Vulnerabilities' },
+	{ href: consoleBase + '/cost', label: 'Cost' },
+	{ href: consoleBase + '/utilization', label: 'Utilization' },
+	{ href: consoleBase + '/activity-log', label: 'Activity Log' }
 ];
 
 export function tenantNavigation(
@@ -22,7 +23,7 @@ export function tenantNavigation(
 		...(isAdmin
 			? [
 					{
-						href: '/admin',
+						href: consoleBase + '/admin',
 						label: 'Admin',
 						...(reconcilerErrors ? { error: 'Reconcilers have errors' } : {})
 					}

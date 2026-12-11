@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Time from '#lib/ui/Time.svelte';
 	import type {
 		ActivityLogActivityType$options,
@@ -40,7 +41,7 @@
 		params.set('resourceTypes', link.resourceType);
 		params.set('id', link.id);
 
-		return `/team/${link.teamSlug}/activity-log?${params.toString()}`;
+		return `${consoleBase}/team/${link.teamSlug}/activity-log?${params.toString()}`;
 	}
 </script>
 
@@ -56,7 +57,7 @@
 		<Time time={createdAt} distance />
 	{/if}
 	{#if teamSlug}
-		<span>in team <a href="/team/{teamSlug}">{teamSlug}</a></span>
+		<span>in team <a href="{consoleBase}/team/{teamSlug}">{teamSlug}</a></span>
 	{/if}
 </small>
 

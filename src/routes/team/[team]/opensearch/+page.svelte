@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { OpenSearchOrderField, OrderDirection } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -72,7 +73,7 @@
 
 	let create = $derived({
 		buttonText: 'Create OpenSearch',
-		url: `/team/${$OpenSearch.data?.team.slug}/opensearch/create`,
+		url: consoleBase + `/team/${$OpenSearch.data?.team.slug}/opensearch/create`,
 		page: CreatePage,
 		header: 'Create OpenSearch',
 		reason: creationDisabledReason(
@@ -190,8 +191,8 @@
 									<div class="resource-name-group">
 										<a
 											class="resource-name"
-											href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
-												.name}/opensearch/{instance.name}"
+											href="{consoleBase}/team/{instance.team.slug}/{instance.teamEnvironment
+												.environment.name}/opensearch/{instance.name}"
 										>
 											{instance.name}
 										</a>

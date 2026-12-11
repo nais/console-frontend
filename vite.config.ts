@@ -8,9 +8,15 @@ function isAssetBaseUrl(value: string): value is '' | `http://${string}` | `http
 	return value === '' || value.startsWith('http://') || value.startsWith('https://');
 }
 
+function isBasePath(value: string): value is '' | `/${string}` {
+	return value === '' || value.startsWith('/');
+}
+
 export default defineConfig((mode) => {
 	const env = loadEnv(mode.mode, process.cwd());
 	const assets = process.env.ASSET_BASE_URL ?? '';
+	const base = process.env.DEMO_BASE_PATH ?? '';
+	if (!isBasePath(base)) throw new Error('DEMO_BASE_PATH must be empty or start with /');
 	if (!isAssetBaseUrl(assets)) {
 		throw new Error('ASSET_BASE_URL must be an absolute HTTP(S) URL');
 	}
@@ -40,7 +46,9 @@ export default defineConfig((mode) => {
 			sveltekit({
 				adapter: adapter(),
 				paths: {
-					assets
+					assets,
+					base,
+					relative: base === ''
 				},
 				alias: {
 					$houdini: '.houdini/'

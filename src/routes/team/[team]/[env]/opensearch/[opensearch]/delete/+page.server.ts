@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql } from '$houdini';
 import { fail, redirect } from '@sveltejs/kit';
 
@@ -52,6 +53,6 @@ export const actions = {
 			});
 		}
 
-		return redirect(303, `/team/${params.team}/opensearch`);
+		return redirect(303, consoleBase + `/team/${params.team}/opensearch`);
 	}
 };

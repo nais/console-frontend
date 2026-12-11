@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { Table, Tbody, Td, Th, Thead, Tr } from '#lib/shadcn/ui/index.js';
@@ -24,7 +25,7 @@
 					{#each $ReconcilerLogs.data.node.errors.edges as { node: error } (error.id)}
 						<Tr>
 							<Td><span class="message">{error.message}</span></Td>
-							<Td><a href="/team/{error.team.slug}">{error.team.slug}</a></Td>
+							<Td><a href="{consoleBase}/team/{error.team.slug}">{error.team.slug}</a></Td>
 							<Td><Time time={error.createdAt} distance={true} /></Td>
 						</Tr>
 					{:else}

@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql } from '$houdini';
 import { requirePostgresAction } from '#lib/domain/postgres/access.server.js';
 import { formString } from '#lib/domain/postgres/forms.js';
@@ -38,7 +39,8 @@ export const actions = {
 		}
 		redirect(
 			303,
-			`/team/${event.params.team}/postgres?deletionRequested=${encodeURIComponent(event.params.postgres)}`
+			consoleBase +
+				`/team/${event.params.team}/postgres?deletionRequested=${encodeURIComponent(event.params.postgres)}`
 		);
 	}
 } satisfies Actions;

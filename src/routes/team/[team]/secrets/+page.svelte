@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { ActivityLogActivityType, OrderDirection, SecretOrderField } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -195,7 +196,7 @@
 								<Td>
 									<a
 										class="resource-name"
-										href="/team/{teamSlug}/{secret.teamEnvironment.environment
+										href="{consoleBase}/team/{teamSlug}/{secret.teamEnvironment.environment
 											.name}/secret/{secret.name}"
 									>
 										{secret.name}
@@ -260,7 +261,7 @@
 			{#snippet extras()}
 				<TeamActivityCard
 					{teamSlug}
-					viewAllHref="/team/{teamSlug}/activity-log"
+					viewAllHref="{consoleBase}/team/{teamSlug}/activity-log"
 					filter={{
 						activityTypes: [
 							ActivityLogActivityType.SECRET_CREATED,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { OrderDirection, SqlInstanceOrderField } from '$houdini';
 	import { docURL } from '#lib/doc.js';
@@ -122,7 +123,7 @@
 						<Td>
 							<a
 								class="resource-name"
-								href="/team/{instance.team.slug}/{instance.teamEnvironment.environment
+								href="{consoleBase}/team/{instance.team.slug}/{instance.teamEnvironment.environment
 									.name}/cloudsql/{instance.name}"
 							>
 								{instance.name}

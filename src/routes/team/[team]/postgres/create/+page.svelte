@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -481,8 +482,9 @@
 				{#if form?.error}<Alert variant="error">{form.error}</Alert>{/if}
 				{#if submissionError}<Alert variant="error">{submissionError}</Alert>{/if}
 				{#if outcomeUnknown}<BodyShort>
-						<a href="/team/{encodeURIComponent(data.teamSlug)}/postgres">Review team databases</a> before
-						starting another creation request.
+						<a href="{consoleBase}/team/{encodeURIComponent(data.teamSlug)}/postgres">
+							Review team databases
+						</a> before starting another creation request.
 					</BodyShort>{/if}
 				<CreationSubmit
 					{access}

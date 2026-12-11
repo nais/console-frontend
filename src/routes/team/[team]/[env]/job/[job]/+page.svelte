@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { graphql } from '$houdini';
 	import WorkloadActivityCard from '#lib/domain/activity/WorkloadActivityCard.svelte';
@@ -123,7 +124,8 @@
 				{#if criticalEdges.length > 0}
 					<CriticalIssuesCard
 						title={`Critical issues (${criticalEdges.length})`}
-						viewAllHref="/team/{page.params.team}/{page.params.env}/job/{page.params.job}/issues"
+						viewAllHref="{consoleBase}/team/{page.params.team}/{page.params.env}/job/{page.params
+							.job}/issues"
 						issues={criticalEdges}
 					/>
 				{/if}
@@ -191,7 +193,7 @@
 							env={environment}
 							workload={jobName}
 							workloadType="job"
-							viewAllHref="/team/{teamSlug}/{environment}/job/{jobName}/activity-log"
+							viewAllHref="{consoleBase}/team/{teamSlug}/{environment}/job/{jobName}/activity-log"
 						/>
 					</SectionBoundary>
 				{/if}

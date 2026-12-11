@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql, load_WebhookManagementAccess, load_WebhookSettings } from '$houdini';
 import { requireActionAccess } from '#lib/domain/access/actionAccess.js';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
@@ -131,7 +132,8 @@ export async function createWebhook(event: TeamEvent) {
 
 	redirect(
 		303,
-		`/team/${event.params.team}/settings/webhooks/${result.data.createWebhook.webhook.id}`
+		consoleBase +
+			`/team/${event.params.team}/settings/webhooks/${result.data.createWebhook.webhook.id}`
 	);
 }
 
@@ -170,7 +172,10 @@ export async function updateWebhook(event: WebhookEvent) {
 		return fail(500, { errors: ['Failed to update webhook.'], fields });
 	}
 
-	redirect(303, `/team/${event.params.team}/settings/webhooks/${event.params.webhookId}`);
+	redirect(
+		303,
+		consoleBase + `/team/${event.params.team}/settings/webhooks/${event.params.webhookId}`
+	);
 }
 
 export async function deleteWebhook(event: WebhookEvent) {
@@ -183,7 +188,7 @@ export async function deleteWebhook(event: WebhookEvent) {
 		return fail(500, { errors: ['Failed to delete webhook.'] });
 	}
 
-	redirect(303, `/team/${event.params.team}/settings/webhooks`);
+	redirect(303, consoleBase + `/team/${event.params.team}/settings/webhooks`);
 }
 
 export async function enableWebhook(event: WebhookEvent) {

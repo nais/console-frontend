@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import WebhookActivityCard from '#lib/domain/webhooks/WebhookActivityCard.svelte';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
 	import ButtonWithDisabledReason from '#lib/ui/ButtonWithDisabledReason.svelte';
@@ -34,7 +35,7 @@
 				{#snippet actions()}
 					<ButtonWithDisabledReason
 						as="a"
-						href="/team/{teamSlug}/settings/webhooks/create"
+						href="{consoleBase}/team/{teamSlug}/settings/webhooks/create"
 						variant="secondary"
 						size="small"
 						icon={PlusIcon}
@@ -51,7 +52,9 @@
 							<div class="identity">
 								<div class="title-row">
 									<Heading as="h3" size="xsmall">
-										<a href="/team/{teamSlug}/settings/webhooks/{webhook.id}">{webhook.name}</a>
+										<a href="{consoleBase}/team/{teamSlug}/settings/webhooks/{webhook.id}">
+											{webhook.name}
+										</a>
 									</Heading>
 									<Tag
 										size="small"

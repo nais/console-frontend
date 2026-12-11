@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { fragment, graphql, type ServiceAccountAuthenticationFragment } from '$houdini';
 	import { envTagVariant } from '#lib/envTagVariant.js';
@@ -116,7 +117,7 @@
 		const workload = binding.workload;
 		if (!workload) return undefined;
 		const kind = workload.__typename === 'Job' ? 'job' : 'app';
-		return `/team/${workload.team.slug}/${workload.teamEnvironment.environment.name}/${kind}/${workload.name}`;
+		return `${consoleBase}/team/${workload.team.slug}/${workload.teamEnvironment.environment.name}/${kind}/${workload.name}`;
 	}
 
 	function bindingDescription(binding: Binding) {

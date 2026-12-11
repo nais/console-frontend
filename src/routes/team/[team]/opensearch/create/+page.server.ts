@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { graphql, OpenSearchMajorVersion, OpenSearchMemory, OpenSearchTier } from '$houdini';
 import { fail, redirect } from '@sveltejs/kit';
 
@@ -111,7 +112,8 @@ export const actions = {
 
 		return redirect(
 			303,
-			`/team/${params.team}/${res.data.createOpenSearch.openSearch.teamEnvironment.environment.name}/opensearch/${res.data.createOpenSearch.openSearch.name}`
+			consoleBase +
+				`/team/${params.team}/${res.data.createOpenSearch.openSearch.teamEnvironment.environment.name}/opensearch/${res.data.createOpenSearch.openSearch.name}`
 		);
 	}
 };

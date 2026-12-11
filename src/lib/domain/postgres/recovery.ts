@@ -1,3 +1,4 @@
+import { base as consoleBase } from '$app/paths';
 import { browserTimeZone, formatLocalInput, parseLocalDateTime } from '#lib/utils/localDateTime.js';
 
 export { formatLocalInput, parseLocalDateTime };
@@ -19,11 +20,11 @@ export function parseCloneMode(value: string | null | undefined): CloneMode {
 }
 
 export function clonePostgresHref(team: string, environment: string, source: string) {
-	return `/team/${encodeURIComponent(team)}/postgres/create?${new URLSearchParams({ environment, source, mode: 'clone' })}`;
+	return `${consoleBase}/team/${encodeURIComponent(team)}/postgres/create?${new URLSearchParams({ environment, source, mode: 'clone' })}`;
 }
 
 export function restorePostgresBackupHref(team: string, environment: string, backup: string) {
-	return `/team/${encodeURIComponent(team)}/postgres/create?${new URLSearchParams({ environment, backup, mode: 'backup' })}`;
+	return `${consoleBase}/team/${encodeURIComponent(team)}/postgres/create?${new URLSearchParams({ environment, backup, mode: 'backup' })}`;
 }
 
 /** Parses the absolute whole-second ISO instant sent by the browser (`YYYY-MM-DDTHH:mm:ss(.000)Z`). */

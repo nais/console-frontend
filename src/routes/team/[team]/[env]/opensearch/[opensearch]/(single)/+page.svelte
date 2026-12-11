@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { graphql, OpenSearchAccessOrderField } from '$houdini';
 	import { actionDisabledReason } from '#lib/domain/access/actionAccess.js';
@@ -171,7 +172,7 @@
 						as="a"
 						variant="danger"
 						size="small"
-						href="/team/{page.params.team}/{page.params.env}/opensearch/{page.params
+						href="{consoleBase}/team/{page.params.team}/{page.params.env}/opensearch/{page.params
 							.opensearch}/delete"
 						icon={TrashIcon}
 						reason={actionDisabledReason(openSearchAccess, 'opensearches.delete')}
@@ -189,7 +190,7 @@
 							as="a"
 							variant="secondary"
 							size="small"
-							href="/team/{page.params.team}/{page.params.env}/opensearch/{page.params
+							href="{consoleBase}/team/{page.params.team}/{page.params.env}/opensearch/{page.params
 								.opensearch}/edit"
 							icon={NotePencilIcon}
 							reason={actionDisabledReason(openSearchAccess, 'opensearches.update')}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { graphql } from '$houdini';
 	import TeamListItem from '#lib/domain/list-items/TeamListItem.svelte';
 	import Collection from '#lib/ui/Collection.svelte';
@@ -124,7 +125,13 @@
 				can create a new one.
 			</BodyShort>
 
-			<Button as="a" size="medium" href="/team/create" variant="primary" icon={PlusIcon}>
+			<Button
+				as="a"
+				size="medium"
+				href="{consoleBase}/team/create"
+				variant="primary"
+				icon={PlusIcon}
+			>
 				Create new team
 			</Button>
 
@@ -157,7 +164,7 @@
 		</div>
 	{:else}
 		<BodyShort spacing>To get started you need to create {tenantName}'s first team.</BodyShort>
-		<Button as="a" size="medium" href="/team/create" variant="primary" icon={PlusIcon}>
+		<Button as="a" size="medium" href="{consoleBase}/team/create" variant="primary" icon={PlusIcon}>
 			Create new team
 		</Button>
 	{/if}

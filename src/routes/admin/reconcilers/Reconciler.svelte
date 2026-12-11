@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { fragment, graphql, type ReconcilerFragment } from '$houdini';
 	import Confirm from '#lib/ui/Confirm.svelte';
 	import {
@@ -137,7 +138,7 @@
 	{#if $r.errors.pageInfo.totalCount}
 		<span class="reconciler-error">
 			Reconciler has {$r.errors.pageInfo.totalCount} errors. Please consult the
-			<a href="/admin/reconcilerLogs/{$r.id}">logs</a> 🙏
+			<a href="{consoleBase}/admin/reconcilerLogs/{$r.id}">logs</a> 🙏
 		</span>
 	{/if}
 	<p>{$r.description}</p>

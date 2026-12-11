@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { UtilizationResourceType } from '$houdini';
 	import ChartBoundary from '#lib/chart/ChartBoundary.svelte';
@@ -151,7 +152,7 @@
 	});
 
 	const handleBarClick = (bar: { env: string; name: string }) => {
-		goto(`/team/${teamSlug}/${bar.env}/app/${bar.name}/utilization`);
+		goto(consoleBase + `/team/${teamSlug}/${bar.env}/app/${bar.name}/utilization`);
 	};
 </script>
 

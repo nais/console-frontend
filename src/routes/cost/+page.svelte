@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { page } from '$app/state';
 	import { OrderDirection, TeamOrderField } from '$houdini';
 	import ChartBoundary from '#lib/chart/ChartBoundary.svelte';
@@ -265,7 +266,7 @@
 										<Td>
 											<IconLabel
 												label={team.slug}
-												href="/team/{team.slug}/cost"
+												href="{consoleBase}/team/{team.slug}/cost"
 												icon={PersonGroupIcon}
 											/>
 										</Td>

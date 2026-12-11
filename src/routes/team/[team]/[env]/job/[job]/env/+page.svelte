@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import { applyAction, enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -39,10 +40,13 @@
 	let hasDuplicates = $derived(duplicateKeys.size > 0);
 
 	const close = async () => {
-		await goto(`/team/${page.params.team}/${page.params.env}/job/${page.params.job}`, {
-			replaceState: isPossiblyInModal(),
-			invalidateAll: true
-		});
+		await goto(
+			consoleBase + `/team/${page.params.team}/${page.params.env}/job/${page.params.job}`,
+			{
+				replaceState: isPossiblyInModal(),
+				invalidateAll: true
+			}
+		);
 	};
 </script>
 
@@ -56,7 +60,7 @@
 {:else}
 	<form
 		method="POST"
-		action="/team/{page.params.team}/{page.params.env}/job/{page.params.job}/env"
+		action="{consoleBase}/team/{page.params.team}/{page.params.env}/job/{page.params.job}/env"
 		use:enhance={() => {
 			return async ({ result }) => {
 				if (result.type === 'redirect') {

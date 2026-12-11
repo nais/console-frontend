@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base as consoleBase } from '$app/paths';
 	import IssuePills from '#lib/domain/issues/IssuePills.svelte';
 	import { ShSpinner } from '#lib/shadcn/ui/index.js';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
@@ -97,7 +98,7 @@
 		{:else}
 			<div class="metrics">
 				<a
-					href="/team/{teamSlug}/issues"
+					href="{consoleBase}/team/{teamSlug}/issues"
 					class="metric"
 					class:danger={criticalIssues > 0}
 					class:warning={!criticalIssues && warningIssues > 0}
@@ -122,7 +123,11 @@
 					</div>
 				</a>
 
-				<a href="/team/{teamSlug}/vulnerabilities" class="metric" class:danger={hasSecuritySignal}>
+				<a
+					href="{consoleBase}/team/{teamSlug}/vulnerabilities"
+					class="metric"
+					class:danger={hasSecuritySignal}
+				>
 					<div class="metric-top">
 						<span class="metric-category">Vulnerabilities</span>
 						<div class="metric-icon" class:danger={hasSecuritySignal}>
@@ -154,7 +159,7 @@
 				</a>
 
 				<a
-					href="/team/{teamSlug}/alerts"
+					href="{consoleBase}/team/{teamSlug}/alerts"
 					class="metric"
 					class:danger={firingAlerts > 0}
 					class:success={firingAlerts === 0}
@@ -176,7 +181,7 @@
 				</a>
 
 				<a
-					href="/team/{teamSlug}/cost"
+					href="{consoleBase}/team/{teamSlug}/cost"
 					class="metric"
 					class:warning={costTrend && costTrend.change > 5}
 					class:success={costTrend && costTrend.change <= 5}
