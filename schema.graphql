@@ -12903,11 +12903,21 @@ type VulnerabilityCoverage {
   """The latest resolution, fetching or scanning error, if any."""
   error: String
 
+  """
+  Why the latest attempt to resolve the image, fetch its package inventory or scan it failed, if known.
+  """
+  failureReason: VulnerabilityCoverageFailureReason
+
   """The resolved image manifest digest, if known."""
   imageDigest: String
 
   """The resolved image repository name, if known."""
   imageName: String
+
+  """
+  When the next attempt to fetch the image's package inventory is scheduled, if known.
+  """
+  nextFetchAt: Time
 
   """The last successful scan time, if available."""
   scannedAt: Time
@@ -12939,6 +12949,29 @@ type VulnerabilityCoverageCounts {
 
   """Workloads whose deployed image could not be resolved."""
   unresolvedImage: Int!
+}
+
+"""
+Why an attempt to resolve an image, fetch its package inventory or scan it failed.
+"""
+enum VulnerabilityCoverageFailureReason {
+  """The image reference is missing or invalid."""
+  INVALID_REFERENCE
+
+  """The registry lookup failed."""
+  LOOKUP_FAILED
+
+  """The registry lookup did not finish in time."""
+  LOOKUP_TIMEOUT
+
+  """Fetching the package inventory failed."""
+  SBOM_FETCH_FAILED
+
+  """Fetching the package inventory did not finish in time."""
+  SBOM_FETCH_TIMEOUT
+
+  """Scanning the package inventory for vulnerabilities failed."""
+  SCAN_FAILED
 }
 
 """

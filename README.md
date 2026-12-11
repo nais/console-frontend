@@ -100,6 +100,9 @@ reads v13s does not copy v0s assessments back to v13s.
 Console uses scan coverage for scan status and does not use the retired KEV-based Issues as an
 Urgent signal.
 
+Console loads structured failure reasons and the next SBOM retry time separately from
+workload findings. If that request fails, the findings and basic scan status remain available.
+
 ### Production assets
 
 Production builds use `ASSET_BASE_URL` to load client assets from
