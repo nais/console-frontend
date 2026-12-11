@@ -49,6 +49,36 @@ async function hydrated(page: Page) {
 	await page.keyboard.press('Escape');
 }
 
+test('team membership activity links the affected team in tenant activity but not in team activity', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid');
+	const filter = new URLSearchParams({
+		activityTypes: 'TEAM_MEMBER_ADDED,TEAM_MEMBER_REMOVED,TEAM_MEMBER_SET_ROLE',
+		from: '2025-12-31T23:00:00.000Z',
+		to: '2026-01-30T22:59:59.000Z'
+	});
+	await page.goto(`/activity-log?${filter}`);
+
+	for (const [message, team] of [
+		['added to team', 'team-alpha'],
+		['was removed from team', 'team-beta'],
+		['was set to member in team', 'team-gamma']
+	]) {
+		await expect(
+			page
+				.getByText(`member@example.com ${message} ${team}`)
+				.getByRole('link', { name: team, exact: true })
+		).toHaveAttribute('href', `/team/${team}`);
+	}
+
+	await page.goto('/team/team-alpha/activity-log?activityTypes=TEAM_MEMBER_ADDED');
+	const entry = page.getByText('member@example.com added to team');
+	await expect(entry).toBeVisible();
+	await expect(entry.getByRole('link', { name: 'team-alpha', exact: true })).toHaveCount(0);
+});
+
 test('revealed secret values keep line breaks when viewed, copied and edited', async ({
 	page,
 	context,
