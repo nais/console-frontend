@@ -14,7 +14,7 @@
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import { Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
+	import { Button, Tag, Td, Th, Tr, type TableSortState } from '#lib/shadcn/ui/index.js';
 	import { FunnelIcon } from '#lib/icons/index.js';
 	import type { PageProps } from './$types';
 
@@ -25,6 +25,14 @@
 	let { data }: PageProps = $props();
 	let filtersOpen = $state(false);
 	let { KafkaTopics } = $derived(data);
+
+	const appliedFilter = $derived(page.url.searchParams.get('filter') ?? '');
+	let searchDraft = $state.raw<{ url: URL; value: string } | undefined>();
+	const filter = $derived(searchDraft?.url === page.url ? searchDraft.value : appliedFilter);
+
+	function setNameFilter(value: string) {
+		changeParams({ filter: value, after: '', before: '' }, { noScroll: true, keepFocus: true });
+	}
 
 	const currentSortField: KafkaTopicOrderFieldOptions = $derived(
 		(Object.values(KafkaTopicOrderField).find((f) =>
@@ -63,6 +71,20 @@
 	let selectedLabels: string[] = $derived(
 		page.url.searchParams.get('labels')?.split(',').filter(Boolean) ?? []
 	);
+	const hasActiveFilters = $derived(
+		!!appliedFilter ||
+			selectedEnvironments.length > 0 ||
+			selectedPools.length > 0 ||
+			selectedLabels.length > 0
+	);
+
+	function clearFilters() {
+		searchDraft = undefined;
+		changeParams(
+			{ filter: '', environments: '', pools: '', labels: '', after: '', before: '' },
+			{ noScroll: true }
+		);
+	}
 
 	function handleEnvironmentsChange(selected: string[]) {
 		changeParams({ environments: selected.join(','), after: '', before: '' }, { noScroll: true });
@@ -99,6 +121,9 @@
 				count={$KafkaTopics.data.team.kafkaTopics.pageInfo.totalCount}
 			>
 				{#snippet actions()}
+					{#if hasActiveFilters}
+						<Button variant="outline" size="small" onclick={clearFilters}>Clear filters</Button>
+					{/if}
 					<button
 						type="button"
 						class="sidebar-toggle"
@@ -137,6 +162,8 @@
 							</Tr>
 						{/each}
 					</ResourceTable>
+				{:else if hasActiveFilters}
+					<EmptyState title="No Kafka topics match your filters." />
 				{:else}
 					<EmptyState
 						title="No Kafka topics found."
@@ -170,6 +197,12 @@
 		<CollapsibleSidebar bind:open={filtersOpen}>
 			<SurfaceCard title="Filters">
 				<WorkloadListFilters
+					{filter}
+					searchPlaceholder="Search topics..."
+					searchLabel="Search Kafka topics"
+					onFilterInput={(value) => (searchDraft = { url: page.url, value })}
+					onFilterSubmit={() => setNameFilter(filter)}
+					onFilterClear={() => setNameFilter('')}
 					environments={$KafkaTopics.data?.team.kafkaTopics.facets?.environments ?? []}
 					labels={$KafkaTopics.data?.team.kafkaTopics.facets?.labels ?? []}
 					{selectedEnvironments}
