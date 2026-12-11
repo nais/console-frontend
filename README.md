@@ -101,8 +101,7 @@ Console uses scan coverage for scan status and does not use the retired KEV-base
 Urgent signal.
 
 Console loads structured failure reasons and the next SBOM retry time separately from
-workload findings. With older `nais-api` versions, the findings and basic scan status are
-still available.
+workload findings. If that request fails, the findings and basic scan status remain available.
 
 ### Production assets
 
