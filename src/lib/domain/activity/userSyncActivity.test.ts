@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
@@ -29,7 +30,8 @@ async function renderEntry(__typename: string, userSyncUser?: object) {
 	const { body } = await render(ActivityLogListItem, {
 		props: { item: { ' $fragments': { ActivityLogEntryFragment: {} } }, showTeam: true }
 	});
-	return body.replaceAll(/<[^>]*>/g, '').replaceAll(/\s+/g, ' ');
+	const { document } = new JSDOM(body).window;
+	return (document.body.textContent ?? '').replaceAll(/\s+/g, ' ');
 }
 
 test.each([
