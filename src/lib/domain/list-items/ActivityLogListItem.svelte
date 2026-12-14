@@ -490,6 +490,89 @@
 							}
 						}
 					}
+					... on UserSyncAdminGrantedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+					}
+					... on UserSyncAdminRevokedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+					}
+					... on UserSyncRoleAssignedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+						userSyncUser: data {
+							roleName
+							userEmail
+							userName
+						}
+					}
+					... on UserSyncRoleRevokedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+						userSyncUser: data {
+							roleName
+							userEmail
+							userName
+						}
+					}
+					... on UserSyncUserCreatedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+						userSyncUser: data {
+							userEmail
+							userName
+						}
+					}
+					... on UserSyncUserDeletedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+					}
+					... on UserSyncUserUpdatedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						resourceName
+						resourceType
+						teamSlug
+						userSyncUser: data {
+							oldUserEmail
+							oldUserName
+							userEmail
+							userName
+						}
+					}
 					... on WebhookCreatedActivityLogEntry {
 						__typename
 						id

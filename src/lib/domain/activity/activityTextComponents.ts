@@ -61,6 +61,7 @@ import TeamUpdatedActivityLogEntryText from './shared/texts/TeamUpdatedActivityL
 import UnleashInstanceCreatedActivityLogEntryText from './shared/texts/UnleashInstanceCreatedActivityLogEntryText.svelte';
 import UnleashInstanceDeletedActivityLogEntryText from './shared/texts/UnleashInstanceDeletedActivityLogEntryText.svelte';
 import UnleashInstanceUpdatedActivityLogEntryText from './shared/texts/UnleashInstanceUpdatedActivityLogEntryText.svelte';
+import UserSyncActivityLogEntryText from './shared/texts/UserSyncActivityLogEntryText.svelte';
 import ValkeyCreatedActivityLogEntryText from './shared/texts/ValkeyCreatedActivityLogEntryText.svelte';
 import ValkeyCredentialsCreatedActivityLogEntryText from './shared/texts/ValkeyCredentialsCreatedActivityLogEntryText.svelte';
 import ValkeyDeletedActivityLogEntryText from './shared/texts/ValkeyDeletedActivityLogEntryText.svelte';
@@ -199,6 +200,14 @@ export function activityTextComponent(typename: string | null): Component<textCo
 			return UnleashInstanceDeletedActivityLogEntryText as Component<textComponentProps>;
 		case 'UnleashInstanceUpdatedActivityLogEntry':
 			return UnleashInstanceUpdatedActivityLogEntryText as Component<textComponentProps>;
+		case 'UserSyncAdminGrantedActivityLogEntry':
+		case 'UserSyncAdminRevokedActivityLogEntry':
+		case 'UserSyncRoleAssignedActivityLogEntry':
+		case 'UserSyncRoleRevokedActivityLogEntry':
+		case 'UserSyncUserCreatedActivityLogEntry':
+		case 'UserSyncUserDeletedActivityLogEntry':
+		case 'UserSyncUserUpdatedActivityLogEntry':
+			return UserSyncActivityLogEntryText as Component<textComponentProps>;
 		case 'ValkeyCreatedActivityLogEntry':
 			return ValkeyCreatedActivityLogEntryText as Component<textComponentProps>;
 		case 'ValkeyDeletedActivityLogEntry':

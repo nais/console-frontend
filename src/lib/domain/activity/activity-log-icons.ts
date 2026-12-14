@@ -12,6 +12,7 @@ import {
 	RobotIcon,
 	RocketIcon,
 	TerminalIcon,
+	UserRound,
 	VirusIcon,
 	Webhook
 } from '#lib/icons/index.js';
@@ -30,6 +31,7 @@ import ValkeyIcon from '#lib/icons/ValkeyIcon.svelte';
  * - Secrets → PadlockLockedIcon
  * - Repositories → BranchingIcon
  * - Team/Members → PersonGroupIcon
+ * - User synchronization → UserRound
  * - Unleash → UnleashIcon
  * - OpenSearch / Valkey → product icons
  * - Deployments → RocketIcon
@@ -85,6 +87,15 @@ export const icons: { [typename: string]: Component } = {
 	TeamEnvironmentUpdatedActivityLogEntry: PersonGroupIcon,
 	TeamCreateDeleteKeyActivityLogEntry: CogIcon,
 	TeamConfirmDeleteKeyActivityLogEntry: CogIcon,
+
+	/* User synchronization */
+	UserSyncAdminGrantedActivityLogEntry: UserRound,
+	UserSyncAdminRevokedActivityLogEntry: UserRound,
+	UserSyncRoleAssignedActivityLogEntry: UserRound,
+	UserSyncRoleRevokedActivityLogEntry: UserRound,
+	UserSyncUserCreatedActivityLogEntry: UserRound,
+	UserSyncUserDeletedActivityLogEntry: UserRound,
+	UserSyncUserUpdatedActivityLogEntry: UserRound,
 
 	/* Unleash */
 	UnleashInstanceCreatedActivityLogEntry: UnleashIcon,
