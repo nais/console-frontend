@@ -642,6 +642,76 @@ query HomeActivity($from: Time!) {
 				resourceType
 				teamSlug
 			}
+			... on UserSyncAdminGrantedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncAdminRevokedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncRoleAssignedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncRoleRevokedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncUserCreatedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncUserDeletedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
+			... on UserSyncUserUpdatedActivityLogEntry {
+				id
+				createdAt
+				actor
+				message
+				environmentName
+				resourceName
+				resourceType
+				optionalTeamSlug: teamSlug
+			}
 			... on ValkeyCreatedActivityLogEntry {
 				id
 				createdAt

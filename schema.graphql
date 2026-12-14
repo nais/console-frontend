@@ -209,6 +209,27 @@ enum ActivityLogActivityType {
   """Unleash instance was updated."""
   UNLEASH_INSTANCE_UPDATED
 
+  """Tenant-wide admin access was granted."""
+  USER_SYNC_ADMIN_GRANTED
+
+  """Tenant-wide admin access was revoked."""
+  USER_SYNC_ADMIN_REVOKED
+
+  """An older user synchronization run assigned a non-admin role."""
+  USER_SYNC_ROLE_ASSIGNED
+
+  """An older user synchronization run revoked a non-admin role."""
+  USER_SYNC_ROLE_REVOKED
+
+  """User synchronization created an account."""
+  USER_SYNC_USER_CREATED
+
+  """User synchronization deleted an account."""
+  USER_SYNC_USER_DELETED
+
+  """User synchronization updated an account."""
+  USER_SYNC_USER_UPDATED
+
   """Valkey was created."""
   VALKEY_CREATED
 
@@ -260,7 +281,7 @@ type ActivityLogActivityTypeFacetItem {
 """Interface for activity log entries."""
 interface ActivityLogEntry implements Node {
   """
-  The identity of the actor who performed the action. The value is either the name of a service account, or the email address of a user.
+  The identity of the user, service account, or automated process that performed the action.
   """
   actor: String!
 
@@ -385,6 +406,9 @@ enum ActivityLogEntryResourceType {
   All activity log entries related to unleash will use this resource type.
   """
   UNLEASH
+
+  """A user account managed by directory synchronization."""
+  USER_SYNC
 
   """
   All activity log entries related to Valkeys will use this resource type.
@@ -7004,7 +7028,9 @@ type PrometheusAlert implements Alert & Node {
 
 """The query root for the Nais GraphQL API."""
 type Query {
-  """Activity log across all teams in the tenant."""
+  """
+  Activity log for the tenant, including events that are not associated with a team.
+  """
   activityLog(
     """Get items after this cursor."""
     after: Cursor
@@ -7272,7 +7298,7 @@ type Query {
     Get the last n items in the connection. This can be used in combination with the before parameter.
     """
     last: Int
-  ): UserSyncLogEntryConnection!
+  ): UserSyncLogEntryConnection! @deprecated(reason: "Use activityLog with filter: {resourceTypes: [USER_SYNC]}.")
 
   """Get a list of users."""
   users(
@@ -11249,7 +11275,7 @@ input TeamWorkloadsFilter {
   vulnerabilityFilter: VulnerabilityFindingFilter
 }
 
-"""Filtering options for activity log entries across teams."""
+"""Filtering options for the tenant activity log."""
 input TenantActivityLogFilter {
   """Only include entries matching these activity types."""
   activityTypes: [ActivityLogActivityType!]
@@ -12191,6 +12217,72 @@ type UserSourceFacetItem {
   source: UserSource!
 }
 
+"""Tenant-wide admin access granted to a user."""
+type UserSyncAdminGrantedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of role change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""Tenant-wide admin access revoked from a user."""
+type UserSyncAdminRevokedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of role change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
 """Interface for user sync log entries."""
 interface UserSyncLogEntry implements Node {
   """Creation time of the entry."""
@@ -12231,6 +12323,265 @@ type UserSyncLogEntryEdge {
 
   """The log entry."""
   node: UserSyncLogEntry!
+}
+
+"""A non-admin role assigned to a user by directory synchronization."""
+type UserSyncRoleAssignedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of role change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """The affected user and the role assigned."""
+  data: UserSyncRoleAssignedActivityLogEntryData!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""The affected user and role recorded when access was assigned."""
+type UserSyncRoleAssignedActivityLogEntryData {
+  """
+  Identifier of the affected user in the source directory, when recorded.
+  """
+  externalID: String
+
+  """Name of the role assigned, when available."""
+  roleName: String
+
+  """Email address of the affected user."""
+  userEmail: String!
+
+  """ID of the affected user."""
+  userID: ID!
+
+  """Name of the affected user."""
+  userName: String!
+}
+
+"""A non-admin role revoked from a user by directory synchronization."""
+type UserSyncRoleRevokedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of role change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """The affected user and the role revoked."""
+  data: UserSyncRoleRevokedActivityLogEntryData!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""The affected user and role recorded when access was revoked."""
+type UserSyncRoleRevokedActivityLogEntryData {
+  """
+  Identifier of the affected user in the source directory, when recorded.
+  """
+  externalID: String
+
+  """Name of the role revoked, when available."""
+  roleName: String
+
+  """Email address of the affected user."""
+  userEmail: String!
+
+  """ID of the affected user."""
+  userID: ID!
+
+  """Name of the affected user."""
+  userName: String!
+}
+
+"""A user account created by directory synchronization."""
+type UserSyncUserCreatedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of account change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """The user account at the time it was created."""
+  data: UserSyncUserCreatedActivityLogEntryData!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""User details recorded at the time of account creation."""
+type UserSyncUserCreatedActivityLogEntryData {
+  """
+  Identifier of the affected user in the source directory, when recorded.
+  """
+  externalID: String
+
+  """Email address of the affected user."""
+  userEmail: String!
+
+  """ID of the affected user."""
+  userID: ID!
+
+  """Name of the affected user."""
+  userName: String!
+}
+
+"""A user account deleted by directory synchronization."""
+type UserSyncUserDeletedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of account change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""A user profile updated by directory synchronization."""
+type UserSyncUserUpdatedActivityLogEntry implements ActivityLogEntry & Node {
+  """The kind of account change."""
+  activityType: ActivityLogActivityType!
+
+  """The actor who made the change."""
+  actor: String!
+
+  """Time of the change."""
+  createdAt: Time!
+
+  """The updated profile and its previous values."""
+  data: UserSyncUserUpdatedActivityLogEntryData!
+
+  """Environment associated with the entry, if any."""
+  environmentName: String
+
+  """GitHub Actions claims, when available."""
+  gitHubActorClaims: GitHubActorClaims
+
+  """ID of the entry."""
+  id: ID!
+
+  """Summary of the change."""
+  message: String!
+
+  """Email address of the affected user."""
+  resourceName: String!
+
+  """Type of resource affected by the change."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """Team associated with the entry, if any."""
+  teamSlug: Slug
+}
+
+"""
+The user profile after an update and its previous values, when available.
+"""
+type UserSyncUserUpdatedActivityLogEntryData {
+  """
+  Identifier of the affected user in the source directory after the update, when recorded.
+  """
+  externalID: String
+
+  """Email address of the user before a profile update."""
+  oldUserEmail: String
+
+  """Name of the user before a profile update."""
+  oldUserName: String
+
+  """Email address of the affected user after the update."""
+  userEmail: String!
+
+  """ID of the affected user."""
+  userID: ID!
+
+  """Name of the affected user after the update."""
+  userName: String!
 }
 
 """Ordering options when fetching the teams a user is connected to."""
