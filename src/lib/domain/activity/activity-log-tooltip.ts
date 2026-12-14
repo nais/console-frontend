@@ -96,6 +96,14 @@ export function activityTooltip(typename: string): string {
 		case 'ReconcilerEnabledActivityLogEntry':
 		case 'ReconcilerDisabledActivityLogEntry':
 			return 'Reconciler';
+		case 'UserSyncAdminGrantedActivityLogEntry':
+		case 'UserSyncAdminRevokedActivityLogEntry':
+		case 'UserSyncRoleAssignedActivityLogEntry':
+		case 'UserSyncRoleRevokedActivityLogEntry':
+		case 'UserSyncUserCreatedActivityLogEntry':
+		case 'UserSyncUserDeletedActivityLogEntry':
+		case 'UserSyncUserUpdatedActivityLogEntry':
+			return 'User sync';
 		case 'WebhookCreatedActivityLogEntry':
 		case 'WebhookDeletedActivityLogEntry':
 		case 'WebhookUpdatedActivityLogEntry':

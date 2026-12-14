@@ -23,11 +23,6 @@
 			withSubRoutes: false
 		},
 		{
-			tab: 'User synchronization log',
-			routeId: '/(console)/admin/userSyncLog',
-			withSubRoutes: false
-		},
-		{
 			tab: 'Reconcilers',
 			routeId: '/(console)/admin/reconcilers',
 			withSubRoutes: false

@@ -2,6 +2,7 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import houdini from 'houdini/vite';
+import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 
 function isAssetBaseUrl(value: string): value is '' | `http://${string}` | `https://${string}` {
@@ -66,6 +67,10 @@ export default defineConfig((mode) => {
 		},
 		server: {
 			host: '0.0.0.0',
+			watch: {
+				// The pnpm store and SvelteKit's adapter output are outside Vite's default exclusions.
+				ignored: [resolve('.pnpm-store'), resolve('build')]
+			},
 			proxy: {
 				'/api/loki': {
 					target: targetProxy,

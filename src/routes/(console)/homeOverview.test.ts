@@ -69,7 +69,9 @@ describe('home queries', () => {
 						field.kind === Kind.INLINE_FRAGMENT && field.typeCondition?.name.value === type.name
 				);
 				if (
-					['ExternalIngressUrgentVulnerabilityIssue', 'VulnerableImageIssue'].includes(type.name)
+					['ExternalIngressUrgentVulnerabilityIssue', 'VulnerableImageIssue'].includes(type.name) ||
+					// User sync events are global-only; HomeActivity is scoped to the viewer's teams.
+					type.name.startsWith('UserSync')
 				) {
 					expect(concrete).toBeUndefined();
 					continue;
