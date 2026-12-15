@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { ActivityLogActivityType, graphql, OrderDirection, RepositoryOrderField } from '$houdini';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
 	import GitHubIcon from '#lib/icons/GitHubIcon.svelte';
+	import { FunnelIcon, PlusIcon, TrashIcon } from '#lib/icons/index.js';
+	import { Alert, Button, Detail, Modal, TextField } from '#lib/shadcn/ui/index.js';
 	import CollapsibleSidebar from '#lib/ui/CollapsibleSidebar.svelte';
+	import Collection from '#lib/ui/Collection.svelte';
 	import ExternalLink from '#lib/ui/ExternalLink.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import Collection from '#lib/ui/Collection.svelte';
 	import ListFilters from '#lib/ui/ListFilters.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import { changeParams } from '#lib/utils/searchparams.js';
-	import { Alert, Button, Detail, Heading, Modal, TextField } from '#lib/shadcn/ui/index.js';
-	import { FunnelIcon, PlusIcon, TrashIcon } from '#lib/icons/index.js';
+	import { page } from '$app/state';
+	import { ActivityLogActivityType, graphql, OrderDirection, RepositoryOrderField } from '$houdini';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -59,18 +59,6 @@
 			}
 		}
 	`);
-	const addRepository = async (team: string, repository: string) => {
-		await addRepositoryMutation.mutate({
-			repository,
-			team
-		});
-		Repositories.fetch({ variables: { ...$Repositories.variables! } });
-		repositoryAdded = true;
-		repoOperatedOn = repository;
-		setTimeout(() => {
-			repositoryAdded = false;
-		}, 10000);
-	};
 
 	const removeRepositoryMutation = graphql(`
 		mutation RemoveRepository($repository: String!, $team: Slug!) {
@@ -79,42 +67,104 @@
 			}
 		}
 	`);
-	const removeRepository = async (team: string, repository: string) => {
-		await removeRepositoryMutation.mutate({
-			repository,
-			team
-		});
-		Repositories.fetch({ variables: { ...$Repositories.variables! } });
-		repositoryRemoved = true;
-		repoOperatedOn = repository;
-		setTimeout(() => {
-			repositoryRemoved = false;
-		}, 10000);
-	};
+
+	let pending = $state(false);
+	let addErrors = $state<{ message: string }[]>([]);
+	let removeErrors = $state<{ message: string }[]>([]);
+	let refreshError = $state('');
+	let success = $state<{ action: 'added' | 'removed'; repository: string } | null>(null);
+
+	$effect(() => {
+		if (!success) return;
+		const timeout = setTimeout(() => (success = null), 10000);
+		return () => clearTimeout(timeout);
+	});
+
+	function startRepositoryChange() {
+		pending = true;
+		addErrors = [];
+		removeErrors = [];
+		refreshError = '';
+		success = null;
+	}
+
+	async function refreshRepositories() {
+		try {
+			const result = await Repositories.fetch({
+				policy: 'NetworkOnly',
+				variables: { ...$Repositories.variables! }
+			});
+			if (!result.errors?.length && result.data?.team) return;
+		} catch (error) {
+			console.error('Unable to refresh team repositories after a change:', error);
+		}
+		refreshError =
+			'The change was saved, but the repository list could not be refreshed. Reload the page to see the current list.';
+	}
+
+	async function removeRepository(team: string, repository: string) {
+		if (pending) return;
+		startRepositoryChange();
+		try {
+			const result = await removeRepositoryMutation.mutate({ repository, team });
+			if (result.errors?.length) {
+				removeErrors = result.errors;
+				return;
+			}
+			if (result.data?.removeRepositoryFromTeam?.success !== true) {
+				removeErrors = [{ message: 'The API did not confirm the repository removal.' }];
+				return;
+			}
+			success = { action: 'removed', repository };
+			await refreshRepositories();
+		} catch (error) {
+			console.error('Unable to remove team repository:', error);
+			removeErrors = [{ message: 'Unable to remove the repository. Try again.' }];
+		} finally {
+			pending = false;
+		}
+	}
 
 	const validateRepo = (input: string) => {
 		const pattern = /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/;
 		return pattern.test(input);
 	};
 
-	const handleSubmit = () => {
-		if (validateRepo(repoName)) {
-			addRepository(teamSlug, repoName);
-			inputError = false;
+	async function handleSubmit() {
+		if (pending) return;
+		if (!validateRepo(repoName)) {
+			inputError = true;
+			return;
+		}
+		inputError = false;
+		startRepositoryChange();
+		const repository = repoName;
+		try {
+			const result = await addRepositoryMutation.mutate({ repository, team: teamSlug });
+			if (result.errors?.length) {
+				addErrors = result.errors;
+				return;
+			}
+			if (!result.data?.addRepositoryToTeam?.repository) {
+				addErrors = [{ message: 'The API did not confirm the repository addition.' }];
+				return;
+			}
 			repoName = '';
 			addModalOpen = false;
-		} else {
-			inputError = true;
+			success = { action: 'added', repository };
+			await refreshRepositories();
+		} catch (error) {
+			console.error('Unable to add team repository:', error);
+			addErrors = [{ message: 'Unable to add the repository. Try again.' }];
+		} finally {
+			pending = false;
 		}
-	};
+	}
 
 	let currentFilter = $derived($Repositories.variables?.filter?.name ?? '');
 	let filter = $state(page.url.searchParams.get('filter') ?? '');
 	let after: string = $derived($Repositories.variables?.after ?? '');
 	let before: string = $derived($Repositories.variables?.before ?? '');
-	let repositoryAdded = $state(false);
-	let repositoryRemoved = $state(false);
-	let repoOperatedOn = $state('');
 	let addModalOpen = $state(false);
 
 	const changeQuery = (
@@ -138,29 +188,30 @@
 
 	const onRepositoryNameInput = () => {
 		inputError = false;
+		addErrors = [];
 	};
 </script>
 
 <GraphErrors errors={$Repositories.errors} />
+<GraphErrors errors={removeErrors} />
+{#if success}
+	<div style="margin-bottom: var(--spacing-layout)">
+		<Alert variant="success" size="small" fullWidth={true}>
+			Repository <code>{success.repository}</code>
+			{success.action} successfully.
+			{#if success.action === 'added'}
+				It might take a couple of minutes before the repository is authorized.
+			{/if}
+		</Alert>
+	</div>
+{/if}
+{#if refreshError}
+	<div style="margin-bottom: var(--spacing-layout)">
+		<Alert variant="warning" size="small" fullWidth={true}>{refreshError}</Alert>
+	</div>
+{/if}
 
 {#if $Repositories.data}
-	{#if repositoryAdded}
-		<div style="margin-bottom: var(--spacing-layout)">
-			<Alert variant="success" size="small" fullWidth={true}>
-				Repository <code>{repoOperatedOn}</code> added successfully. It might take a couple of minutes
-				before the repository is authorized.
-			</Alert>
-		</div>
-	{/if}
-
-	{#if repositoryRemoved}
-		<div style="margin-bottom: var(--spacing-layout)">
-			<Alert variant="success" size="small" fullWidth={true}>
-				Repository <code>{repoOperatedOn}</code> removed successfully.
-			</Alert>
-		</div>
-	{/if}
-
 	<div class="layout-two-column">
 		<div>
 			{#if $Repositories.data.team}
@@ -172,7 +223,12 @@
 							<Button
 								variant="secondary"
 								size="small"
-								onclick={() => (addModalOpen = true)}
+								disabled={pending}
+								onclick={() => {
+									addErrors = [];
+									inputError = false;
+									addModalOpen = true;
+								}}
 								icon={PlusIcon}
 							>
 								Add Repository
@@ -200,6 +256,7 @@
 										<Button
 											variant="tertiary-neutral"
 											size="xsmall"
+											disabled={pending}
 											onclick={() => removeRepository(repo.team.slug, repo.name)}
 											aria-label="Remove repository"
 											title="Remove repository"
@@ -261,10 +318,13 @@
 		</CollapsibleSidebar>
 	</div>
 
-	<Modal bind:open={addModalOpen} width="small" onclose={() => (addModalOpen = false)}>
-		{#snippet header()}
-			<Heading as="h2" size="medium">Add Repository</Heading>
-		{/snippet}
+	<Modal
+		bind:open={addModalOpen}
+		width="small"
+		header="Add Repository"
+		closeButton={!pending}
+		onBeforeClose={() => !pending}
+	>
 		<Detail spacing>
 			Adding a repository will grant it access to deployment actions on behalf of the team.
 		</Detail>
@@ -274,11 +334,13 @@
 				handleSubmit();
 			}}
 		>
+			<GraphErrors errors={addErrors} />
 			<TextField
 				size="small"
 				type="text"
 				id="repositoryName"
 				bind:value={repoName}
+				readonly={pending}
 				oninput={onRepositoryNameInput}
 				error={inputError ? errorMessage : undefined}
 			>
@@ -290,8 +352,15 @@
 				{/snippet}
 			</TextField>
 			<div class="modal-actions">
-				<Button size="small" variant="primary" type="submit" icon={PlusIcon}>Add</Button>
-				<Button size="small" variant="tertiary" onclick={() => (addModalOpen = false)}>
+				<Button size="small" variant="primary" type="submit" icon={PlusIcon} disabled={pending}>
+					Add
+				</Button>
+				<Button
+					size="small"
+					variant="tertiary"
+					disabled={pending}
+					onclick={() => (addModalOpen = false)}
+				>
 					Cancel
 				</Button>
 			</div>
