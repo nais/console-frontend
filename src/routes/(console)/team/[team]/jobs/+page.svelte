@@ -12,6 +12,7 @@
 	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
 	import { pageSizeParam } from '#lib/utils/pageSize.js';
 	import { changeParams } from '#lib/utils/searchparams.js';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		JobOrderField,
@@ -19,6 +20,7 @@
 		type JobOrderField$options,
 		type OrderDirection$options
 	} from '$houdini';
+	import { untrack } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,10 +28,18 @@
 
 	let filtersOpen = $state(false);
 
-	let filter = $state($Jobs.variables?.filter?.name ?? '');
+	const appliedSearch = $derived(page.url.searchParams.get('filter') ?? '');
+	let searchDraft = $state(untrack(() => appliedSearch));
 
-	let after: string = $derived($Jobs.variables?.after ?? '');
-	let before: string = $derived($Jobs.variables?.before ?? '');
+	afterNavigate(({ from, to, type }) => {
+		if (
+			from?.params?.team !== to?.params?.team ||
+			((from?.url.searchParams.get('filter') ?? '') !== appliedSearch &&
+				!(type === 'goto' && page.state.workloadSearchSubmission))
+		) {
+			searchDraft = appliedSearch;
+		}
+	});
 
 	const totalJobs = $derived($Jobs.data?.team.jobs.pageInfo.totalCount ?? 0);
 
@@ -46,7 +56,7 @@
 	);
 
 	const hasActiveFilters = $derived(
-		!!page.url.searchParams.get('filter') ||
+		!!appliedSearch ||
 			selectedEnvironments.length > 0 ||
 			selectedStates.length > 0 ||
 			selectedLabels.length > 0
@@ -85,51 +95,14 @@
 		changeParams({ sort: `${field}-${direction}`, after: '', before: '' }, { noScroll: true });
 	}
 
-	const changeQuery = (
-		params: {
-			after?: string;
-			before?: string;
-			newFilter?: string;
-			environments?: string;
-			states?: string;
-			labels?: string;
-		} = {}
-	) => {
-		changeParams(
+	function updateFilters(params: Record<string, string>) {
+		return changeParams(
+			{ ...params, after: '', before: '' },
 			{
-				before: params.before ?? before,
-				after: params.after ?? after,
-				filter: params.newFilter ?? filter,
-				environments: params.environments ?? (selectedEnvironments.join(',') || ''),
-				states: params.states ?? (selectedStates.join(',') || ''),
-				labels: params.labels ?? (selectedLabels.join(',') || '')
-			},
-			{ noScroll: true }
+				noScroll: true,
+				state: params.filter === undefined ? {} : { workloadSearchSubmission: true }
+			}
 		);
-	};
-
-	function handleStatesChange(selected: string[]) {
-		changeQuery({
-			states: selected.join(','),
-			after: '',
-			before: ''
-		});
-	}
-
-	function handleEnvironmentsChange(selected: string[]) {
-		changeQuery({
-			environments: selected.join(','),
-			after: '',
-			before: ''
-		});
-	}
-
-	function handleLabelsChange(selected: string[]) {
-		changeQuery({
-			labels: selected.join(','),
-			after: '',
-			before: ''
-		});
 	}
 </script>
 
@@ -187,12 +160,13 @@
 						)
 				}}
 				loaders={{
-					loadPreviousPage: () => {
-						changeQuery({ after: '', before: jobs?.pageInfo.startCursor ?? '' });
-					},
-					loadNextPage: () => {
-						changeQuery({ before: '', after: jobs?.pageInfo.endCursor ?? '' });
-					}
+					loadPreviousPage: () =>
+						changeParams(
+							{ before: jobs?.pageInfo.startCursor ?? '', after: '' },
+							{ noScroll: true }
+						),
+					loadNextPage: () =>
+						changeParams({ after: jobs?.pageInfo.endCursor ?? '', before: '' }, { noScroll: true })
 				}}
 			/>
 		{/if}
@@ -200,7 +174,7 @@
 	<CollapsibleSidebar bind:open={filtersOpen}>
 		<SurfaceCard title="Filters">
 			<WorkloadListFilters
-				{filter}
+				filter={searchDraft}
 				searchPlaceholder="Search jobs..."
 				searchLabel="Search jobs"
 				states={$Jobs.data?.team.jobs.facets?.states ?? []}
@@ -209,15 +183,12 @@
 				{selectedStates}
 				{selectedEnvironments}
 				{selectedLabels}
-				onFilterInput={(v) => (filter = v)}
-				onFilterSubmit={() => changeQuery({ newFilter: filter })}
-				onFilterClear={() => {
-					filter = '';
-					changeQuery({ newFilter: '' });
-				}}
-				onStatesChange={handleStatesChange}
-				onEnvironmentsChange={handleEnvironmentsChange}
-				onLabelsChange={handleLabelsChange}
+				onFilterInput={(value) => (searchDraft = value)}
+				onFilterSubmit={() => updateFilters({ filter: searchDraft })}
+				onFilterClear={() => updateFilters({ filter: '' })}
+				onStatesChange={(selected) => updateFilters({ states: selected.join(',') })}
+				onEnvironmentsChange={(selected) => updateFilters({ environments: selected.join(',') })}
+				onLabelsChange={(selected) => updateFilters({ labels: selected.join(',') })}
 			/>
 		</SurfaceCard>
 	</CollapsibleSidebar>
