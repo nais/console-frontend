@@ -2,7 +2,7 @@
 	"name": "nais-ui-consumer-check",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@11.22.0",
+	"packageManager": "pnpm@11.29.0",
 	"scripts": {
 		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"build": "vite build",
