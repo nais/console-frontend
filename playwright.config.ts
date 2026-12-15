@@ -18,10 +18,13 @@ export default defineConfig({
 	projects: consoleUrl
 		? [{ name: 'live' }]
 		: [
-				{ name: 'components', testIgnore: ['**/auth.spec.ts', '**/home-network.spec.ts'] },
+				{
+					name: 'components',
+					testIgnore: ['**/auth.spec.ts', '**/workload-list.spec.ts', '**/home-network.spec.ts']
+				},
 				{
 					name: 'authentication',
-					testMatch: '**/auth.spec.ts',
+					testMatch: ['**/auth.spec.ts', '**/workload-list.spec.ts'],
 					use: { baseURL: 'http://127.0.0.1:4176' }
 				}
 			],

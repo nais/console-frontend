@@ -128,6 +128,70 @@ function memberActivityLog({ filter, team }) {
 	};
 }
 
+function workloadConnection(type, { filter, team, first, last, after = '', before }) {
+	const workloads = [
+		{ name: 'aardvark', environment: 'dev' },
+		{ name: 'alpha-prod', environment: 'prod' },
+		...Array.from({ length: 101 }, (_, index) => ({
+			name: `alpha-${index + 1}`,
+			environment: 'dev'
+		})),
+		{ name: 'beta', environment: 'dev' }
+	];
+	const matching = workloads.filter(
+		({ name, environment }) =>
+			name.includes(filter.name) &&
+			(!filter.environments || filter.environments.includes(environment))
+	);
+	const end = before ? Number(before) - 1 : Math.min(Number(after) + first, matching.length);
+	const start = before ? Math.max(0, end - last) : Number(after);
+	const emptyConnection = (name) => ({ __typename: name, edges: [], pageInfo });
+	return {
+		__typename: `${type}Connection`,
+		edges: matching.slice(start, end).map(({ name, environment }, index) => ({
+			__typename: `${type}Edge`,
+			cursor: String(start + index + 1),
+			node: {
+				__typename: type,
+				id: `${team}-${type}-${name}`,
+				name,
+				team: { __typename: 'Team', id: team, slug: team },
+				teamEnvironment: {
+					__typename: 'TeamEnvironment',
+					id: `${team}-${environment}`,
+					environment: { __typename: 'Environment', id: environment, name: environment }
+				},
+				state: 'RUNNING',
+				activityLog: { __typename: 'ActivityLogEntryConnection', nodes: [] },
+				issues: emptyConnection('IssueConnection'),
+				...(type === 'Application'
+					? { instances: emptyConnection('ApplicationInstanceConnection') }
+					: { schedule: null, runs: emptyConnection('JobRunConnection') })
+			}
+		})),
+		facets: {
+			__typename: `${type}Facets`,
+			environments: ['dev', 'prod'].map((value) => ({
+				__typename: 'StringFacetItem',
+				value,
+				count: matching.filter(({ environment }) => environment === value).length
+			})),
+			states: [],
+			labels: []
+		},
+		pageInfo: {
+			...pageInfo,
+			totalCount: matching.length,
+			hasPreviousPage: start > 0,
+			hasNextPage: end < matching.length,
+			startCursor: start < end ? String(start + 1) : null,
+			endCursor: start < end ? String(end) : null,
+			pageStart: start < end ? start + 1 : 0,
+			pageEnd: start < end ? end : 0
+		}
+	};
+}
+
 function json(response, data, status = 200) {
 	response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
 	response.end(JSON.stringify(data));
@@ -286,6 +350,22 @@ async function serve(request, response) {
 			return;
 		case 'TenantActivityLog':
 			json(response, { data: { activityLog: memberActivityLog(variables) } });
+			return;
+		case 'Applications':
+		case 'Jobs':
+			json(response, {
+				data: {
+					team: {
+						__typename: 'Team',
+						id: variables.team,
+						slug: variables.team,
+						[operationName.toLowerCase()]: workloadConnection(
+							operationName === 'Applications' ? 'Application' : 'Job',
+							variables
+						)
+					}
+				}
+			});
 			return;
 		case 'ActivityLog':
 			json(response, {
