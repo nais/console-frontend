@@ -95,14 +95,20 @@ Select the required fields in concrete inline fragments for polymorphic SSR data
 
 Run the smallest check that covers the change. Vitest is the starting point for logic, server handlers, SSR markup and simulated DOM behavior. Use Playwright when the regression depends on a real browser or SvelteKit navigation.
 
-| Task                                  | Command                                                                                                                                                                                                 |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Type-check the app and UI package     | `pnpm run check` builds and checks `@nais/ui`, generates Houdini code, then checks Console.                                                                                                             |
-| Format or lint                        | `pnpm exec prettier --write <changed-files>` formats only the selected files. `pnpm run lint` checks formatting and runs ESLint across the repo, including the design-token and unused GraphQL checks.  |
-| Run unit and component tests          | `pnpm run test` starts Vitest in watch mode locally. Use `pnpm exec vitest run <test-file>` for a one-off run, or omit the file for the full suite. Generate Houdini code first if the tests import it. |
-| Check browser interactions or layout  | After `pnpm exec playwright install chromium`, use `pnpm run test:browser <file-or-filter>`. For responsive changes, check that overflow stays within the relevant table or panel at narrow widths.     |
-| Check authentication or SSR isolation | `pnpm run test:browser --project=authentication` exercises the built app with a local GraphQL/OAuth test double. Also run the affected Vitest tests.                                                    |
-| Build Console                         | `pnpm run build` builds `@nais/ui` and then the production app. See the schema warning above.                                                                                                           |
+On a fresh checkout, run `pnpm --filter @nais/ui build` before
+running tests that import the UI package. Rebuild after changing
+package sources unless the package watcher is running.
+Generate Houdini code with `pnpm exec houdini generate` if the
+tests depend on generated artifacts.
+
+| Task                                  | Command                                                                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Type-check the app and UI package     | `pnpm run check` builds and checks `@nais/ui`, generates Houdini code, then checks Console.                                                                                                            |
+| Format or lint                        | `pnpm exec prettier --write <changed-files>` formats only the selected files. `pnpm run lint` checks formatting and runs ESLint across the repo, including the design-token and unused GraphQL checks. |
+| Run unit and component tests          | `pnpm run test` starts Vitest in watch mode locally. Use `pnpm exec vitest run <test-file>` for a one-off run, or omit the file for the full suite.                                                    |
+| Check browser interactions or layout  | After `pnpm exec playwright install chromium`, use `pnpm run test:browser <file-or-filter>`. For responsive changes, check that overflow stays within the relevant table or panel at narrow widths.    |
+| Check authentication or SSR isolation | `pnpm run test:browser --project=authentication` exercises the built app with a local GraphQL/OAuth test double. Also run the affected Vitest tests.                                                   |
+| Build Console                         | `pnpm run build` builds `@nais/ui` and then the production app. See the schema warning above.                                                                                                          |
 
 By default [Playwright](playwright.config.ts) starts both the isolated component fixture and the authentication server, even for a filtered run. This builds the full app and uses local ports `4175`–`4177`, but does not need the API proxy or a schema pull.
 
