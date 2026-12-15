@@ -2,16 +2,19 @@
 	import { Button, Detail, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import { graphql, type TeamMemberRole$options } from '$houdini';
+	import { onDestroy } from 'svelte';
 
 	interface Props {
-		open: boolean;
 		team: string;
 		email: string;
-		onupdated?: () => void;
-		onclosed?: () => void;
+		onupdated: () => void;
+		onclosed: () => void;
 	}
 
-	let { open = $bindable(), team, email, onupdated, onclosed }: Props = $props();
+	let { team, email, onupdated, onclosed }: Props = $props();
+	let open = $state(true);
+	let destroyed = false;
+	onDestroy(() => (destroyed = true));
 
 	const store = graphql(`
 		query TeamMember($team: Slug!, $email: String!) {
@@ -51,12 +54,13 @@
 	let errors = $state<{ message: string }[]>([]);
 
 	async function updateRole(role: TeamMemberRole$options) {
-		if (saving) return;
+		if (saving || destroyed) return;
 		selectedRole = role;
 		saving = true;
 		errors = [];
 		try {
 			const result = await alterRole.mutate({ input: { teamSlug: team, userEmail: email, role } });
+			if (destroyed) return;
 			if (result.errors?.length) {
 				errors = result.errors;
 				return;
@@ -66,14 +70,16 @@
 				return;
 			}
 		} catch (error) {
-			console.error('Unable to change member role:', error);
-			errors = [{ message: 'Unable to change the member role. Try again.' }];
+			if (!destroyed) {
+				console.error('Unable to change member role:', error);
+				errors = [{ message: 'Unable to change the member role. Try again.' }];
+			}
 			return;
 		} finally {
-			saving = false;
+			if (!destroyed) saving = false;
 		}
 		open = false;
-		onupdated?.();
+		onupdated();
 	}
 
 	function changeRole(event: Event & { currentTarget: HTMLSelectElement }) {
@@ -95,7 +101,7 @@
 	header="Edit Member"
 	footer={saving || errors.length ? footer : undefined}
 	onBeforeClose={() => !saving}
-	onclose={() => onclosed?.()}
+	onclose={onclosed}
 >
 	{#if $store.data}
 		{const member = $derived($store.data.team.member)}

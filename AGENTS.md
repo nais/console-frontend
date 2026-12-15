@@ -30,6 +30,8 @@ its shared feature code in [src/lib/domain](src/lib/domain), and the nearest tes
 - Check returned GraphQL errors and required payloads before reporting mutation success or closing a dialog. Preserve input on failure.
   Let normalization update the view only when it covers the affected selection; otherwise update or reload the affected connection.
   Report a failed refresh separately from a successful write so users do not retry an already-applied mutation.
+- Scope asynchronous mutations and their feedback to the originating resource. Prevent stale results from affecting
+  another team or route after navigation or component destruction.
 
 ## Authentication and SSR
 
