@@ -1,7 +1,7 @@
-import { load_Repositories, RepositoryOrderField } from '$houdini';
-import type { TeamRepositoryFilter } from '$houdini/graphql/inputs';
 import { urlToOrderDirection, urlToOrderField } from '#lib/ui/OrderByMenu.svelte';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
+import { load_Repositories, RepositoryOrderField } from '$houdini';
+import type { TeamRepositoryFilter } from '$houdini/graphql/inputs';
 
 const rows = 25;
 
@@ -18,6 +18,8 @@ export async function load(event) {
 		})),
 		...(await load_Repositories({
 			event,
+			blocking: true,
+			policy: 'NetworkOnly',
 			variables: {
 				team: event.params.team,
 				orderBy: {

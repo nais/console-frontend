@@ -1,3 +1,4 @@
+import { DataSource } from 'houdini/runtime/types';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { fromStore, readable, writable } from 'svelte/store';
 import RepositoriesPage from './+page.svelte';
@@ -17,7 +18,8 @@ const snapshot = {
 		}
 	},
 	variables,
-	errors: null
+	errors: null,
+	source: DataSource.Network
 };
 const added = { addRepositoryToTeam: { repository: { name: newRepo } } };
 const removed = { removeRepositoryFromTeam: { success: true } };
@@ -25,6 +27,7 @@ const repositories = writable<{
 	data: typeof snapshot.data | null;
 	variables: typeof variables;
 	errors: { message: string }[] | null;
+	source: typeof snapshot.source;
 }>(snapshot);
 const initialStore = { team: variables.team, subscribe: repositories.subscribe, fetch: refresh };
 const routeStore = fromStore(writable(initialStore));
@@ -42,7 +45,7 @@ vi.mock('$houdini', async () => ({
 	}
 }));
 
-let component: ReturnType<typeof RepositoriesPage>;
+let component: ReturnType<typeof RepositoriesPage> | undefined;
 
 beforeEach(() => {
 	vi.stubGlobal('matchMedia', () => ({
@@ -70,7 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-	await unmount(component);
+	if (component) await unmount(component);
 	vi.restoreAllMocks();
 	vi.resetAllMocks();
 	vi.unstubAllGlobals();
@@ -119,7 +122,6 @@ function loadOtherTeam() {
 	};
 	const fetch = vi.fn().mockResolvedValue(next);
 	routeStore.current = { team, ...readable(next), fetch };
-	flushSync();
 	return fetch;
 }
 
@@ -142,11 +144,6 @@ test.each([
 	expect(dialog()?.querySelector('input')?.value).toBe(newRepo);
 	expect(document.body.textContent).not.toContain('added successfully');
 	expect(refresh).not.toHaveBeenCalled();
-
-	add.mockResolvedValue({ data: added });
-	button('Add', dialog()!).click();
-	await vi.waitFor(() => expect(dialog()).toBeNull());
-	expect(add).toHaveBeenLastCalledWith({ team: variables.team, repository: newRepo });
 });
 
 test.each([
@@ -196,7 +193,7 @@ test.each([
 		expect(document.querySelector('[role="status"]')?.textContent ?? '').toContain(
 			`${scenario.name} ${scenario.action} successfully`
 		);
-		expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ variables }));
+		expect(refresh).toHaveBeenCalledExactlyOnceWith({ policy: 'NetworkOnly', variables });
 	});
 });
 
@@ -225,6 +222,7 @@ test('does not carry a removal error to another team', async () => {
 	await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
 
 	loadOtherTeam();
+	flushSync();
 
 	expect(document.querySelector('[role="alert"]')).toBeNull();
 	expect(button('Remove repository').disabled).toBe(false);
@@ -237,6 +235,7 @@ test('does not apply an in-flight addition to another team’s list or dialog', 
 	submitAdd();
 
 	const otherRefresh = loadOtherTeam();
+	flushSync();
 	expect(dialog()).toBeNull();
 	const otherSubmit = submitAdd();
 	expect(add).toHaveBeenLastCalledWith({ team: 'other', repository: newRepo });
@@ -259,6 +258,55 @@ test('does not apply an in-flight addition to another team’s list or dialog', 
 	expect(otherSubmit.disabled).toBe(false);
 });
 
+test('does not refresh another team when navigation and a confirmed removal settle together', async () => {
+	const mutation = Promise.withResolvers<{ data: typeof removed }>();
+	remove.mockReturnValue(mutation.promise);
+	submitRemove();
+
+	mutation.resolve({ data: removed });
+	const otherRefresh = loadOtherTeam();
+	await mutation.promise;
+	flushSync();
+
+	expect(refresh).not.toHaveBeenCalled();
+	expect(otherRefresh).not.toHaveBeenCalled();
+});
+
+test('does not refresh the list when a removal completes after leaving the page', async () => {
+	const mutation = Promise.withResolvers<{ data: typeof removed }>();
+	remove.mockReturnValue(mutation.promise);
+	submitRemove();
+
+	await unmount(component!);
+	component = undefined;
+	mutation.resolve({ data: removed });
+	await mutation.promise;
+	flushSync();
+
+	expect(refresh).not.toHaveBeenCalled();
+});
+
+test('keeps the add draft when filtering the same team and refreshes the new list', async () => {
+	const mutation = Promise.withResolvers<{ data: typeof added }>();
+	add.mockReturnValue(mutation.promise);
+	submitAdd();
+
+	const next = { ...snapshot, variables: { ...variables, filter: { name: 'another filter' } } };
+	const fetch = vi.fn().mockResolvedValue(next);
+	routeStore.current = { team: variables.team, ...readable(next), fetch };
+	flushSync();
+	expect(dialog()?.querySelector('input')?.value).toBe(newRepo);
+	expect(button('Add', dialog()!).disabled).toBe(true);
+
+	mutation.resolve({ data: added });
+	await vi.waitFor(() => expect(dialog()).toBeNull());
+	expect(refresh).not.toHaveBeenCalled();
+	expect(fetch).toHaveBeenCalledExactlyOnceWith({
+		policy: 'NetworkOnly',
+		variables: next.variables
+	});
+});
+
 test('reports a failed refresh for the affected list until the route loads another list', async () => {
 	add.mockResolvedValue({ data: added });
 	const failedRefresh = { ...snapshot, data: null, errors: [{ message: 'List unavailable' }] };
@@ -272,7 +320,8 @@ test('reports a failed refresh for the affected list until the route loads anoth
 		expect(dialog()).toBeNull();
 		expect(document.body.textContent).toContain('the repository list could not be refreshed');
 	});
-	expect(document.querySelector('[role="alert"]')).toBeNull();
+	expect(document.querySelector('[role="alert"]')?.textContent).toContain('List unavailable');
+	expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
 	expect(document.querySelector('[role="status"]')?.textContent ?? '').toContain(
 		'added successfully, but the repository list could not be refreshed'
 	);
