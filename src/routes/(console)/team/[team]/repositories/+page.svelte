@@ -71,12 +71,17 @@
 	let pending = $state(false);
 	let addErrors = $state<{ message: string }[]>([]);
 	let removeErrors = $state<{ message: string }[]>([]);
-	let refreshError = $state('');
-	let success = $state<{ action: 'added' | 'removed'; repository: string } | null>(null);
+	let refreshingStore = $state.raw<typeof Repositories | null>(null);
+	let refreshErrors = $state.raw<(typeof $Repositories)['errors']>(null);
+	let outcome = $state<{
+		action: 'added' | 'removed';
+		repository: string;
+		refreshFailed: boolean;
+	} | null>(null);
 
 	$effect(() => {
-		if (!success) return;
-		const timeout = setTimeout(() => (success = null), 10000);
+		if (!outcome || outcome.refreshFailed || refreshingStore) return;
+		const timeout = setTimeout(() => (outcome = null), 10000);
 		return () => clearTimeout(timeout);
 	});
 
@@ -84,22 +89,26 @@
 		pending = true;
 		addErrors = [];
 		removeErrors = [];
-		refreshError = '';
-		success = null;
+		outcome = null;
 	}
 
-	async function refreshRepositories() {
+	async function refreshAfterChange(action: 'added' | 'removed', repository: string) {
+		const store = Repositories;
+		refreshingStore = store;
+		outcome = { action, repository, refreshFailed: false };
 		try {
-			const result = await Repositories.fetch({
+			const result = await store.fetch({
 				policy: 'NetworkOnly',
 				variables: { ...$Repositories.variables! }
 			});
+			refreshErrors = result.errors;
 			if (!result.errors?.length && result.data?.team) return;
 		} catch (error) {
 			console.error('Unable to refresh team repositories after a change:', error);
+		} finally {
+			refreshingStore = null;
 		}
-		refreshError =
-			'The change was saved, but the repository list could not be refreshed. Reload the page to see the current list.';
+		outcome = { action, repository, refreshFailed: true };
 	}
 
 	async function removeRepository(team: string, repository: string) {
@@ -115,8 +124,7 @@
 				removeErrors = [{ message: 'The API did not confirm the repository removal.' }];
 				return;
 			}
-			success = { action: 'removed', repository };
-			await refreshRepositories();
+			await refreshAfterChange('removed', repository);
 		} catch (error) {
 			console.error('Unable to remove team repository:', error);
 			removeErrors = [{ message: 'Unable to remove the repository. Try again.' }];
@@ -151,8 +159,7 @@
 			}
 			repoName = '';
 			addModalOpen = false;
-			success = { action: 'added', repository };
-			await refreshRepositories();
+			await refreshAfterChange('added', repository);
 		} catch (error) {
 			console.error('Unable to add team repository:', error);
 			addErrors = [{ message: 'Unable to add the repository. Try again.' }];
@@ -192,22 +199,21 @@
 	};
 </script>
 
-<GraphErrors errors={$Repositories.errors} />
+{#if Repositories !== refreshingStore && $Repositories.errors !== refreshErrors}
+	<GraphErrors errors={$Repositories.errors} />
+{/if}
 <GraphErrors errors={removeErrors} />
-{#if success}
+{#if outcome}
 	<div style="margin-bottom: var(--spacing-layout)">
-		<Alert variant="success" size="small" fullWidth={true}>
-			Repository <code>{success.repository}</code>
-			{success.action} successfully.
-			{#if success.action === 'added'}
+		<Alert variant={outcome.refreshFailed ? 'warning' : 'success'} size="small" fullWidth={true}>
+			Repository <code>{outcome.repository}</code>
+			{outcome.action} successfully{outcome.refreshFailed
+				? ', but the repository list could not be refreshed. Reload the page to see the current list.'
+				: '.'}
+			{#if !outcome.refreshFailed && outcome.action === 'added'}
 				It might take a couple of minutes before the repository is authorized.
 			{/if}
 		</Alert>
-	</div>
-{/if}
-{#if refreshError}
-	<div style="margin-bottom: var(--spacing-layout)">
-		<Alert variant="warning" size="small" fullWidth={true}>{refreshError}</Alert>
 	</div>
 {/if}
 
@@ -352,7 +358,14 @@
 				{/snippet}
 			</TextField>
 			<div class="modal-actions">
-				<Button size="small" variant="primary" type="submit" icon={PlusIcon} disabled={pending}>
+				<Button
+					size="small"
+					variant="primary"
+					type="submit"
+					icon={PlusIcon}
+					aria-label="Add"
+					loading={pending && addModalOpen}
+				>
 					Add
 				</Button>
 				<Button
