@@ -15,6 +15,8 @@ export async function load(event) {
 		})),
 		...(await load_Members({
 			event,
+			blocking: true,
+			policy: 'NetworkOnly',
 			variables: {
 				team: event.params.team,
 				orderBy: {
