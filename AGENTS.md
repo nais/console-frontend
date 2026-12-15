@@ -41,7 +41,7 @@ its shared feature code in [src/lib/domain](src/lib/domain), and the nearest tes
   before universal loads. A layout-only check is insufficient.
 - Preserve the [server-only Houdini deduplication override](src/client.ts): the process-wide registry can cancel queries across SSR requests.
   Clone observer artifacts, keep browser deduplication unchanged, and update browser authentication stores only in the browser.
-- The API authorizes every operation. Use existing permission checks and justified elevation for sensitive actions; honor expiry where applicable.
+- The API authorizes every operation. Check `viewerCanElevate` before offering elevation, require justification, and handle expiry. Preserve RBAC checks even when elevation metadata is stale.
 
 ## UI and shared components
 
@@ -54,7 +54,7 @@ its shared feature code in [src/lib/domain](src/lib/domain), and the nearest tes
   logical headings, keyboard operation, visible focus, and sufficient contrast.
 - Preserve dialog focus, dismissal, and theme-scoped portal behavior, including nested overlays. Keep the dark
   [LayerChart mappings](src/styles/layerchart.css): semantic tokens resolve in the scope where they are mapped.
-- Keep shared primitives in [`@nais/ui`](packages/ui/package.json) and app behavior in Console. Use the public exports, not internal paths.
+- Keep shared primitives in [`@nais/ui`](packages/ui/README.md) and app behavior in Console. Use the public exports, not internal paths.
   Keep the package compatible with its Svelte peer floor and free of Console aliases, global app CSS, and app-only compiler options.
   Include a Changeset for publishable changes; see the [UI release workflow](.github/workflows/ui-release.yaml).
 
