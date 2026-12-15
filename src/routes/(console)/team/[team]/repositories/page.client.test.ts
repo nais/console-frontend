@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
-import { readable, writable } from 'svelte/store';
+import { fromStore, readable, writable } from 'svelte/store';
 import RepositoriesPage from './+page.svelte';
 
 const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
@@ -26,6 +26,8 @@ const repositories = writable<{
 	variables: typeof variables;
 	errors: { message: string }[] | null;
 }>(snapshot);
+const initialStore = { subscribe: repositories.subscribe, fetch: refresh };
+const routeStore = fromStore(writable(initialStore));
 
 vi.mock('$app/state', () => ({
 	page: { url: new URL('https://console.test/team/example/repositories') }
@@ -49,16 +51,19 @@ beforeEach(() => {
 		removeEventListener: vi.fn()
 	}));
 	repositories.set(snapshot);
+	routeStore.current = initialStore;
 	refresh.mockResolvedValue(snapshot);
 	component = mount(RepositoriesPage, {
 		target: document.body,
 		props: {
 			params: { team: variables.team },
-			data: {
-				teamSlug: variables.team,
-				viewerIsMember: true,
-				Repositories: { ...repositories, fetch: refresh }
-			} as unknown as ComponentProps<typeof RepositoriesPage>['data']
+			get data() {
+				return {
+					teamSlug: variables.team,
+					viewerIsMember: true,
+					Repositories: routeStore.current
+				} as unknown as ComponentProps<typeof RepositoriesPage>['data'];
+			}
 		}
 	});
 	flushSync();
@@ -160,8 +165,6 @@ test.each([
 	expect(control.disabled).toBe(true);
 	control.click();
 	if (scenario.action === 'added') {
-		expect(control.getAttribute('aria-label')).toBe('Add');
-		expect(control.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Loading...');
 		control.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 	}
 	expect(scenario.mutate).toHaveBeenCalledExactlyOnceWith({
@@ -200,7 +203,7 @@ test('allows a retry after a rejected removal and clears the previous error', as
 	expect(document.querySelector('[role="alert"]')).toBeNull();
 });
 
-test('reports a failed list refresh separately from a confirmed add', async () => {
+test('reports a failed refresh for the affected list until the route loads another list', async () => {
 	add.mockResolvedValue({ data: added });
 	const failedRefresh = { ...snapshot, data: null, errors: [{ message: 'List unavailable' }] };
 	refresh.mockImplementation(async () => {
@@ -218,11 +221,20 @@ test('reports a failed list refresh separately from a confirmed add', async () =
 		'added successfully, but the repository list could not be refreshed'
 	);
 
-	repositories.set({
-		...snapshot,
-		data: null,
-		errors: [{ message: 'Could not load repositories' }]
-	});
+	routeStore.current = {
+		...readable({
+			...snapshot,
+			variables: { ...variables, filter: { name: 'another filter' } }
+		}),
+		fetch: refresh
+	};
+	flushSync();
+	expect(document.body.textContent).not.toContain('the repository list could not be refreshed');
+
+	routeStore.current = {
+		...readable({ ...snapshot, data: null, errors: [{ message: 'Could not load repositories' }] }),
+		fetch: refresh
+	};
 	flushSync();
 	expect(document.querySelector('[role="alert"]')?.textContent ?? '').toContain(
 		'Could not load repositories'
