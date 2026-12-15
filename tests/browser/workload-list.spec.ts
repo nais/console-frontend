@@ -57,13 +57,32 @@ for (const operation of ['Applications', 'Jobs']) {
 			await expect(clearSearch).toBeVisible({ timeout: 500 });
 		}).toPass();
 
-		await search.press('Enter');
-		await expectList({ filter: 'alpha' }, 'alpha-prod');
+		const alphaRequested = Promise.withResolvers<void>();
+		const releaseAlpha = Promise.withResolvers<void>();
+		await page.route('**/graphql', async (route) => {
+			const request = route.request();
+			const payload = request.method() === 'POST' ? request.postDataJSON() : null;
+			if (payload?.operationName === operation && payload.variables.filter.name === 'alpha') {
+				alphaRequested.resolve();
+				await releaseAlpha.promise;
+			}
+			await route.fallback();
+		});
+		const progress = page.locator('.progress-bar');
+		try {
+			await search.press('Enter');
+			await alphaRequested.promise;
+			await expect(progress).toBeAttached();
+			await search.fill('beta');
+			await expectList({}, 'aardvark', 'beta');
+		} finally {
+			releaseAlpha.resolve();
+		}
+		await expect(progress).not.toBeAttached();
+		await expectList({ filter: 'alpha' }, 'alpha-prod', 'beta');
 		expectQuery({ filter: 'alpha' });
 
 		await next.click();
-		await expectList({ filter: 'alpha', after: '50' }, 'alpha-50');
-		await search.fill('beta');
 		await expectList({ filter: 'alpha', after: '50' }, 'alpha-50', 'beta');
 		await next.click();
 		await expectList({ filter: 'alpha', after: '100' }, 'alpha-100', 'beta');

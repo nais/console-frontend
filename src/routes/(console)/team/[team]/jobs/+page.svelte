@@ -31,10 +31,11 @@
 	const appliedSearch = $derived(page.url.searchParams.get('filter') ?? '');
 	let searchDraft = $state(untrack(() => appliedSearch));
 
-	afterNavigate(({ from, to }) => {
+	afterNavigate(({ from, to, type }) => {
 		if (
 			from?.params?.team !== to?.params?.team ||
-			(from?.url.searchParams.get('filter') ?? '') !== appliedSearch
+			((from?.url.searchParams.get('filter') ?? '') !== appliedSearch &&
+				!(type === 'goto' && page.state.workloadSearchSubmission))
 		) {
 			searchDraft = appliedSearch;
 		}
@@ -95,7 +96,13 @@
 	}
 
 	function updateFilters(params: Record<string, string>) {
-		return changeParams({ ...params, after: '', before: '' }, { noScroll: true });
+		return changeParams(
+			{ ...params, after: '', before: '' },
+			{
+				noScroll: true,
+				state: params.filter === undefined ? {} : { workloadSearchSubmission: true }
+			}
+		);
 	}
 </script>
 
