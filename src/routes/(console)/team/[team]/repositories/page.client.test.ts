@@ -26,7 +26,7 @@ const repositories = writable<{
 	variables: typeof variables;
 	errors: { message: string }[] | null;
 }>(snapshot);
-const initialStore = { subscribe: repositories.subscribe, fetch: refresh };
+const initialStore = { team: variables.team, subscribe: repositories.subscribe, fetch: refresh };
 const routeStore = fromStore(writable(initialStore));
 
 vi.mock('$app/state', () => ({
@@ -59,7 +59,7 @@ beforeEach(() => {
 			params: { team: variables.team },
 			get data() {
 				return {
-					teamSlug: variables.team,
+					teamSlug: routeStore.current.team,
 					viewerIsMember: true,
 					Repositories: routeStore.current
 				} as unknown as ComponentProps<typeof RepositoriesPage>['data'];
@@ -105,6 +105,22 @@ function submitRemove() {
 	submit.click();
 	flushSync();
 	return submit;
+}
+
+function loadOtherTeam() {
+	const team = 'other';
+	const nextRepo = { id: 'other-repo', name: 'other/repository', team: { slug: team } };
+	const next = {
+		...snapshot,
+		data: {
+			team: { repositories: { ...snapshot.data.team.repositories, edges: [{ node: nextRepo }] } }
+		},
+		variables: { ...variables, team }
+	};
+	const fetch = vi.fn().mockResolvedValue(next);
+	routeStore.current = { team, ...readable(next), fetch };
+	flushSync();
+	return fetch;
 }
 
 test.each([
@@ -203,6 +219,46 @@ test('allows a retry after a rejected removal and clears the previous error', as
 	expect(document.querySelector('[role="alert"]')).toBeNull();
 });
 
+test('does not carry a removal error to another team', async () => {
+	remove.mockResolvedValue({ data: null, errors: [{ message: 'Cannot remove this repository' }] });
+	submitRemove();
+	await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+
+	loadOtherTeam();
+
+	expect(document.querySelector('[role="alert"]')).toBeNull();
+	expect(button('Remove repository').disabled).toBe(false);
+});
+
+test('does not apply an in-flight addition to another team’s list or dialog', async () => {
+	const first = Promise.withResolvers<{ data: typeof added }>();
+	const second = Promise.withResolvers<{ data: null; errors: { message: string }[] }>();
+	add.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+	submitAdd();
+
+	const otherRefresh = loadOtherTeam();
+	expect(dialog()).toBeNull();
+	const otherSubmit = submitAdd();
+	expect(add).toHaveBeenLastCalledWith({ team: 'other', repository: newRepo });
+	expect(otherSubmit.disabled).toBe(true);
+
+	first.resolve({ data: added });
+	await first.promise;
+	flushSync();
+	expect(otherRefresh).not.toHaveBeenCalled();
+	expect(document.body.textContent).not.toContain('added successfully');
+	expect(dialog()?.querySelector('input')?.value).toBe(newRepo);
+	expect(otherSubmit.disabled).toBe(true);
+
+	second.resolve({ data: null, errors: [{ message: 'Cannot add to this team' }] });
+	await vi.waitFor(() =>
+		expect(dialog()?.querySelector('[role="alert"]')?.textContent ?? '').toContain(
+			'Cannot add to this team'
+		)
+	);
+	expect(otherSubmit.disabled).toBe(false);
+});
+
 test('reports a failed refresh for the affected list until the route loads another list', async () => {
 	add.mockResolvedValue({ data: added });
 	const failedRefresh = { ...snapshot, data: null, errors: [{ message: 'List unavailable' }] };
@@ -222,6 +278,7 @@ test('reports a failed refresh for the affected list until the route loads anoth
 	);
 
 	routeStore.current = {
+		team: variables.team,
 		...readable({
 			...snapshot,
 			variables: { ...variables, filter: { name: 'another filter' } }
@@ -232,6 +289,7 @@ test('reports a failed refresh for the affected list until the route loads anoth
 	expect(document.body.textContent).not.toContain('the repository list could not be refreshed');
 
 	routeStore.current = {
+		team: variables.team,
 		...readable({ ...snapshot, data: null, errors: [{ message: 'Could not load repositories' }] }),
 		fetch: refresh
 	};

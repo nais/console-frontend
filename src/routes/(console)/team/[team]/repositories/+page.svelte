@@ -68,9 +68,27 @@
 		}
 	`);
 
-	let pending = $state(false);
-	let addErrors = $state<{ message: string }[]>([]);
-	let removeErrors = $state<{ message: string }[]>([]);
+	let mutation = $derived.by(() => {
+		const state = $state<{
+			team: string;
+			pending: boolean;
+			addErrors: { message: string }[];
+			removeErrors: { message: string }[];
+			addModalOpen: boolean;
+			repoName: string;
+			inputError: boolean;
+		}>({
+			team: teamSlug,
+			pending: false,
+			addErrors: [],
+			removeErrors: [],
+			addModalOpen: false,
+			repoName: '',
+			inputError: false
+		});
+		return state;
+	});
+	let pending = $derived(mutation.pending);
 	let repositoryChange = $state.raw<{
 		store: typeof Repositories;
 		action: 'added' | 'removed';
@@ -85,14 +103,19 @@
 		return () => clearTimeout(timeout);
 	});
 
-	function startRepositoryChange() {
-		pending = true;
-		addErrors = [];
-		removeErrors = [];
+	function startRepositoryChange(state: typeof mutation) {
+		state.pending = true;
+		state.addErrors = [];
+		state.removeErrors = [];
 		repositoryChange = null;
 	}
 
-	async function refreshAfterChange(action: 'added' | 'removed', repository: string) {
+	async function refreshAfterChange(
+		state: typeof mutation,
+		action: 'added' | 'removed',
+		repository: string
+	) {
+		if (state !== mutation) return;
 		const store = Repositories;
 		const change = { store, action, repository };
 		repositoryChange = { ...change, refresh: 'pending' };
@@ -102,34 +125,35 @@
 				variables: { ...$Repositories.variables! }
 			});
 			if (!result.errors?.length && result.data?.team) {
-				repositoryChange = { ...change, refresh: 'succeeded' };
+				if (state === mutation) repositoryChange = { ...change, refresh: 'succeeded' };
 				return;
 			}
 		} catch (error) {
 			console.error('Unable to refresh team repositories after a change:', error);
 		}
-		repositoryChange = { ...change, refresh: 'failed' };
+		if (state === mutation) repositoryChange = { ...change, refresh: 'failed' };
 	}
 
 	async function removeRepository(team: string, repository: string) {
-		if (pending) return;
-		startRepositoryChange();
+		const state = mutation;
+		if (state.pending || team !== state.team) return;
+		startRepositoryChange(state);
 		try {
 			const result = await removeRepositoryMutation.mutate({ repository, team });
 			if (result.errors?.length) {
-				removeErrors = result.errors;
+				state.removeErrors = result.errors;
 				return;
 			}
 			if (result.data?.removeRepositoryFromTeam?.success !== true) {
-				removeErrors = [{ message: 'The API did not confirm the repository removal.' }];
+				state.removeErrors = [{ message: 'The API did not confirm the repository removal.' }];
 				return;
 			}
-			await refreshAfterChange('removed', repository);
+			await refreshAfterChange(state, 'removed', repository);
 		} catch (error) {
 			console.error('Unable to remove team repository:', error);
-			removeErrors = [{ message: 'Unable to remove the repository. Try again.' }];
+			state.removeErrors = [{ message: 'Unable to remove the repository. Try again.' }];
 		} finally {
-			pending = false;
+			state.pending = false;
 		}
 	}
 
@@ -139,32 +163,33 @@
 	};
 
 	async function handleSubmit() {
-		if (pending) return;
-		if (!validateRepo(repoName)) {
-			inputError = true;
+		const state = mutation;
+		if (state.pending) return;
+		if (!validateRepo(state.repoName)) {
+			state.inputError = true;
 			return;
 		}
-		inputError = false;
-		startRepositoryChange();
-		const repository = repoName;
+		state.inputError = false;
+		startRepositoryChange(state);
+		const repository = state.repoName;
 		try {
-			const result = await addRepositoryMutation.mutate({ repository, team: teamSlug });
+			const result = await addRepositoryMutation.mutate({ repository, team: state.team });
 			if (result.errors?.length) {
-				addErrors = result.errors;
+				state.addErrors = result.errors;
 				return;
 			}
 			if (!result.data?.addRepositoryToTeam?.repository) {
-				addErrors = [{ message: 'The API did not confirm the repository addition.' }];
+				state.addErrors = [{ message: 'The API did not confirm the repository addition.' }];
 				return;
 			}
-			repoName = '';
-			addModalOpen = false;
-			await refreshAfterChange('added', repository);
+			state.repoName = '';
+			state.addModalOpen = false;
+			await refreshAfterChange(state, 'added', repository);
 		} catch (error) {
 			console.error('Unable to add team repository:', error);
-			addErrors = [{ message: 'Unable to add the repository. Try again.' }];
+			state.addErrors = [{ message: 'Unable to add the repository. Try again.' }];
 		} finally {
-			pending = false;
+			state.pending = false;
 		}
 	}
 
@@ -172,7 +197,6 @@
 	let filter = $state(page.url.searchParams.get('filter') ?? '');
 	let after: string = $derived($Repositories.variables?.after ?? '');
 	let before: string = $derived($Repositories.variables?.before ?? '');
-	let addModalOpen = $state(false);
 
 	const changeQuery = (
 		params: {
@@ -188,21 +212,18 @@
 		});
 	};
 
-	let repoName = $state('');
-
-	let inputError = $state(false);
 	const errorMessage = `Invalid input`;
 
 	const onRepositoryNameInput = () => {
-		inputError = false;
-		addErrors = [];
+		mutation.inputError = false;
+		mutation.addErrors = [];
 	};
 </script>
 
 {#if !outcome || outcome.refresh === 'succeeded'}
 	<GraphErrors errors={$Repositories.errors} />
 {/if}
-<GraphErrors errors={removeErrors} />
+<GraphErrors errors={mutation.removeErrors} />
 {#if outcome}
 	<div style="margin-bottom: var(--spacing-layout)">
 		<Alert
@@ -235,9 +256,9 @@
 								size="small"
 								disabled={pending}
 								onclick={() => {
-									addErrors = [];
-									inputError = false;
-									addModalOpen = true;
+									mutation.addErrors = [];
+									mutation.inputError = false;
+									mutation.addModalOpen = true;
 								}}
 								icon={PlusIcon}
 							>
@@ -329,7 +350,7 @@
 	</div>
 
 	<Modal
-		bind:open={addModalOpen}
+		bind:open={mutation.addModalOpen}
 		width="small"
 		header="Add Repository"
 		closeButton={!pending}
@@ -344,15 +365,15 @@
 				handleSubmit();
 			}}
 		>
-			<GraphErrors errors={addErrors} />
+			<GraphErrors errors={mutation.addErrors} />
 			<TextField
 				size="small"
 				type="text"
 				id="repositoryName"
-				bind:value={repoName}
+				bind:value={mutation.repoName}
 				readonly={pending}
 				oninput={onRepositoryNameInput}
-				error={inputError ? errorMessage : undefined}
+				error={mutation.inputError ? errorMessage : undefined}
 			>
 				{#snippet label()}
 					Repository name
@@ -368,7 +389,7 @@
 					type="submit"
 					icon={PlusIcon}
 					aria-label="Add"
-					loading={pending && addModalOpen}
+					loading={pending && mutation.addModalOpen}
 				>
 					Add
 				</Button>
@@ -376,7 +397,7 @@
 					size="small"
 					variant="tertiary"
 					disabled={pending}
-					onclick={() => (addModalOpen = false)}
+					onclick={() => (mutation.addModalOpen = false)}
 				>
 					Cancel
 				</Button>
