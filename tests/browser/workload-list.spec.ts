@@ -18,6 +18,7 @@ for (const operation of ['Applications', 'Jobs']) {
 		});
 
 		const search = page.getByRole('textbox', { name: `Search ${operation.toLowerCase()}` });
+		const clearSearch = page.getByRole('button', { name: 'Clear search' });
 		const rows = page.getByRole('region', { name: operation, exact: true }).getByRole('link');
 		const next = page.getByRole('button', { name: 'Next page' });
 		const previous = page.getByRole('button', { name: 'Previous page' });
@@ -51,14 +52,11 @@ for (const operation of ['Applications', 'Jobs']) {
 
 		await page.goto(`${path}?pageSize=50`);
 		await expectList({}, 'aardvark');
-		const switcher = page.getByRole('button', { name: 'Select team', exact: true });
 		await expect(async () => {
-			await switcher.click({ timeout: 1000 });
-			await expect(switcher).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+			await search.fill('alpha', { timeout: 1000 });
+			await expect(clearSearch).toBeVisible({ timeout: 500 });
 		}).toPass();
-		await page.keyboard.press('Escape');
 
-		await search.fill('alpha');
 		await search.press('Enter');
 		await expectList({ filter: 'alpha' }, 'alpha-prod');
 		expectQuery({ filter: 'alpha' });
@@ -92,7 +90,7 @@ for (const operation of ['Applications', 'Jobs']) {
 		await previous.click();
 		await expectList({ filter: 'alpha', ...dev, before: '51' }, 'alpha-1');
 		expectQuery({ filter: 'alpha', ...dev, before: '51' });
-		await page.getByRole('button', { name: 'Clear search' }).click();
+		await clearSearch.click();
 		await expectList(dev, 'aardvark');
 		expectQuery(dev);
 

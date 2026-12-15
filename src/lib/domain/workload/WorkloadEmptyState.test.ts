@@ -1,8 +1,8 @@
+import { ApplicationsStore, JobsStore } from '$houdini';
 import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { readable } from 'svelte/store';
 import { vi } from 'vitest';
-import { ApplicationsStore, JobsStore } from '$houdini';
 import ApplicationsPage from '../../../routes/(console)/team/[team]/applications/+page.svelte';
 import JobsPage from '../../../routes/(console)/team/[team]/jobs/+page.svelte';
 
@@ -11,7 +11,7 @@ const mockedPage = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), goto: vi.fn() }));
 vi.mock('$houdini', () => ({
 	ApplicationOrderField: { NAME: 'NAME', ISSUES: 'ISSUES' },
 	JobOrderField: { NAME: 'NAME', ISSUES: 'ISSUES' },

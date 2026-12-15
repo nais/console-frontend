@@ -264,14 +264,14 @@ async function serve(request, response) {
 				data: {
 					team: {
 						__typename: 'Team',
-						id: 'test-team',
-						postgreses: { pageInfo },
-						members: { pageInfo },
+						id: variables.team,
+						postgreses: { __typename: 'PostgresConnection', pageInfo },
+						members: { __typename: 'TeamMemberConnection', pageInfo },
 						viewerIsOwner: false,
 						viewerIsMember: true,
 						deletionInProgress: false,
 						lastSuccessfulSync: null,
-						externalResources: { gitHubTeam: null },
+						externalResources: { __typename: 'TeamExternalResources', gitHubTeam: null },
 						purpose: ''
 					}
 				}
@@ -283,7 +283,7 @@ async function serve(request, response) {
 					me: viewer,
 					team: {
 						__typename: 'Team',
-						id: 'test-team',
+						id: variables.team,
 						viewerIsMember: true,
 						environment: {
 							__typename: 'TeamEnvironment',
