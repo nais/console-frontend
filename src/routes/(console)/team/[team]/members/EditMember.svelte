@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { Button, Detail, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
+	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import { graphql, type TeamMemberRole$options } from '$houdini';
-	import { Alert, Detail, Heading, Label, Modal, Select } from '#lib/shadcn/ui/index.js';
 
 	interface Props {
 		open: boolean;
@@ -45,46 +46,72 @@
 		}
 	`);
 
-	let errors: string[] = [];
-	const updateRole = async (e: Event) => {
-		if (!e.target) return;
-		if (!(e.target instanceof HTMLSelectElement)) return;
+	let selectedRole = $state<TeamMemberRole$options>();
+	let saving = $state(false);
+	let errors = $state<{ message: string }[]>([]);
 
-		await alterRole.mutate({
-			input: {
-				teamSlug: team,
-				userEmail: email,
-				role: e.target.value as TeamMemberRole$options
+	async function updateRole(role: TeamMemberRole$options) {
+		if (saving) return;
+		selectedRole = role;
+		saving = true;
+		errors = [];
+		try {
+			const result = await alterRole.mutate({ input: { teamSlug: team, userEmail: email, role } });
+			if (result.errors?.length) {
+				errors = result.errors;
+				return;
 			}
-		});
-		store.fetch({ policy: 'NetworkOnly' });
-		onupdated?.();
+			if (result.data?.setTeamMemberRole?.member?.role !== role) {
+				errors = [{ message: 'The API did not confirm the role change.' }];
+				return;
+			}
+		} catch (error) {
+			console.error('Unable to change member role:', error);
+			errors = [{ message: 'Unable to change the member role. Try again.' }];
+			return;
+		} finally {
+			saving = false;
+		}
 		open = false;
-	};
+		onupdated?.();
+	}
+
+	function changeRole(event: Event & { currentTarget: HTMLSelectElement }) {
+		const role = event.currentTarget.value;
+		if (role === 'OWNER' || role === 'MEMBER') void updateRole(role);
+	}
+
+	let role = $derived(selectedRole ?? $store.data?.team.member.role);
 </script>
 
-<Modal bind:open onclose={() => onclosed?.()}>
-	{#snippet header()}
-		<Heading>Edit Member</Heading>
-	{/snippet}
+{#snippet footer()}
+	<Button loading={saving} onclick={() => selectedRole && updateRole(selectedRole)}>
+		{saving ? 'Saving role' : 'Retry role change'}
+	</Button>
+{/snippet}
 
+<Modal
+	bind:open
+	header="Edit Member"
+	footer={saving || errors.length ? footer : undefined}
+	onBeforeClose={() => !saving}
+	onclose={() => onclosed?.()}
+>
 	{#if $store.data}
 		{const member = $derived($store.data.team.member)}
 
-		{#each errors as error (error)}
-			<Alert variant="error">{error}</Alert>
-		{/each}
+		<GraphErrors {errors} />
 
 		<div class="wrapper">
 			<Label>Name</Label>
 			<p>{member.user.name}</p>
 
-			<Select label="Role" style="width:150px" value={member.role} onchange={updateRole}>
+			<Select label="Role" style="width:150px" value={role} onchange={changeRole} disabled={saving}>
 				<option value="OWNER">Owner</option>
 				<option value="MEMBER">Member</option>
 			</Select>
 			<Detail style="margin-top: var(--nais-space-8); color: var(--muted-foreground)">
-				{#if member.role === 'OWNER'}
+				{#if role === 'OWNER'}
 					Full access including member administration
 				{:else}
 					Can modify resources and view secrets
