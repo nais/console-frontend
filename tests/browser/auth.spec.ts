@@ -40,8 +40,8 @@ async function navigationLink(page: Page, destination: string, preload = false) 
 	return page.locator('#auth-navigation');
 }
 
-async function hydrated(page: Page) {
-	const switcher = page.getByRole('button', { name: 'Select team', exact: true });
+async function hydrated(page: Page, teamSwitcherName = 'Select team') {
+	const switcher = page.getByRole('button', { name: teamSwitcherName, exact: true });
 	await expect(async () => {
 		await switcher.click({ timeout: 1000 });
 		await expect(switcher).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
@@ -77,6 +77,121 @@ test('team membership activity links the affected team in tenant activity but no
 	const entry = page.getByText('member@example.com added to team');
 	await expect(entry).toBeVisible();
 	await expect(entry.getByRole('link', { name: 'team-alpha', exact: true })).toHaveCount(0);
+});
+
+test('adding a member supports keyboard suggestions and native submission of an unlisted address', async ({
+	page,
+	auth
+}) => {
+	await page.setViewportSize({ width: 375, height: 740 });
+	await auth.session('valid-admin');
+	const team = { __typename: 'Team', id: 'test', slug: 'test' };
+	const user = {
+		__typename: 'User',
+		id: 'new-member',
+		email: 'new@example.com',
+		name: 'New Member'
+	};
+	const suggested = {
+		__typename: 'User',
+		id: 'visible-member',
+		email: `${'long'.repeat(14)}@example.com`,
+		name: `Visible Example ${'long'.repeat(24)}`
+	};
+	const suggestions = [
+		suggested,
+		...Array.from({ length: 9 }, (_, i) => ({
+			...suggested,
+			id: `visible-member-${i}`,
+			email: `visible${i}@example.com`,
+			name: `Visible Result ${i}`
+		}))
+	];
+	const member = { __typename: 'TeamMember', user, role: 'MEMBER' };
+	const writes: unknown[] = [];
+	await page.route('**/graphql', async (route) => {
+		const payload = route.request().postDataJSON();
+		switch (payload?.operationName) {
+			case 'AddMemberSuggestions':
+				return route.fulfill({
+					json: {
+						data: {
+							users: {
+								__typename: 'UserConnection',
+								edges: suggestions.map((node) => ({ __typename: 'UserEdge', node }))
+							}
+						}
+					}
+				});
+			case 'AddMemberUser':
+				return route.fulfill({ json: { data: { user: { ...user, source: 'TENANT' } } } });
+			case 'CreateMemberMutation':
+				writes.push(payload.variables.input);
+				return route.fulfill({
+					json: { data: { addTeamMember: { member: { ...member, team } } } }
+				});
+			default:
+				return route.fallback();
+		}
+	});
+
+	await page.goto('/team/test/members');
+	await hydrated(page, 'test');
+	await page.getByRole('button', { name: 'Add member' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add Member to test' });
+	const add = dialog.getByRole('button', { name: 'Add member' });
+	const email = dialog.getByLabel('Email', { exact: true });
+	await email.evaluate((input) => {
+		let attempts = 0;
+		input.addEventListener('invalid', () => input.setAttribute('data-invalid', String(++attempts)));
+	});
+	await email.fill('ab');
+	await add.click();
+	await expect(email).toHaveAttribute('data-invalid', '1');
+	await email.press('Enter');
+	await expect(email).toHaveAttribute('data-invalid', '2');
+
+	const dialogHeight = () => dialog.evaluate((element) => element.getBoundingClientRect().height);
+	const initialHeight = await dialogHeight();
+	await email.fill('Visible');
+	const suggestion = dialog.getByRole('button', { name: /Visible Example/ });
+	await expect(suggestion).toBeInViewport();
+	expect(Math.abs((await dialogHeight()) - initialHeight)).toBeLessThan(1);
+	const list = dialog.getByRole('list', { name: 'User suggestions' });
+	const overlay = dialog.getByRole('group', { name: 'Directory search' });
+	expect(await overlay.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+		true
+	);
+	expect(await suggestion.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
+		true
+	);
+	expect(
+		await dialog.evaluate(
+			(element) =>
+				element.scrollWidth <= element.clientWidth &&
+				document.documentElement.scrollWidth <= document.documentElement.clientWidth
+		)
+	).toBe(true);
+	await email.press('Tab');
+	await expect(suggestion).toBeFocused();
+	await suggestion.press('Enter');
+	await expect(email).toHaveValue(suggested.email);
+	await expect(email).toBeFocused();
+	await expect(list).toHaveCount(0);
+
+	await email.fill('Visible again');
+	await expect(suggestion).toBeVisible();
+	await suggestion.press('Escape');
+	await expect(list).toHaveCount(0);
+	await expect(email).toBeFocused();
+	await email.press('Tab');
+	await expect(dialog.getByLabel('Role')).toBeFocused();
+
+	await email.fill(user.email);
+	await email.press('Enter');
+
+	await expect(dialog).toBeHidden();
+	expect(writes).toEqual([{ role: 'MEMBER', teamSlug: team.slug, userEmail: user.email }]);
 });
 
 test('revealed secret values keep line breaks when viewed, copied and edited', async ({

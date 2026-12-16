@@ -1,6 +1,7 @@
 .DS_Store
 .sisyphus
 .agent-shell/
+/.console-review/
 *.BAK
 node_modules
 .pnpm-store/

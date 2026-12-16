@@ -367,14 +367,30 @@ async function serve(request, response) {
 				}
 			});
 			return;
-		case 'ActivityLog':
+		case 'Members':
 			json(response, {
 				data: {
 					team: {
 						__typename: 'Team',
 						id: variables.team,
 						slug: variables.team,
-						activityLog: memberActivityLog(variables)
+						members: memberships
+					}
+				}
+			});
+			return;
+		case 'TeamActivityCard':
+		case 'ActivityLog':
+			json(response, {
+				data: {
+					team: {
+						__typename: 'Team',
+						id: variables.team ?? variables.teamSlug,
+						slug: variables.team ?? variables.teamSlug,
+						activityLog: memberActivityLog({
+							...variables,
+							team: variables.team ?? variables.teamSlug
+						})
 					}
 				}
 			});

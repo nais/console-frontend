@@ -1,0 +1,20 @@
+query AddMemberMembership($team: Slug!, $first: Int!, $after: Cursor) {
+	team(slug: $team) {
+		slug
+		members(first: $first, after: $after) {
+			edges {
+				node {
+					user {
+						id
+					}
+				}
+			}
+			pageInfo {
+				totalCount
+				hasNextPage
+				hasPreviousPage
+				endCursor
+			}
+		}
+	}
+}
