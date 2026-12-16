@@ -5,7 +5,7 @@ import { buildSchema, graphql, GraphQLError, GraphQLSchema } from 'graphql';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { flushSync, mount, unmount } from 'svelte';
-import { fromStore, readable, writable } from 'svelte/store';
+import { fromStore, writable } from 'svelte/store';
 import type { PageData } from './$types';
 import { load } from './+page';
 import SettingsPage from './+page.svelte';
@@ -15,6 +15,7 @@ vi.mock('$app/environment', () => ({ browser: true, building: false }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: () => '/team/example/repositories' }));
 vi.mock('$app/state', () => ({ page: { data: {} } }));
+vi.mock('#lib/domain/activity/TeamActivityCard.svelte', () => ({ default: vi.fn() }));
 vi.mock('$houdini', async (importOriginal) => {
 	const houdini = await importOriginal<typeof import('$houdini')>();
 	const stores = {
@@ -29,9 +30,6 @@ vi.mock('$houdini', async (importOriginal) => {
 		...houdini,
 		graphql: (document: string) => {
 			const name = /^\s*(?:query|mutation)\s+(\w+)/.exec(document)?.[1];
-			if (name === 'TeamActivityCard') {
-				return { ...readable({ data: null, fetching: false }), fetch: vi.fn() };
-			}
 			if (name && Object.hasOwn(stores, name)) return new stores[name as keyof typeof stores]();
 			throw new Error(`Unexpected operation: ${name}`);
 		}
