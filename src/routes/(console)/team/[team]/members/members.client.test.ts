@@ -29,6 +29,7 @@ vi.mock('$app/state', () => ({
 	page: { url: new URL('https://console.test/team/example/members') }
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('#lib/domain/activity/TeamActivityCard.svelte', () => ({ default: vi.fn() }));
 vi.mock('$houdini', async () => ({
 	...(await import('$houdini/graphql/enums')),
 	AddMemberMembershipStore: class {
