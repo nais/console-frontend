@@ -1,32 +1,28 @@
 <script lang="ts">
+	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
+	import { localizeLayerChart } from '#lib/chart/util.js';
+	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
+	import { loginHref } from '#lib/loginReturn.js';
+	import {
+		loadReconcilerStatus,
+		reconcilerStatusOwner,
+		reconcilerWarningContext,
+		type ReconcilerStatusLoad
+	} from '#lib/reconcilerStatus.js';
+	import { Alert, BodyShort, Button, Heading, Loader } from '#lib/shadcn/ui/index.js';
+	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
+	import ProgressBar from '#lib/ui/ProgressBar.svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page, updated } from '$app/state';
 	import { graphql, TeamSwitcherSearchStore } from '$houdini';
-	import { isAuthenticated, isUnauthenticated } from '#lib/authentication.js';
-	import { localizeLayerChart } from '#lib/chart/util.js';
-	import { loginHref } from '#lib/loginReturn.js';
-	import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
-	import { hasReconcilerErrors, loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import ProgressBar from '#lib/ui/ProgressBar.svelte';
-	import { Alert, BodyShort, Button, Heading, Loader } from '#lib/shadcn/ui/index.js';
-	import { ArrowCirclepathIcon } from '#lib/icons/index.js';
-	import { onMount } from 'svelte';
-	import type { LayoutProps } from './$types';
+	import { onMount, setContext, untrack } from 'svelte';
 	import Naisdevice, { isNaisdevice } from '../Naisdevice.svelte';
+	import type { LayoutProps } from './$types';
 	import PageHeader from './PageHeader.svelte';
 
 	let { data, children }: LayoutProps = $props();
-	let { UserInfo, AdminReconcilerStatus } = $derived(data);
-	let reconcilerRefreshResult = $state.raw<{
-		load: LayoutProps['data'];
-		error: string | null;
-	} | null>(null);
-	let reconcilerStatusError = $derived(
-		reconcilerRefreshResult?.load === data
-			? reconcilerRefreshResult.error
-			: data.reconcilerStatusError
-	);
+	let { UserInfo } = $derived(data);
+	const reconcilerPollInterval = 30_000;
 	const loginRedirect = $derived(
 		!$isAuthenticated || isUnauthenticated($UserInfo.errors) ? loginHref(page.url) : null
 	);
@@ -38,7 +34,45 @@
 	});
 
 	let user = $derived($UserInfo.data?.me?.__typename === 'User' ? $UserInfo.data.me : undefined);
-	let reconcilerErrors = $derived(hasReconcilerErrors($AdminReconcilerStatus?.data));
+	const statusOwner = $derived(
+		!loginRedirect && user?.isAdmin && user.id
+			? reconcilerStatusOwner(data.tenantName, user.id)
+			: null
+	);
+	type LayoutStatus = ReconcilerStatusLoad & { load: ReconcilerStatusLoad };
+	function adoptStatus(
+		owner: string | null,
+		load: ReconcilerStatusLoad,
+		previous?: LayoutStatus
+	): LayoutStatus {
+		const incoming =
+			owner !== null && load.owner === owner && previous?.load !== load ? load : null;
+		const retained = owner !== null && previous?.owner === owner ? previous.confirmed : null;
+		const confirmed = incoming?.confirmed ?? null;
+		return {
+			owner,
+			load,
+			confirmed:
+				retained && (!confirmed || retained.startedAt >= confirmed.startedAt)
+					? retained
+					: confirmed,
+			error: incoming?.error ?? null
+		};
+	}
+
+	let status = $state.raw(untrack(() => adoptStatus(statusOwner, data.reconcilerStatus)));
+	$effect.pre(() => {
+		const owner = statusOwner;
+		const load = data.reconcilerStatus;
+		untrack(() => {
+			if (status.owner !== owner || status.load !== load) status = adoptStatus(owner, load, status);
+		});
+	});
+
+	const reconcilerErrors = $derived(
+		status.owner === statusOwner && (status.confirmed?.hasErrors ?? false)
+	);
+	setContext(reconcilerWarningContext, () => reconcilerErrors);
 
 	async function searchTeams(query: string, after?: string | null) {
 		const store = new TeamSwitcherSearchStore();
@@ -55,32 +89,51 @@
 		};
 	}
 
-	onMount(() => {
-		if (!AdminReconcilerStatus) return;
+	$effect(() => {
+		if (!statusOwner) return;
+		let destroyed = false;
 		let refreshing = false;
-		const interval = setInterval(async () => {
-			const load = data;
-			const store = load.AdminReconcilerStatus;
-			if (!user?.isAdmin || !store || refreshing) return;
+		let interval = setInterval(refresh, reconcilerPollInterval);
+
+		async function refresh(onReturn = false) {
+			const started = status;
+			const isCurrent = () =>
+				!destroyed &&
+				statusOwner !== null &&
+				started.owner === statusOwner &&
+				started.load === data.reconcilerStatus &&
+				started === status;
+			if (!isCurrent() || document.hidden || refreshing) return;
+			if (onReturn) {
+				const checkedAt = started.confirmed?.checkedAt;
+				if (checkedAt != null && Date.now() - checkedAt < reconcilerPollInterval) return;
+				clearInterval(interval);
+				interval = setInterval(refresh, reconcilerPollInterval);
+			}
+
 			refreshing = true;
 			try {
-				await store.fetch({ policy: 'NetworkOnly' });
-				if (data !== load) return;
-				await loadRemainingReconcilerPages(store);
-				if (data !== load) return;
-				reconcilerRefreshResult = { load, error: null };
+				const confirmed = await loadReconcilerStatus({ isCurrent });
+				if (confirmed && isCurrent()) status = { ...started, confirmed, error: null };
 			} catch (error) {
-				if (data !== load) return;
+				if (!isCurrent()) return;
 				console.error('Unable to refresh reconciler status:', error);
-				reconcilerRefreshResult = {
-					load,
+				status = {
+					...started,
 					error: 'Unable to refresh reconciler status. Try refreshing the page.'
 				};
 			} finally {
 				refreshing = false;
 			}
-		}, 30_000);
-		return () => clearInterval(interval);
+		}
+
+		const onVisibilityChange = () => void refresh(true);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+		return () => {
+			destroyed = true;
+			clearInterval(interval);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+		};
 	});
 
 	const refreshCookie = graphql(`
@@ -183,10 +236,9 @@
 	</div>
 
 	{#if user?.isAdmin}
-		{#if reconcilerStatusError}
-			<Alert variant="error">{reconcilerStatusError}</Alert>
+		{#if status.owner === statusOwner && status.error}
+			<Alert variant="error">{status.error}</Alert>
 		{/if}
-		<GraphErrors errors={$AdminReconcilerStatus?.errors} />
 	{/if}
 
 	<svelte:boundary onerror={(e) => console.error('Page render error:', e)}>

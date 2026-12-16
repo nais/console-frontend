@@ -1,6 +1,4 @@
-import { render } from 'svelte/server';
-import { get, readable, type Readable } from 'svelte/store';
-import { vi } from 'vitest';
+import { favorites } from '#lib/stores/favorites.svelte.js';
 import {
 	HomeActivityStore,
 	HomeAttentionStore,
@@ -8,8 +6,10 @@ import {
 	UserInfoStore,
 	UserTeamsStore
 } from '$houdini';
+import { render } from 'svelte/server';
+import { get, readable, type Readable } from 'svelte/store';
+import { vi } from 'vitest';
 import type { PageProps } from './$types';
-import { favorites } from '#lib/stores/favorites.svelte.js';
 import HomePage from './+page.svelte';
 
 vi.mock('$app/env', () => ({ browser: false, dev: false }));
@@ -60,8 +60,7 @@ function pageData({
 		tenantName: 'test',
 		legacyDeployDisabled: false,
 		isAdmin: false,
-		AdminReconcilerStatus: null,
-		reconcilerStatusError: null,
+		reconcilerStatus: { owner: null, confirmed: null, error: null },
 		githubOrganization: 'test',
 		theme: 'light',
 		holidaySeason,

@@ -1,9 +1,4 @@
-import {
-	AdminReconcilerStatusStore,
-	UserInfoStore,
-	load_AdminReconcilerStatus,
-	load_UserInfo
-} from '$houdini';
+import { UserInfoStore, load_UserInfo } from '$houdini';
 import { get, readable } from 'svelte/store';
 import { vi } from 'vitest';
 import { load } from './+layout.js';
@@ -12,26 +7,35 @@ vi.mock('$app/env', () => ({ browser: false, dev: false }));
 vi.mock('$app/environment', () => ({ browser: false, building: false }));
 vi.mock('$houdini', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$houdini')>()),
-	load_UserInfo: vi.fn(),
-	load_AdminReconcilerStatus: vi.fn()
+	load_UserInfo: vi.fn()
 }));
-
-const event = {
-	data: null,
-	url: new URL('http://localhost/'),
-	fetch: globalThis.fetch
-} as Parameters<typeof load>[0];
-
-beforeEach(() => {
-	vi.clearAllMocks();
-});
 
 function userInfo(isAdmin: boolean, typename = 'User') {
 	const store = new UserInfoStore();
 	return Object.assign(
 		store,
-		readable({ ...get(store), data: { me: { __typename: typename, isAdmin } } })
+		readable({ ...get(store), data: { me: { __typename: typename, id: 'alice', isAdmin } } })
 	);
+}
+
+function layoutEvent(fetch = vi.fn<typeof globalThis.fetch>()) {
+	type LoadEvent = Parameters<typeof load>[0];
+	const event: Pick<LoadEvent, 'data' | 'url' | 'parent' | 'fetch'> = {
+		data: null,
+		url: new URL('http://localhost/'),
+		parent: async () => ({
+			tenantName: 'test',
+			githubOrganization: 'test',
+			meta: {},
+			legacyDeployDisabled: false,
+			holidaySeason: false,
+			holidayThemeDisabled: false,
+			theme: 'light',
+			userAgent: ''
+		}),
+		fetch
+	};
+	return event as LoadEvent;
 }
 
 test.each([
@@ -39,40 +43,30 @@ test.each([
 	[true, 'ServiceAccount']
 ])('does not request reconciler status for %s / %s', async (isAdmin, typename) => {
 	vi.mocked(load_UserInfo).mockResolvedValue({ UserInfo: userInfo(isAdmin, typename) });
+	const event = layoutEvent();
 
 	const result = await load(event);
 
-	expect(load_AdminReconcilerStatus).not.toHaveBeenCalled();
-	expect(result.AdminReconcilerStatus).toBeNull();
-	expect(result.reconcilerStatusError).toBeNull();
+	expect(event.fetch).not.toHaveBeenCalled();
+	expect(result.reconcilerStatus).toEqual({ owner: null, confirmed: null, error: null });
 });
 
-test('loads reconciler status for administrators during the root load', async () => {
-	const store = new AdminReconcilerStatusStore();
+test('confirms admin status with one request through the route fetch', async () => {
 	vi.mocked(load_UserInfo).mockResolvedValue({ UserInfo: userInfo(true) });
-	vi.mocked(load_AdminReconcilerStatus).mockResolvedValue({ AdminReconcilerStatus: store });
+	const event = layoutEvent(
+		vi.fn().mockResolvedValue(
+			Response.json({
+				data: { reconcilers: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } }
+			})
+		)
+	);
 
 	const result = await load(event);
 
-	expect(load_AdminReconcilerStatus).toHaveBeenCalledExactlyOnceWith({ event, blocking: true });
-	expect(result.AdminReconcilerStatus).toBe(store);
-	expect(result.isAdmin).toBe(true);
-});
-
-test('reports an unavailable status without failing the entire page', async () => {
-	const error = new Error('Connection failed');
-	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-	vi.mocked(load_UserInfo).mockResolvedValue({ UserInfo: userInfo(true) });
-	vi.mocked(load_AdminReconcilerStatus).mockRejectedValue(error);
-
-	try {
-		const result = await load(event);
-		expect(result.reconcilerStatusError).toBe(
-			'Unable to load reconciler status. Try refreshing the page.'
-		);
-		expect(result.AdminReconcilerStatus).toBeInstanceOf(AdminReconcilerStatusStore);
-		expect(log).toHaveBeenCalledWith('Unable to load reconciler status:', error);
-	} finally {
-		log.mockRestore();
-	}
+	expect(event.fetch).toHaveBeenCalledTimes(1);
+	expect(result.reconcilerStatus).toEqual({
+		owner: '["test","alice"]',
+		confirmed: { hasErrors: false, startedAt: expect.any(Number), checkedAt: expect.any(Number) },
+		error: null
+	});
 });
