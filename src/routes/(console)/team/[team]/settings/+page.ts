@@ -1,5 +1,5 @@
-import { load_TeamSettings } from '$houdini';
 import { addPageMeta } from '#lib/utils/pageMeta.js';
+import { load_TeamSettings } from '$houdini';
 
 export async function load(event) {
 	const parent = await event.parent();

@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-	import { Alert, Button, TextField } from '#lib/shadcn/ui/index.js';
 	import { PencilIcon } from '#lib/icons/index.js';
+	import { Alert, Button, TextField } from '#lib/shadcn/ui/index.js';
 	import { onDestroy } from 'svelte';
 
 	interface Props {

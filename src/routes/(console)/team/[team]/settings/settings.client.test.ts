@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { flushSync, mount, unmount } from 'svelte';
 import { fromStore, readable, writable } from 'svelte/store';
+import type { PageData } from './$types';
 import { load } from './+page';
 import SettingsPage from './+page.svelte';
-import type { PageData } from './$types';
 
 vi.mock('$app/env', () => ({ browser: true, dev: false }));
 vi.mock('$app/environment', () => ({ browser: true, building: false }));

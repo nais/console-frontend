@@ -1,18 +1,13 @@
 <script lang="ts">
-	import { browser } from '$app/env';
-	import { resolve } from '$app/paths';
-	import {
-		ActivityLogActivityType,
-		graphql,
-		type GetTeamDeleteKey$input,
-		type GetTeamDeleteKey$result
-	} from '$houdini';
 	import { docURL } from '#lib/doc.js';
 	import TeamActivityCard from '#lib/domain/activity/TeamActivityCard.svelte';
-	import ExternalLink from '#lib/ui/ExternalLink.svelte';
-	import GraphErrors from '#lib/ui/GraphErrors.svelte';
-	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
-	import Time from '#lib/ui/Time.svelte';
+	import {
+		ArrowsCirclepathIcon,
+		EyeIcon,
+		EyeSlashIcon,
+		TokenIcon,
+		TrashIcon
+	} from '#lib/icons/index.js';
 	import {
 		Alert,
 		BodyLong,
@@ -24,13 +19,18 @@
 		Modal,
 		TextField
 	} from '#lib/shadcn/ui/index.js';
+	import ExternalLink from '#lib/ui/ExternalLink.svelte';
+	import GraphErrors from '#lib/ui/GraphErrors.svelte';
+	import SurfaceCard from '#lib/ui/SurfaceCard.svelte';
+	import Time from '#lib/ui/Time.svelte';
+	import { browser } from '$app/env';
+	import { resolve } from '$app/paths';
 	import {
-		ArrowsCirclepathIcon,
-		EyeIcon,
-		EyeSlashIcon,
-		TokenIcon,
-		TrashIcon
-	} from '#lib/icons/index.js';
+		ActivityLogActivityType,
+		graphql,
+		type GetTeamDeleteKey$input,
+		type GetTeamDeleteKey$result
+	} from '$houdini';
 	import type { GraphQLError, QueryResult } from 'houdini/runtime';
 	import { DataSource } from 'houdini/runtime/types';
 	import { onDestroy } from 'svelte';
