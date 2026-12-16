@@ -1,59 +1,100 @@
+<script module lang="ts">
+	export type SaveTextResult = { ok: true } | { ok: false; messages?: string[] };
+</script>
+
 <script lang="ts">
-	import { Button, TextField } from '#lib/shadcn/ui/index.js';
+	import { Alert, Button, TextField } from '#lib/shadcn/ui/index.js';
 	import { PencilIcon } from '#lib/icons/index.js';
+	import { onDestroy } from 'svelte';
 
 	interface Props {
+		label: string;
 		text: string;
 		isMember: boolean;
 		variant?: 'textfield' | 'textarea';
-		onsave?: (text: string) => void;
+		editing?: boolean;
+		onsave: (text: string) => Promise<SaveTextResult>;
 	}
 
-	let { text, variant = 'textarea', isMember, onsave }: Props = $props();
+	let {
+		label,
+		text,
+		variant = 'textarea',
+		isMember,
+		editing = $bindable(false),
+		onsave
+	}: Props = $props();
 
-	let edit = $state(false);
 	let newText = $state('');
-
-	$effect.pre(() => {
-		if (edit) {
-			newText = text;
-		}
-	});
-
+	let saving = $state(false);
+	let saveErrors = $state<string[]>([]);
 	let height: number | undefined = $state(undefined);
+	let destroyed = false;
+	onDestroy(() => (destroyed = true));
 
-	const reset = () => {
+	function startEditing() {
 		newText = text;
-		edit = false;
-	};
+		saveErrors = [];
+		editing = true;
+	}
 
-	const save = () => {
-		onsave?.(newText);
-		edit = false;
-	};
+	async function save() {
+		if (saving || !isMember) return;
+		saving = true;
+		saveErrors = [];
+		const fallback = ['Could not save. Try again.'];
+		try {
+			const result = await onsave(newText);
+			if (result.ok) {
+				if (!destroyed) editing = false;
+			} else {
+				saveErrors = result.messages ?? fallback;
+			}
+		} catch {
+			saveErrors = fallback;
+		} finally {
+			saving = false;
+		}
+	}
 </script>
 
-{#if edit}
-	<div style:height={height + 'px'} class:hidden={!edit}>
-		{#if variant === 'textfield'}
-			<TextField label="" size="small" bind:value={newText} hideLabel={true} />
-		{:else}
-			<textarea class="edit-textarea" bind:value={newText}></textarea>
+{#if editing}
+	<div class="editor">
+		<div style:height={height + 'px'}>
+			{#if variant === 'textfield'}
+				<TextField {label} size="small" bind:value={newText} hideLabel={true} readonly={saving} />
+			{:else}
+				<textarea class="edit-textarea" aria-label={label} bind:value={newText} readonly={saving}
+				></textarea>
+			{/if}
+			<Button onclick={save} size="xsmall" disabled={!isMember} loading={saving}>Save</Button>
+			<Button
+				onclick={() => (editing = false)}
+				size="xsmall"
+				variant="secondary-neutral"
+				disabled={saving}
+			>
+				Cancel
+			</Button>
+		</div>
+		{#if saveErrors.length}
+			<Alert variant="error" size="small">
+				{#each saveErrors as message (message)}
+					<p>{message}</p>
+				{/each}
+			</Alert>
 		{/if}
-		<Button onclick={save} size="xsmall" disabled={!isMember}>Save</Button>
-		<Button onclick={reset} size="xsmall" variant="secondary-neutral">Cancel</Button>
 	</div>
 {:else if height !== undefined}
-	<div bind:clientHeight={height} class:hidden={edit}>
+	<div bind:clientHeight={height}>
 		<span class:tall={variant == 'textarea'}>{text}</span>
 		{#if isMember}
 			<Button
-				onclick={() => {
-					edit = true;
-				}}
+				onclick={startEditing}
 				size="xsmall"
 				variant="tertiary"
 				icon={PencilIcon}
+				aria-label="Edit {label}"
 			/>
 		{/if}
 	</div>
@@ -72,6 +113,11 @@
 		gap: var(--nais-space-8);
 	}
 
+	.editor {
+		flex-direction: column;
+		align-items: start;
+	}
+
 	textarea {
 		height: 100%;
 		padding: var(--nais-space-6) var(--nais-space-10);
@@ -82,10 +128,6 @@
 		font: inherit;
 		font-size: var(--sh-font-size-sm);
 		box-sizing: border-box;
-	}
-
-	.hidden {
-		display: none;
 	}
 
 	span {
