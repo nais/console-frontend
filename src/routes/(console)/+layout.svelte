@@ -53,7 +53,7 @@
 			owner,
 			load,
 			confirmed:
-				retained && (!confirmed || retained.checkedAt >= confirmed.checkedAt)
+				retained && (!confirmed || retained.startedAt >= confirmed.startedAt)
 					? retained
 					: confirmed,
 			error: incoming?.error ?? null

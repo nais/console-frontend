@@ -66,7 +66,7 @@ test('confirms admin status with one request through the route fetch', async () 
 	expect(event.fetch).toHaveBeenCalledTimes(1);
 	expect(result.reconcilerStatus).toEqual({
 		owner: '["test","alice"]',
-		confirmed: { hasErrors: false, checkedAt: expect.any(Number) },
+		confirmed: { hasErrors: false, startedAt: expect.any(Number), checkedAt: expect.any(Number) },
 		error: null
 	});
 });

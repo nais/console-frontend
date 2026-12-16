@@ -4,6 +4,7 @@ import { DataSource } from 'houdini/runtime/types';
 
 export interface ConfirmedReconcilerStatus {
 	hasErrors: boolean;
+	startedAt: number;
 	checkedAt: number;
 }
 
@@ -57,6 +58,7 @@ export async function loadReconcilerStatus({
 	event?: LoadEvent;
 	isCurrent?: () => boolean;
 } = {}): Promise<ConfirmedReconcilerStatus | null> {
+	const startedAt = Date.now();
 	const store = new AdminReconcilerStatusStore();
 	store.setup(false);
 	const unsubscribe = store.subscribe(() => {});
@@ -78,7 +80,7 @@ export async function loadReconcilerStatus({
 			if (after !== null && (!cursor || cursors.has(cursor))) {
 				throw new Error('Reconciler status pagination did not advance');
 			}
-			if (!page.nextCursor) return { hasErrors, checkedAt: Date.now() };
+			if (!page.nextCursor) return { hasErrors, startedAt, checkedAt: Date.now() };
 			after = page.nextCursor;
 			cursors.add(after);
 		}

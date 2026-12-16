@@ -127,7 +127,7 @@ function data(
 		UserInfo,
 		reconcilerStatus: {
 			owner: isAdmin ? reconcilerStatusOwner(tenantName, id) : null,
-			confirmed: isAdmin ? { hasErrors, checkedAt: Date.now() } : null,
+			confirmed: isAdmin ? { hasErrors, startedAt: Date.now(), checkedAt: Date.now() } : null,
 			error: null
 		},
 		isAdmin,
@@ -439,13 +439,39 @@ it('keeps the polling guard local to the current identity', async () => {
 	expect(warnings()).toEqual(['/admin', '/admin/reconcilers']);
 });
 
-it('does not let an older preload or an obsolete poll replace newer confirmation', async () => {
+it('keeps newer polling confirmation when an older preload finishes later', async () => {
+	const initial = data();
+	const current = renderLayout(initial);
+	const lastPage = Promise.withResolvers<Response>();
+	const routeFetch = vi
+		.fn<typeof fetch>()
+		.mockResolvedValueOnce(status(0, true))
+		.mockReturnValueOnce(lastPage.promise);
+	vi.mocked(load_UserInfo).mockResolvedValue({ UserInfo: initial.UserInfo });
+	type LoadEvent = Parameters<typeof load>[0];
+	const event: Pick<LoadEvent, 'fetch' | 'parent'> = {
+		fetch: routeFetch,
+		parent: async () => initial
+	};
+	const preload = load(event as LoadEvent);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(routeFetch).toHaveBeenCalledTimes(2);
+
+	network.mockResolvedValueOnce(status(1));
+	await vi.advanceTimersByTimeAsync(30_001);
+	expect(warnings()).toEqual(['/admin', '/admin/reconcilers']);
+
+	lastPage.resolve(status(0, false, 'last'));
+	const preloaded = await preload;
+	expect(preloaded.reconcilerStatus.confirmed?.hasErrors).toBe(false);
+	flushSync(() => current.set({ ...initial, ...preloaded }));
+	expect(warnings()).toEqual(['/admin', '/admin/reconcilers']);
+});
+
+it('does not let an obsolete poll replace newer confirmation', async () => {
 	const initial = data({ hasErrors: true });
-	const preload = data({ hasErrors: true });
 	const current = renderLayout(initial);
 	await vi.advanceTimersByTimeAsync(30_000);
-	expect(warnings()).toEqual([]);
-	flushSync(() => current.set(preload));
 	expect(warnings()).toEqual([]);
 
 	const pending = Promise.withResolvers<Response>();
