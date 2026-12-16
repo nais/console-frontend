@@ -40,6 +40,20 @@ test('reads all pages and starts the next round at 25 again', async () => {
 	]);
 });
 
+test('confirms status when the final page is empty and has no cursor', async () => {
+	const network = vi
+		.fn<typeof fetch>()
+		.mockResolvedValueOnce(page(25, true))
+		.mockResolvedValueOnce(
+			Response.json({
+				data: { reconcilers: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } }
+			})
+		);
+
+	await expect(loadPages(network)).resolves.toMatchObject({ hasErrors: false });
+	expect(network).toHaveBeenCalledTimes(2);
+});
+
 test('rejects pagination that returns a cursor already seen in the current round', async () => {
 	const network = vi
 		.fn<typeof fetch>()

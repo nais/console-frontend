@@ -48,7 +48,7 @@ function readPage(result: StatusResult) {
 		if (!Number.isInteger(count) || count < 0) throw new Error('Invalid reconciler error count');
 		hasErrors ||= count > 0;
 	}
-	return { hasErrors, endCursor, nextCursor: hasNextPage ? endCursor : null };
+	return { hasErrors, nextCursor: hasNextPage ? endCursor : null };
 }
 
 export async function loadReconcilerStatus({
@@ -76,11 +76,10 @@ export async function loadReconcilerStatus({
 			if (!isCurrent()) return null;
 			const page = readPage(result);
 			hasErrors ||= page.hasErrors;
-			const cursor = page.endCursor;
-			if (after !== null && (!cursor || cursors.has(cursor))) {
+			if (!page.nextCursor) return { hasErrors, startedAt, checkedAt: Date.now() };
+			if (cursors.has(page.nextCursor)) {
 				throw new Error('Reconciler status pagination did not advance');
 			}
-			if (!page.nextCursor) return { hasErrors, startedAt, checkedAt: Date.now() };
 			after = page.nextCursor;
 			cursors.add(after);
 		}
