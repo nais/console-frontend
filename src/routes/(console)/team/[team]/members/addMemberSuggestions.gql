@@ -1,0 +1,11 @@
+query AddMemberSuggestions($query: String!) {
+	users(first: 10, filter: { query: $query, sources: [TENANT] }) {
+		edges {
+			node {
+				id
+				name
+				email
+			}
+		}
+	}
+}

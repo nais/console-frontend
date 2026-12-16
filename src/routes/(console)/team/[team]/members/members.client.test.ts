@@ -4,9 +4,15 @@ import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { fromStore, readable, writable } from 'svelte/store';
 import MembersPage from './+page.svelte';
 
-const { mutate, navigating } = vi.hoisted(() => ({
+const { mutate, lookup, search, fetchMembership, navigating } = vi.hoisted(() => ({
 	mutate: vi.fn(),
-	navigating: { complete: null as Promise<void> | null }
+	lookup: vi.fn(),
+	search: vi.fn(),
+	fetchMembership: vi.fn(),
+	navigating: {
+		complete: null as Promise<void> | null,
+		to: null as { params: { team: string } } | null
+	}
 }));
 const user = { id: 'user-id', name: 'Example User', email: 'user@example.com' };
 const member = { role: 'MEMBER', user };
@@ -25,6 +31,18 @@ vi.mock('$app/state', () => ({
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$houdini', async () => ({
 	...(await import('$houdini/graphql/enums')),
+	AddMemberMembershipStore: class {
+		fetch = fetchMembership;
+		subscribe = () => () => {};
+	},
+	AddMemberSuggestionsStore: class {
+		fetch = search;
+		subscribe = () => () => {};
+	},
+	AddMemberUserStore: class {
+		fetch = lookup;
+		subscribe = () => () => {};
+	},
 	graphql: (document: string) => {
 		if (document.includes('mutation')) return { mutate };
 		return {
@@ -37,14 +55,28 @@ vi.mock('$houdini', async () => ({
 	}
 }));
 
-function snapshot(members = [member], listVariables = variables) {
+function snapshot(
+	members = [member],
+	listVariables = variables,
+	page: {
+		totalCount?: number;
+		hasNextPage?: boolean;
+		hasPreviousPage?: boolean;
+		endCursor?: string;
+	} = {}
+) {
 	return {
 		data: {
 			team: {
 				slug: listVariables.team,
 				members: {
 					edges: members.map((node) => ({ node })),
-					pageInfo: { totalCount: members.length, hasNextPage: false, hasPreviousPage: false }
+					pageInfo: {
+						totalCount: members.length,
+						hasNextPage: false,
+						hasPreviousPage: false,
+						...page
+					}
 				}
 			}
 		},
@@ -72,9 +104,11 @@ beforeEach(() => {
 		removeEventListener: vi.fn()
 	}));
 	navigating.complete = null;
+	navigating.to = null;
 	route.current = initialRoute;
 	members.set(snapshot());
 	refresh.mockResolvedValue(snapshot());
+	lookup.mockResolvedValue(exactUser(otherUser));
 	component = mount(MembersPage, {
 		target: document.body,
 		props: {
@@ -97,6 +131,7 @@ beforeEach(() => {
 afterEach(async () => {
 	if (component) await unmount(component);
 	component = undefined;
+	vi.useRealTimers();
 	vi.resetAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -122,6 +157,346 @@ function clickButton(label: string, root: ParentNode = document) {
 function dialog() {
 	return document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]');
 }
+
+function suggestions(users: (typeof user)[]) {
+	return { data: { users: { edges: users.map((node) => ({ node })) } } };
+}
+
+function exactUser(user: typeof otherUser, source: string | null = 'TENANT') {
+	return { source: DataSource.Network, data: { user: { ...user, source } } };
+}
+
+function enterEmail(value: string) {
+	const input = dialog()!.querySelector('input[type="email"]') as HTMLInputElement;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+	return input;
+}
+
+test('debounces suggestions for meaningful input and selects without another lookup or submit', async () => {
+	vi.useFakeTimers();
+	search.mockResolvedValue(suggestions([user, otherUser]));
+	clickButton('Add member');
+	await vi.advanceTimersByTimeAsync(300);
+	expect(search).not.toHaveBeenCalled();
+	enterEmail('  Ot  ');
+	await vi.advanceTimersByTimeAsync(300);
+	expect(search).not.toHaveBeenCalled();
+	enterEmail('Oth');
+	await vi.advanceTimersByTimeAsync(200);
+	const input = enterEmail('Other');
+	await vi.advanceTimersByTimeAsync(299);
+	expect(search).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(1);
+	flushSync();
+	expect(search).toHaveBeenCalledExactlyOnceWith({
+		policy: 'NoCache',
+		variables: { query: 'Other' }
+	});
+	expect(fetchMembership).not.toHaveBeenCalled();
+	expect(dialog()?.textContent).not.toContain(user.email);
+	clickButton(`${otherUser.name} (${otherUser.email})`, dialog()!);
+	expect(input.value).toBe(otherUser.email);
+	await vi.advanceTimersByTimeAsync(300);
+	enterEmail('Cancelled');
+	clickButton('Cancel', dialog()!);
+	await vi.advanceTimersByTimeAsync(300);
+	expect(search).toHaveBeenCalledTimes(1);
+	expect(lookup).not.toHaveBeenCalled();
+	expect(mutate).not.toHaveBeenCalled();
+});
+
+test('up and down arrows move focus through suggestions without submitting', async () => {
+	vi.useFakeTimers();
+	members.set(snapshot([]));
+	search.mockResolvedValue(suggestions([user, otherUser]));
+	clickButton('Add member');
+	const input = enterEmail('example');
+	input.focus();
+	await vi.advanceTimersByTimeAsync(300);
+	const [first, last] = dialog()!.querySelectorAll('ul[aria-label="User suggestions"] button');
+	const press = (key: string) =>
+		document.activeElement!.dispatchEvent(
+			new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+		);
+
+	press('ArrowDown');
+	expect(document.activeElement).toBe(first);
+	press('ArrowDown');
+	expect(document.activeElement).toBe(last);
+	press('ArrowUp');
+	expect(document.activeElement).toBe(first);
+
+	input.focus();
+	press('ArrowUp');
+	expect(document.activeElement).toBe(last);
+	expect(input.value).toBe('example');
+	expect(lookup).not.toHaveBeenCalled();
+});
+
+test('shares the membership lookup across searches and follows a cursor when the team has grown', async () => {
+	vi.useFakeTimers();
+	const extraMembers = Array.from({ length: 42 }, (_, index) => ({
+		...member,
+		user: { ...user, id: `member-${index}` }
+	}));
+	const offPageUser = { ...extraMembers[0].user, email: 'off-page@example.com' };
+	const firstPage = Promise.withResolvers<Snapshot>();
+	members.set(
+		snapshot(
+			[member],
+			{ ...variables, after: '25' },
+			{
+				totalCount: 42,
+				hasPreviousPage: true
+			}
+		)
+	);
+	fetchMembership
+		.mockReturnValueOnce(firstPage.promise)
+		.mockResolvedValueOnce(
+			snapshot([member], variables, { totalCount: 43, hasPreviousPage: true })
+		);
+	search.mockResolvedValue(suggestions([offPageUser, otherUser]));
+
+	clickButton('Add member');
+	expect(fetchMembership).not.toHaveBeenCalled();
+	enterEmail('Other');
+	await vi.advanceTimersByTimeAsync(300);
+	expect(fetchMembership).toHaveBeenCalledExactlyOnceWith({
+		policy: 'NoCache',
+		variables: { team: variables.team, first: 42, after: null }
+	});
+
+	enterEmail('Example');
+	await vi.advanceTimersByTimeAsync(300);
+	expect(fetchMembership).toHaveBeenCalledTimes(1);
+	firstPage.resolve(
+		snapshot(extraMembers, variables, {
+			totalCount: 43,
+			hasNextPage: true,
+			endCursor: '42'
+		})
+	);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(fetchMembership).toHaveBeenLastCalledWith({
+		policy: 'NoCache',
+		variables: { team: variables.team, first: 42, after: '42' }
+	});
+	expect(dialog()?.textContent).toContain(otherUser.email);
+	expect(dialog()?.textContent).not.toContain(offPageUser.email);
+
+	enterEmail('User');
+	await vi.advanceTimersByTimeAsync(300);
+	expect(dialog()?.textContent).toContain('1 suggestion.');
+	expect(fetchMembership).toHaveBeenCalledTimes(2);
+});
+
+test.each(['failed', 'incomplete'])(
+	'shows unfiltered suggestions when membership retrieval is %s',
+	async (outcome) => {
+		vi.useFakeTimers();
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			members.set(snapshot([member], variables, { totalCount: 42, hasNextPage: true }));
+			if (outcome === 'failed') fetchMembership.mockRejectedValue(new Error('List unavailable'));
+			else
+				fetchMembership.mockResolvedValue(
+					snapshot([member], variables, {
+						totalCount: 42,
+						hasNextPage: true
+					})
+				);
+			search.mockResolvedValue(suggestions([user, otherUser]));
+			clickButton('Add member');
+			enterEmail('Example');
+			await vi.advanceTimersByTimeAsync(300);
+			expect(dialog()?.textContent).toContain(user.email);
+			expect(dialog()?.textContent).toContain(otherUser.email);
+
+			enterEmail('Other');
+			await vi.advanceTimersByTimeAsync(300);
+			expect(fetchMembership).toHaveBeenCalledTimes(1);
+		} finally {
+			consoleError.mockRestore();
+		}
+	}
+);
+
+test('ignores stale suggestions during the next debounce and stale errors after a newer result', async () => {
+	vi.useFakeTimers();
+	const oldError = Promise.withResolvers<unknown>();
+	const oldResults = Promise.withResolvers<unknown>();
+	search
+		.mockReturnValueOnce(oldError.promise)
+		.mockReturnValueOnce(oldResults.promise)
+		.mockResolvedValueOnce(suggestions([otherUser]));
+
+	clickButton('Add member');
+	enterEmail('First');
+	await vi.advanceTimersByTimeAsync(300);
+	enterEmail('Second');
+	await vi.advanceTimersByTimeAsync(300);
+	flushSync();
+	expect(dialog()?.textContent).toContain('Searching for users');
+
+	enterEmail('Newest');
+	oldResults.resolve(suggestions([user]));
+	await vi.advanceTimersByTimeAsync(299);
+	flushSync();
+	expect(dialog()?.textContent).not.toContain(user.email);
+	await vi.advanceTimersByTimeAsync(1);
+	flushSync();
+	expect(dialog()?.textContent).toContain(otherUser.email);
+	oldError.reject(new Error('Directory unavailable'));
+	await vi.advanceTimersByTimeAsync(0);
+	flushSync();
+	expect(dialog()?.textContent).toContain(otherUser.email);
+	expect(dialog()?.textContent).not.toContain('Could not load suggestions');
+});
+
+const addedMember = {
+	addTeamMember: { member: { team: { slug: variables.team }, user: otherUser, role: 'MEMBER' } }
+};
+
+test('submits a manually entered email after suggestion lookup fails', async () => {
+	vi.useFakeTimers();
+	search.mockResolvedValue({ errors: [{ message: 'Directory unavailable' }] });
+	mutate.mockResolvedValue({ data: addedMember });
+	clickButton('Add member');
+	enterEmail(otherUser.email.toUpperCase());
+	await vi.advanceTimersByTimeAsync(300);
+	flushSync();
+	expect(dialog()?.textContent).toContain('Could not load suggestions');
+	clickButton('Add member', dialog()!);
+	await vi.advanceTimersByTimeAsync(0);
+	flushSync();
+	expect(lookup).toHaveBeenCalledExactlyOnceWith({
+		policy: 'NoCache',
+		variables: { email: otherUser.email.toUpperCase() }
+	});
+	expect(mutate).toHaveBeenCalledExactlyOnceWith({
+		input: { role: 'MEMBER', teamSlug: variables.team, userEmail: otherUser.email }
+	});
+	expect(dialog()).toBeNull();
+	expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+	[{ source: DataSource.Network, data: { user: otherUser } }, 'Could not verify the email address'],
+	[exactUser(otherUser, 'NAIS'), 'Only tenant users']
+])('keeps the draft and does not mutate for an unverified email (%#)', async (result, message) => {
+	lookup.mockResolvedValueOnce(result);
+	clickButton('Add member');
+	const input = enterEmail(otherUser.email);
+	const role = changeRole();
+	clickButton('Add member', dialog()!);
+	await vi.waitFor(() => expect(dialog()?.textContent).toContain(message));
+	expect(input.value).toBe(otherUser.email);
+	expect(role.value).toBe('OWNER');
+	expect(mutate).not.toHaveBeenCalled();
+	expect(refresh).not.toHaveBeenCalled();
+});
+
+test('prevents duplicate submissions and keeps the draft after an unconfirmed write', async () => {
+	const pendingLookup = Promise.withResolvers<unknown>();
+	const pendingWrite = Promise.withResolvers<unknown>();
+	lookup.mockReturnValueOnce(pendingLookup.promise);
+	mutate.mockReturnValueOnce(pendingWrite.promise);
+	clickButton('Add member');
+	const input = enterEmail(otherUser.email.toUpperCase());
+	const role = changeRole();
+	clickButton('Add member', dialog()!);
+	clickButton('Add member', dialog()!);
+	expect(lookup).toHaveBeenCalledTimes(1);
+	pendingLookup.resolve(exactUser(otherUser));
+	await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+	clickButton('Add member', dialog()!);
+	expect(mutate).toHaveBeenCalledExactlyOnceWith({
+		input: { role: 'OWNER', teamSlug: variables.team, userEmail: otherUser.email }
+	});
+	pendingWrite.resolve({
+		data: { addTeamMember: { member: { ...addedMember.addTeamMember.member, role: 'OWNER' } } },
+		errors: [{ message: 'Member creation was not confirmed.' }]
+	});
+	await vi.waitFor(() =>
+		expect(dialog()?.textContent).toContain('Check the member list before retrying')
+	);
+	expect(input.value).toBe(otherUser.email.toUpperCase());
+	expect(role.value).toBe('OWNER');
+	expect(input.disabled).toBe(false);
+	expect(refresh).not.toHaveBeenCalled();
+});
+
+test('continues once after a superseded team navigation leaves the original dialog active', async () => {
+	const pendingLookup = Promise.withResolvers<unknown>();
+	const leaving = Promise.withResolvers<void>();
+	const staying = Promise.withResolvers<void>();
+	lookup.mockReturnValueOnce(pendingLookup.promise);
+	mutate.mockResolvedValue({ data: addedMember });
+	clickButton('Add member');
+	enterEmail(otherUser.email);
+	clickButton('Add member', dialog()!);
+
+	navigating.complete = leaving.promise;
+	navigating.to = { params: { team: 'other' } };
+	pendingLookup.resolve(exactUser(otherUser));
+	await setImmediate();
+	expect(mutate).not.toHaveBeenCalled();
+	navigating.complete = staying.promise;
+	navigating.to = { params: { team: variables.team } };
+	leaving.reject(new Error('Navigation superseded'));
+	await setImmediate();
+	expect(mutate).not.toHaveBeenCalled();
+	navigating.complete = null;
+	navigating.to = null;
+	staying.resolve();
+
+	await vi.waitFor(() => expect(dialog()).toBeNull());
+	expect(mutate).toHaveBeenCalledExactlyOnceWith({
+		input: { role: 'MEMBER', teamSlug: variables.team, userEmail: otherUser.email }
+	});
+});
+
+test('ignores exact lookups and writes that complete after switching teams', async () => {
+	const oldLookup = Promise.withResolvers<unknown>();
+	const saving = Promise.withResolvers<unknown>();
+	lookup.mockReturnValueOnce(oldLookup.promise);
+	mutate.mockReturnValueOnce(saving.promise);
+	clickButton('Add member');
+	enterEmail(otherUser.email);
+	clickButton('Add member', dialog()!);
+
+	const nextRefresh = navigate({ ...variables, team: 'other' });
+	expect(dialog()).toBeNull();
+	clickButton('Add member');
+	oldLookup.resolve(exactUser(otherUser));
+	await setImmediate();
+	expect(dialog()!.querySelector('input')?.value).toBe('');
+	expect(mutate).not.toHaveBeenCalled();
+
+	enterEmail(otherUser.email);
+	clickButton('Add member', dialog()!);
+	await vi.waitFor(() =>
+		expect(mutate).toHaveBeenCalledExactlyOnceWith({
+			input: { role: 'MEMBER', teamSlug: 'other', userEmail: otherUser.email }
+		})
+	);
+	const latestRefresh = navigate({ ...variables, team: 'latest' });
+	clickButton('Add member');
+	const nextDialog = dialog();
+	saving.resolve({
+		data: {
+			addTeamMember: { member: { ...addedMember.addTeamMember.member, team: { slug: 'other' } } }
+		}
+	});
+	await setImmediate();
+	expect(dialog()).toBe(nextDialog);
+	expect(latestRefresh).not.toHaveBeenCalled();
+	expect(nextRefresh).not.toHaveBeenCalled();
+	expect(refresh).not.toHaveBeenCalled();
+});
 
 function changeRole() {
 	const select = dialog()!.querySelector('select')!;
@@ -340,7 +715,9 @@ test('refreshes the current page and sort order in the same team without carryin
 	navigating.complete = null;
 	navigation.resolve();
 	await vi.waitFor(() =>
-		expect(nextRefresh).toHaveBeenCalledWith({ policy: 'NetworkOnly', variables: nextVariables })
+		expect(nextRefresh).toHaveBeenCalledWith(
+			expect.objectContaining({ policy: 'NetworkOnly', variables: nextVariables })
+		)
 	);
 	expect(refresh).not.toHaveBeenCalled();
 

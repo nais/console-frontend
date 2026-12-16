@@ -14,19 +14,24 @@
 	import { ActivityLogActivityType, graphql, OrderDirection, TeamMemberOrderField } from '$houdini';
 	import { onDestroy, untrack } from 'svelte';
 	import type { PageProps } from './$types';
+	import AddMember from './AddMember.svelte';
 	import EditMember from './EditMember.svelte';
 
 	interface Props {
 		data: PageProps['data'];
 		filtersOpen: boolean;
-		onadd: () => void;
 		onchanged: (successMessage: string) => Promise<void>;
 	}
 
-	let { data, filtersOpen = $bindable(), onadd, onchanged }: Props = $props();
+	let { data, filtersOpen = $bindable(), onchanged }: Props = $props();
 	const teamSlug = untrack(() => data.teamSlug);
 	let { Members, UserInfo, viewerIsOwner } = $derived(data);
 	let team = $derived($Members.data?.team);
+	let memberConnection = $derived(
+		!$Members.fetching && !$Members.partial && !$Members.errors?.length && team?.slug === teamSlug
+			? team.members
+			: undefined
+	);
 
 	const deleteTeamMember = graphql(`
 		mutation DeleteTeamMember($input: RemoveTeamMemberInput!) {
@@ -42,6 +47,7 @@
 	onDestroy(() => (destroyed = true));
 	const isCurrentTeam = () => !destroyed && data.teamSlug === teamSlug;
 
+	let addMemberOpen = $state(false);
 	let editUser = $state.raw<{ email: string } | null>(null);
 	let deleteUser = $state.raw<{ email: string; name: string } | null>(null);
 	let deleteUserOpen = $state(false);
@@ -148,7 +154,12 @@
 			<Collection title="Members" count={$Members.data?.team.members.pageInfo.totalCount}>
 				{#snippet actions()}
 					{#if canEdit}
-						<Button variant="secondary" size="small" onclick={onadd} icon={PlusIcon}>
+						<Button
+							variant="secondary"
+							size="small"
+							onclick={() => (addMemberOpen = true)}
+							icon={PlusIcon}
+						>
 							Add member
 						</Button>
 					{/if}
@@ -258,6 +269,14 @@
 			{/snippet}
 		</CollapsibleSidebar>
 	</div>
+	{#if addMemberOpen && canEdit}
+		<AddMember
+			bind:open={addMemberOpen}
+			team={teamSlug}
+			{memberConnection}
+			oncreated={() => void refreshCurrentList('The member was added')}
+		/>
+	{/if}
 	{#if editUser}
 		{#key editUser}
 			{const target = untrack(() => editUser!)}

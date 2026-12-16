@@ -4,14 +4,11 @@
 	import { DataSource } from 'houdini/runtime/types';
 	import { onDestroy } from 'svelte';
 	import type { PageProps } from './$types';
-	import AddMember from './AddMember.svelte';
 	import TeamMembers from './TeamMembers.svelte';
 
 	let { data }: PageProps = $props();
 	let { Members } = $derived(data);
-	let team = $derived($Members.data?.team);
 	let filtersOpen = $state(false);
-	let addMemberOpen = $state(false);
 
 	let destroyed = false;
 	onDestroy(() => (destroyed = true));
@@ -23,13 +20,17 @@
 	} | null>(null);
 	let currentRefresh = $derived(refresh?.store === Members ? refresh : null);
 
-	function refetchAfterAdd() {
-		refresh = null;
-		Members.fetch({
-			policy: 'CacheAndNetwork',
-			variables: { ...$Members.variables! }
-		});
-	}
+	const fetchMembers: typeof fetch = async (input, init) => {
+		const response = await fetch(input, init);
+		if (response.ok) {
+			const payload: { data?: { team?: { members?: unknown } }; errors?: unknown[] } =
+				await response.clone().json();
+			if (!payload?.errors?.length && !payload?.data?.team?.members) {
+				throw new Error('The API did not return the member connection.');
+			}
+		}
+		return response;
+	};
 
 	async function refreshAfterChange(successMessage: string) {
 		const store = Members;
@@ -40,12 +41,13 @@
 		let details: string[] | undefined;
 		try {
 			if (variables?.team === teamSlug) {
-				const result = await store.fetch({ policy: 'NetworkOnly', variables });
+				const result = await store.fetch({ policy: 'NetworkOnly', variables, fetch: fetchMembers });
 				if (destroyed || refresh !== attempt || Members !== store) return;
 				if (
 					result.source === DataSource.Network &&
 					!result.errors?.length &&
-					result.data?.team?.slug === teamSlug
+					result.data?.team?.slug === teamSlug &&
+					result.data.team.members
 				) {
 					refresh = null;
 					return;
@@ -77,13 +79,5 @@
 {/if}
 
 {#key data.teamSlug}
-	<TeamMembers
-		{data}
-		bind:filtersOpen
-		onadd={() => (addMemberOpen = !addMemberOpen)}
-		onchanged={refreshAfterChange}
-	/>
+	<TeamMembers {data} bind:filtersOpen onchanged={refreshAfterChange} />
 {/key}
-{#if team}
-	<AddMember bind:open={addMemberOpen} team={team.slug} oncreated={refetchAfterAdd} />
-{/if}
