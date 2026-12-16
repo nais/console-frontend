@@ -1,7 +1,7 @@
-import { AdminReconcilerStatusStore, UserInfoStore } from '$houdini';
-import { render } from 'svelte/server';
+import { reconcilerWarningContext } from '#lib/reconcilerStatus.js';
+import { UserInfoStore } from '$houdini';
 import { createRawSnippet } from 'svelte';
-import { get, readable } from 'svelte/store';
+import { render } from 'svelte/server';
 import { vi } from 'vitest';
 import type { LayoutProps } from './$types';
 import AdminLayout from './+layout.svelte';
@@ -19,8 +19,7 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
-function data(totalCount: number): LayoutProps['data'] {
-	const store = new AdminReconcilerStatusStore();
+function data(): LayoutProps['data'] {
 	return {
 		legacyDeployDisabled: false,
 		tenantName: 'test',
@@ -31,41 +30,25 @@ function data(totalCount: number): LayoutProps['data'] {
 		userAgent: '',
 		isAdmin: true,
 		UserInfo: new UserInfoStore(),
-		AdminReconcilerStatus: Object.assign(
-			store,
-			readable({
-				...get(store),
-				data: {
-					reconcilers: {
-						edges: [{ cursor: 'one', node: { id: 'one', errors: { pageInfo: { totalCount } } } }],
-						pageInfo: {
-							hasNextPage: false,
-							hasPreviousPage: false,
-							startCursor: 'one',
-							endCursor: 'one'
-						}
-					}
-				}
-			})
-		),
-		reconcilerStatusError: null,
+		reconcilerStatus: { owner: null, confirmed: null, error: null },
 		meta: {}
 	};
 }
 
-test.each([0, 65])(
-	'shows the error indicator only on the Reconcilers tab (%i errors)',
-	async (count) => {
+test.each([false, true])(
+	'shows the error indicator only on the Reconcilers tab (warning: %s)',
+	async (warning) => {
 		const { body } = await render(AdminLayout, {
+			context: new Map([[reconcilerWarningContext, () => warning]]),
 			props: {
-				data: data(count),
+				data: data(),
 				params: {},
 				children: createRawSnippet(() => ({ render: () => '<div></div>' }))
 			}
 		});
 		const reconcilerLink = body.match(/<a[^>]*href="\/admin\/reconcilers"[\s\S]*?<\/a>/)?.[0];
 		expect(reconcilerLink).toBeDefined();
-		if (count > 0) {
+		if (warning) {
 			expect(reconcilerLink).toContain('aria-label="Reconcilers have errors"');
 			expect(body.match(/aria-label="Reconcilers have errors"/g)).toHaveLength(1);
 		} else {

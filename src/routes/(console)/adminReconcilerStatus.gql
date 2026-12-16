@@ -1,5 +1,5 @@
-query AdminReconcilerStatus {
-	reconcilers(first: 25) @paginate(mode: Infinite) {
+query AdminReconcilerStatus($first: Int!, $after: Cursor) {
+	reconcilers(first: $first, after: $after) {
 		pageInfo {
 			hasNextPage
 			endCursor

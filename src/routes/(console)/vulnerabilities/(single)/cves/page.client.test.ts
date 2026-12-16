@@ -63,8 +63,7 @@ function renderPage() {
 			data: {
 				V0sCveList: store,
 				UserInfo: new UserInfoStore(),
-				AdminReconcilerStatus: null,
-				reconcilerStatusError: null,
+				reconcilerStatus: { owner: null, confirmed: null, error: null },
 				isAdmin: false,
 				legacyDeployDisabled: false,
 				tenantName: 'test',

@@ -1,18 +1,89 @@
-import type { AdminReconcilerStatus$result, AdminReconcilerStatusStore } from '$houdini';
-import { get } from 'svelte/store';
+import { AdminReconcilerStatusStore } from '$houdini';
+import type { LoadEvent } from '@sveltejs/kit';
+import { DataSource } from 'houdini/runtime/types';
 
-export function hasReconcilerErrors(data: AdminReconcilerStatus$result | null | undefined) {
-	return data?.reconcilers.edges.some(({ node }) => node.errors.pageInfo.totalCount > 0) ?? false;
+export interface ConfirmedReconcilerStatus {
+	hasErrors: boolean;
+	checkedAt: number;
 }
 
-export async function loadRemainingReconcilerPages(
-	store: Pick<AdminReconcilerStatusStore, 'subscribe' | 'loadNextPage'>,
-	fetch?: typeof globalThis.fetch
-) {
-	while (!get(store).errors?.length && get(store).data?.reconcilers.pageInfo.hasNextPage) {
-		const result = await (fetch ? store.loadNextPage({ fetch }) : store.loadNextPage());
-		if (result.errors?.length) {
-			throw new Error(result.errors.map(({ message }) => message).join('; '));
+export interface ReconcilerStatusLoad {
+	owner: string | null;
+	confirmed: ConfirmedReconcilerStatus | null;
+	error: string | null;
+}
+
+export const reconcilerWarningContext = Symbol('reconcilerWarning');
+
+export function reconcilerStatusOwner(tenant: string, userId: string) {
+	return JSON.stringify([tenant, userId]);
+}
+
+type StatusResult = Awaited<ReturnType<AdminReconcilerStatusStore['fetch']>>;
+
+function readPage(result: StatusResult) {
+	if (result.errors?.length) {
+		throw new Error(result.errors.map(({ message }) => message).join('; '));
+	}
+
+	const connection = result.data?.reconcilers;
+	if (
+		result.source !== DataSource.Network ||
+		result.fetching ||
+		result.partial ||
+		!connection ||
+		!Array.isArray(connection.edges) ||
+		typeof connection.pageInfo?.hasNextPage !== 'boolean'
+	) {
+		throw new Error('Incomplete reconciler status response');
+	}
+	const { hasNextPage, endCursor } = connection.pageInfo;
+	if (hasNextPage && (typeof endCursor !== 'string' || !endCursor)) {
+		throw new Error('Missing next cursor for reconciler status');
+	}
+	let hasErrors = false;
+	for (const edge of connection.edges) {
+		const count = edge?.node?.errors?.pageInfo?.totalCount;
+		if (!Number.isInteger(count) || count < 0) throw new Error('Invalid reconciler error count');
+		hasErrors ||= count > 0;
+	}
+	return { hasErrors, endCursor, nextCursor: hasNextPage ? endCursor : null };
+}
+
+export async function loadReconcilerStatus({
+	event,
+	isCurrent = () => true
+}: {
+	event?: LoadEvent;
+	isCurrent?: () => boolean;
+} = {}): Promise<ConfirmedReconcilerStatus | null> {
+	const store = new AdminReconcilerStatusStore();
+	store.setup(false);
+	const unsubscribe = store.subscribe(() => {});
+	try {
+		const cursors = new Set<string>();
+		let hasErrors = false;
+		let after: string | null = null;
+		while (isCurrent()) {
+			const result = await store.fetch({
+				event,
+				blocking: true,
+				policy: 'NoCache',
+				variables: { first: 25, after }
+			});
+			if (!isCurrent()) return null;
+			const page = readPage(result);
+			hasErrors ||= page.hasErrors;
+			const cursor = page.endCursor;
+			if (after !== null && (!cursor || cursors.has(cursor))) {
+				throw new Error('Reconciler status pagination did not advance');
+			}
+			if (!page.nextCursor) return { hasErrors, checkedAt: Date.now() };
+			after = page.nextCursor;
+			cursors.add(after);
 		}
+		return null;
+	} finally {
+		unsubscribe();
 	}
 }

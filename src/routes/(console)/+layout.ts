@@ -1,34 +1,32 @@
-import { load_AdminReconcilerStatus, load_UserInfo, AdminReconcilerStatusStore } from '$houdini';
-import { loadRemainingReconcilerPages } from '#lib/reconcilerStatus.js';
+import {
+	loadReconcilerStatus,
+	reconcilerStatusOwner,
+	type ReconcilerStatusLoad
+} from '#lib/reconcilerStatus.js';
+import { load_UserInfo } from '$houdini';
 import { get } from 'svelte/store';
+import type { LayoutLoad } from './$types';
 
-export async function load(event) {
+export async function load(event: Parameters<LayoutLoad>[0]) {
 	const userInfo = await load_UserInfo({ event, blocking: true });
+	const me = get(userInfo.UserInfo).data?.me;
+	const isAdmin = me?.__typename === 'User' && me.isAdmin;
 
-	let isAdmin = false;
-
-	const ui = get(userInfo.UserInfo);
-	if (ui.data?.me.__typename === 'User' && ui.data?.me.isAdmin) {
-		isAdmin = true;
-	}
-
-	let AdminReconcilerStatus: AdminReconcilerStatusStore | null = null;
-	let reconcilerStatusError: string | null = null;
+	const reconcilerStatus: ReconcilerStatusLoad = { owner: null, confirmed: null, error: null };
 	if (isAdmin) {
+		const { tenantName } = await event.parent();
+		reconcilerStatus.owner = reconcilerStatusOwner(tenantName, me.id);
 		try {
-			({ AdminReconcilerStatus } = await load_AdminReconcilerStatus({ event, blocking: true }));
-			await loadRemainingReconcilerPages(AdminReconcilerStatus, event.fetch);
+			reconcilerStatus.confirmed = await loadReconcilerStatus({ event });
 		} catch (error) {
-			AdminReconcilerStatus ??= new AdminReconcilerStatusStore();
 			console.error('Unable to load reconciler status:', error);
-			reconcilerStatusError = 'Unable to load reconciler status. Try refreshing the page.';
+			reconcilerStatus.error = 'Unable to load reconciler status. Try refreshing the page.';
 		}
 	}
 
 	return {
 		isAdmin,
-		AdminReconcilerStatus,
-		reconcilerStatusError,
+		reconcilerStatus,
 		...userInfo
 	};
 }

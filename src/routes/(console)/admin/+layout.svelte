@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { reconcilerWarningContext } from '#lib/reconcilerStatus.js';
 	import { replacer } from '#lib/replacer.js';
-	import { hasReconcilerErrors } from '#lib/reconcilerStatus.js';
 	import { NavTabs } from '#lib/shadcn/ui/index.js';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import { page } from '$app/state';
+	import { getContext } from 'svelte';
 	import type { LayoutProps } from './$types';
 
-	let { data, children }: LayoutProps = $props();
-	let { AdminReconcilerStatus } = $derived(data);
-	let reconcilerErrors = $derived(hasReconcilerErrors($AdminReconcilerStatus?.data));
+	let { children }: LayoutProps = $props();
+	const reconcilerWarning = getContext<(() => boolean) | undefined>(reconcilerWarningContext);
 
 	let currentRoute = $derived(page.route.id);
 	const nav = [
@@ -59,7 +59,7 @@
 				label: tab,
 				href: replacer(routeId, {}),
 				error:
-					routeId === '/(console)/admin/reconcilers' && reconcilerErrors
+					routeId === '/(console)/admin/reconcilers' && reconcilerWarning?.()
 						? 'Reconcilers have errors'
 						: undefined
 			}))}
