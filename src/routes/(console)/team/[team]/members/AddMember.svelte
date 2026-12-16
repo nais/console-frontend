@@ -22,6 +22,8 @@
 	import { onDestroy } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 
+	const MEMBER_LOOKUP_BATCH_SIZE = 250;
+
 	type MemberConnection = AddMemberMembership$result['team']['members'];
 
 	interface Props {
@@ -106,18 +108,19 @@
 
 	async function loadMemberIds(): Promise<Set<string> | undefined> {
 		const pageInfo = memberConnection?.pageInfo;
-		const first = pageInfo?.totalCount;
+		const knownTotal = pageInfo?.totalCount;
 		const existing = new Set<string>();
 		if (
 			pageInfo?.hasPreviousPage === false &&
 			pageInfo.hasNextPage === false &&
 			addMemberIds(existing, memberConnection?.edges) &&
-			existing.size === first
+			existing.size === knownTotal
 		) {
 			return existing;
 		}
-		if (first === undefined || !Number.isSafeInteger(first) || first < 1) return;
+		if (knownTotal === undefined || !Number.isSafeInteger(knownTotal) || knownTotal < 1) return;
 
+		const first = Math.min(knownTotal, MEMBER_LOOKUP_BATCH_SIZE);
 		const store = new AddMemberMembershipStore();
 		const unsubscribe = store.subscribe(() => {});
 		const ids = new Set<string>();

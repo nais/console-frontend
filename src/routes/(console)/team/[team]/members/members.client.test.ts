@@ -235,63 +235,69 @@ test('up and down arrows move focus through suggestions without submitting', asy
 	expect(lookup).not.toHaveBeenCalled();
 });
 
-test('shares the membership lookup across searches and follows a cursor when the team has grown', async () => {
-	vi.useFakeTimers();
-	const extraMembers = Array.from({ length: 42 }, (_, index) => ({
-		...member,
-		user: { ...user, id: `member-${index}` }
-	}));
-	const offPageUser = { ...extraMembers[0].user, email: 'off-page@example.com' };
-	const firstPage = Promise.withResolvers<Snapshot>();
-	members.set(
-		snapshot(
-			[member],
-			{ ...variables, after: '25' },
-			{
-				totalCount: 42,
-				hasPreviousPage: true
-			}
-		)
-	);
-	fetchMembership
-		.mockReturnValueOnce(firstPage.promise)
-		.mockResolvedValueOnce(
-			snapshot([member], variables, { totalCount: 43, hasPreviousPage: true })
+test.each([
+	{ knownTotal: 42, first: 42 },
+	{ knownTotal: 251, first: 250 }
+])(
+	'shares the paginated membership lookup for $knownTotal members with first: $first',
+	async ({ knownTotal, first }) => {
+		vi.useFakeTimers();
+		const totalCount = first + 1;
+		const cursor = String(first);
+		const extraMembers = Array.from({ length: first }, (_, index) => ({
+			...member,
+			user: { ...user, id: `member-${index}` }
+		}));
+		const offPageUser = { ...extraMembers[0].user, email: 'off-page@example.com' };
+		const firstPage = Promise.withResolvers<Snapshot>();
+		members.set(
+			snapshot(
+				[member],
+				{ ...variables, after: '25' },
+				{
+					totalCount: knownTotal,
+					hasPreviousPage: true
+				}
+			)
 		);
-	search.mockResolvedValue(suggestions([offPageUser, otherUser]));
+		fetchMembership
+			.mockReturnValueOnce(firstPage.promise)
+			.mockResolvedValueOnce(snapshot([member], variables, { totalCount, hasPreviousPage: true }));
+		search.mockResolvedValue(suggestions([offPageUser, otherUser]));
 
-	clickButton('Add member');
-	expect(fetchMembership).not.toHaveBeenCalled();
-	enterEmail('Other');
-	await vi.advanceTimersByTimeAsync(300);
-	expect(fetchMembership).toHaveBeenCalledExactlyOnceWith({
-		policy: 'NoCache',
-		variables: { team: variables.team, first: 42, after: null }
-	});
+		clickButton('Add member');
+		expect(fetchMembership).not.toHaveBeenCalled();
+		enterEmail('Other');
+		await vi.advanceTimersByTimeAsync(300);
+		expect(fetchMembership).toHaveBeenCalledExactlyOnceWith({
+			policy: 'NoCache',
+			variables: { team: variables.team, first, after: null }
+		});
 
-	enterEmail('Example');
-	await vi.advanceTimersByTimeAsync(300);
-	expect(fetchMembership).toHaveBeenCalledTimes(1);
-	firstPage.resolve(
-		snapshot(extraMembers, variables, {
-			totalCount: 43,
-			hasNextPage: true,
-			endCursor: '42'
-		})
-	);
-	await vi.advanceTimersByTimeAsync(0);
-	expect(fetchMembership).toHaveBeenLastCalledWith({
-		policy: 'NoCache',
-		variables: { team: variables.team, first: 42, after: '42' }
-	});
-	expect(dialog()?.textContent).toContain(otherUser.email);
-	expect(dialog()?.textContent).not.toContain(offPageUser.email);
+		enterEmail('Example');
+		await vi.advanceTimersByTimeAsync(300);
+		expect(fetchMembership).toHaveBeenCalledTimes(1);
+		firstPage.resolve(
+			snapshot(extraMembers, variables, {
+				totalCount,
+				hasNextPage: true,
+				endCursor: cursor
+			})
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fetchMembership).toHaveBeenLastCalledWith({
+			policy: 'NoCache',
+			variables: { team: variables.team, first, after: cursor }
+		});
+		expect(dialog()?.textContent).toContain(otherUser.email);
+		expect(dialog()?.textContent).not.toContain(offPageUser.email);
 
-	enterEmail('User');
-	await vi.advanceTimersByTimeAsync(300);
-	expect(dialog()?.textContent).toContain('1 suggestion.');
-	expect(fetchMembership).toHaveBeenCalledTimes(2);
-});
+		enterEmail('User');
+		await vi.advanceTimersByTimeAsync(300);
+		expect(dialog()?.textContent).toContain('1 suggestion.');
+		expect(fetchMembership).toHaveBeenCalledTimes(2);
+	}
+);
 
 test.each(['failed', 'incomplete'])(
 	'shows unfiltered suggestions when membership retrieval is %s',
