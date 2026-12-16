@@ -1,0 +1,20 @@
+query AdminFeatureEnvironments {
+	environments {
+		nodes {
+			id
+			name
+		}
+	}
+}
+
+query AdminStsConfiguration($environment: String!) @cache(policy: NetworkOnly) {
+	admin {
+		stsConfiguration(environment: $environment) {
+			revision
+			externalSubjectTokenIssuers {
+				alias
+				issuerURL
+			}
+		}
+	}
+}

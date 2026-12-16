@@ -598,6 +598,15 @@ type AddWorkloadToServiceAccountPayload {
   serviceAccount: ServiceAccount
 }
 
+"""Settings managed by tenant admins."""
+type Admin {
+  """STS settings for an environment."""
+  stsConfiguration(
+    """The name of the environment."""
+    environment: String!
+  ): StsConfiguration!
+}
+
 """Alert interface."""
 interface Alert implements Node {
   """
@@ -5563,6 +5572,11 @@ type Mutation {
   updateServiceAccountToken(input: UpdateServiceAccountTokenInput!): UpdateServiceAccountTokenPayload!
 
   """
+  Replace the external subject-token issuer settings for an environment. Only tenant admins can update them.
+  """
+  updateStsConfiguration(input: UpdateStsConfigurationInput!): UpdateStsConfigurationPayload!
+
+  """
   Update an existing Nais team
   
   This mutation can be used to update the team purpose and the main Slack channel. It is not possible to update the
@@ -7075,6 +7089,11 @@ type Query {
     """
     last: Int
   ): ActivityLogEntryConnection!
+
+  """
+  Read tenant administration settings. Only tenant admins can access these settings.
+  """
+  admin: Admin!
 
   """Get the monthly cost summary for a tenant."""
   costMonthlySummary(
@@ -9569,6 +9588,39 @@ type StringFacetItem {
   value: String!
 }
 
+"""Settings for the Security Token Service (STS) in an environment."""
+type StsConfiguration {
+  """
+  The external subject-token issuers, sorted by alias. Up to 50 issuers can be configured.
+  """
+  externalSubjectTokenIssuers: [StsIssuer!]!
+
+  """The revision to submit when updating these settings."""
+  revision: String!
+}
+
+"""An external issuer for subject tokens."""
+type StsIssuer {
+  """The alias used to refer to the issuer."""
+  alias: String!
+
+  """The issuer's exact HTTPS URL."""
+  issuerURL: String!
+}
+
+"""An external issuer to configure for subject tokens."""
+input StsIssuerInput {
+  """
+  A unique alias of up to 63 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit.
+  """
+  alias: String!
+
+  """
+  The issuer's exact HTTPS URL, without credentials, a query, or a fragment.
+  """
+  issuerURL: String!
+}
+
 """The subscription root for the Nais GraphQL API."""
 type Subscription {
   """
@@ -11838,6 +11890,28 @@ type UpdateServiceAccountTokenPayload {
 
   """The updated service account token."""
   serviceAccountToken: ServiceAccountToken
+}
+
+"""Replacement STS issuer settings for an environment."""
+input UpdateStsConfigurationInput {
+  """The name of the environment to update."""
+  environment: String!
+
+  """
+  The complete list of external issuers, with at most 50 entries. An empty list clears the external issuers.
+  """
+  externalSubjectTokenIssuers: [StsIssuerInput!]!
+
+  """
+  The revision read before editing. The update fails if the settings have changed since that revision.
+  """
+  revision: String!
+}
+
+"""The result of updating the STS settings."""
+type UpdateStsConfigurationPayload {
+  """The saved settings and their new revision."""
+  configuration: StsConfiguration!
 }
 
 input UpdateTeamEnvironmentInput {
