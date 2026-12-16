@@ -3165,6 +3165,30 @@ enum DeploymentStatusState {
   SUCCESS
 }
 
+"""Where a deprecated GraphQL field was used."""
+enum DeprecatedGraphQLFieldKind {
+  """A field supplied in an input object."""
+  INPUT
+
+  """A field selected in the response."""
+  OUTPUT
+}
+
+"""Recent use of a deprecated API field by a service account."""
+type DeprecatedGraphQLFieldUsage {
+  """The schema field in Type/field format."""
+  field: String!
+
+  """Whether this was a field sent as input or selected in the response."""
+  fieldKind: DeprecatedGraphQLFieldKind!
+
+  """When the account last used this field."""
+  lastSeen: Time!
+
+  """Why the field was deprecated and what to use instead, if documented."""
+  reason: String!
+}
+
 type DeprecatedIngressIssue implements Issue & Node {
   application: Application!
   id: ID!
@@ -7281,25 +7305,6 @@ type Query {
   """Get a user by an identifier."""
   user(email: String): User!
 
-  """Log entries from the user sync process."""
-  userSyncLog(
-    """Get items after this cursor."""
-    after: Cursor
-
-    """Get items before this cursor."""
-    before: Cursor
-
-    """
-    Get the first n items in the connection. This can be used in combination with the after parameter.
-    """
-    first: Int
-
-    """
-    Get the last n items in the connection. This can be used in combination with the before parameter.
-    """
-    last: Int
-  ): UserSyncLogEntryConnection! @deprecated(reason: "Use activityLog with filter: {resourceTypes: [USER_SYNC]}.")
-
   """Get a list of users."""
   users(
     """Get items after this cursor."""
@@ -8000,30 +8005,6 @@ type RoleAssignedToServiceAccountActivityLogEntryData {
   roleName: String!
 }
 
-"""Assigned role to user log entry."""
-type RoleAssignedUserSyncLogEntry implements Node & UserSyncLogEntry {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The name of the assigned role."""
-  roleName: String!
-
-  """The email address of the user that was assigned a role."""
-  userEmail: String!
-
-  """The ID of the user that was assigned a role."""
-  userID: ID!
-
-  """The name of the user that was assigned a role."""
-  userName: String!
-}
-
 type RoleConnection {
   """A list of role edges."""
   edges: [RoleEdge!]!
@@ -8085,30 +8066,6 @@ type RoleRevokedFromServiceAccountActivityLogEntry implements ActivityLogEntry &
 type RoleRevokedFromServiceAccountActivityLogEntryData {
   """The removed role."""
   roleName: String!
-}
-
-"""Revoked role from user log entry."""
-type RoleRevokedUserSyncLogEntry implements Node & UserSyncLogEntry {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The name of the revoked role."""
-  roleName: String!
-
-  """The email address of the user that got a role revoked."""
-  userEmail: String!
-
-  """The ID of the user that got a role revoked."""
-  userID: ID!
-
-  """The name of the user that got a role revoked."""
-  userName: String!
 }
 
 enum ScalingDirection {
@@ -8697,6 +8654,11 @@ type ServiceAccount implements ActivityLogger & Node {
 
   """Creation time of the service account."""
   createdAt: Time!
+
+  """
+  Deprecated API fields the team-owned service account used in the last 48 hours.
+  """
+  deprecatedGraphQLUsage: [DeprecatedGraphQLFieldUsage!]!
 
   """The description of the service account."""
   description: String!
@@ -12101,48 +12063,6 @@ type UserConnection {
   pageInfo: PageInfo!
 }
 
-"""User created log entry."""
-type UserCreatedUserSyncLogEntry implements Node & UserSyncLogEntry {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The email address of the created user."""
-  userEmail: String!
-
-  """The ID of the created user."""
-  userID: ID!
-
-  """The name of the created user."""
-  userName: String!
-}
-
-"""User deleted log entry."""
-type UserDeletedUserSyncLogEntry implements Node & UserSyncLogEntry {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The email address of the deleted user."""
-  userEmail: String!
-
-  """The ID of the deleted user."""
-  userID: ID!
-
-  """The name of the deleted user."""
-  userName: String!
-}
-
 """User edge."""
 type UserEdge {
   """Cursor for this edge that can be used for pagination."""
@@ -12281,48 +12201,6 @@ type UserSyncAdminRevokedActivityLogEntry implements ActivityLogEntry & Node {
 
   """Team associated with the entry, if any."""
   teamSlug: Slug
-}
-
-"""Interface for user sync log entries."""
-interface UserSyncLogEntry implements Node {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The email address of the affected user."""
-  userEmail: String!
-
-  """The ID of the affected user."""
-  userID: ID!
-
-  """The name of the affected user."""
-  userName: String!
-}
-
-"""User sync log entry connection."""
-type UserSyncLogEntryConnection {
-  """List of edges."""
-  edges: [UserSyncLogEntryEdge!]!
-
-  """List of nodes."""
-  nodes: [UserSyncLogEntry!]!
-
-  """Pagination information."""
-  pageInfo: PageInfo!
-}
-
-"""User sync log edge."""
-type UserSyncLogEntryEdge {
-  """Cursor for this edge that can be used for pagination."""
-  cursor: Cursor!
-
-  """The log entry."""
-  node: UserSyncLogEntry!
 }
 
 """A non-admin role assigned to a user by directory synchronization."""
@@ -12597,33 +12475,6 @@ input UserTeamOrder {
 enum UserTeamOrderField {
   """The unique slug of the team."""
   TEAM_SLUG
-}
-
-"""User updated log entry."""
-type UserUpdatedUserSyncLogEntry implements Node & UserSyncLogEntry {
-  """Creation time of the entry."""
-  createdAt: Time!
-
-  """ID of the entry."""
-  id: ID!
-
-  """Message that summarizes the log entry."""
-  message: String!
-
-  """The old email address of the user."""
-  oldUserEmail: String!
-
-  """The old name of the user."""
-  oldUserName: String!
-
-  """The email address of the updated user."""
-  userEmail: String!
-
-  """The ID of the updated user."""
-  userID: ID!
-
-  """The name of the updated user."""
-  userName: String!
 }
 
 """Resource type."""
