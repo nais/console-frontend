@@ -1,13 +1,13 @@
+import { parseCloneMode } from '#lib/domain/postgres/recovery.js';
+import { addPageMeta } from '#lib/utils/pageMeta.js';
 import {
 	load_CreatePostgresEnvironments,
 	load_PostgresAvailableValues,
 	load_PostgresRecoveryBackups,
-	load_PostgresRecoveryBackup,
 	load_PostgresRecoverySources,
-	load_PostgresRecoverySource
+	PostgresRecoveryBackupStore,
+	PostgresRecoverySourceStore
 } from '$houdini';
-import { addPageMeta } from '#lib/utils/pageMeta.js';
-import { parseCloneMode } from '#lib/domain/postgres/recovery.js';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 
@@ -66,14 +66,18 @@ export async function load(event) {
 					}
 				})
 			: null;
-	const source =
-		selectedEnvironment && sourceName && recoveryMode
-			? await load_PostgresRecoverySource({
-					event,
-					blocking: true,
-					variables: { team: event.params.team, env: selectedEnvironment, name: sourceName }
-				})
-			: null;
+	let source: Awaited<ReturnType<PostgresRecoverySourceStore['fetch']>> | null = null;
+	if (selectedEnvironment && sourceName && recoveryMode) {
+		const store = new PostgresRecoverySourceStore();
+		const unsubscribe = store.subscribe(() => {});
+		source = await store
+			.fetch({
+				event,
+				blocking: true,
+				variables: { team: event.params.team, env: selectedEnvironment, name: sourceName }
+			})
+			.finally(unsubscribe);
+	}
 	const backups =
 		selectedEnvironment && backupMode
 			? await load_PostgresRecoveryBackups({
@@ -86,14 +90,18 @@ export async function load(event) {
 					}
 				})
 			: null;
-	const backup =
-		selectedEnvironment && backupName && backupMode
-			? await load_PostgresRecoveryBackup({
-					event,
-					blocking: true,
-					variables: { team: event.params.team, env: selectedEnvironment, name: backupName }
-				})
-			: null;
+	let backup: Awaited<ReturnType<PostgresRecoveryBackupStore['fetch']>> | null = null;
+	if (selectedEnvironment && backupName && backupMode) {
+		const store = new PostgresRecoveryBackupStore();
+		const unsubscribe = store.subscribe(() => {});
+		backup = await store
+			.fetch({
+				event,
+				blocking: true,
+				variables: { team: event.params.team, env: selectedEnvironment, name: backupName }
+			})
+			.finally(unsubscribe);
+	}
 	return {
 		...(await addPageMeta(event, { title: 'Create Postgres' })),
 		...environments,
@@ -106,8 +114,8 @@ export async function load(event) {
 		recoveryMode,
 		backupMode,
 		recoverySources: sources ? get(sources.PostgresRecoverySources) : null,
-		recoverySource: source ? get(source.PostgresRecoverySource) : null,
+		recoverySource: source,
 		recoveryBackups: backups ? get(backups.PostgresRecoveryBackups) : null,
-		recoveryBackup: backup ? get(backup.PostgresRecoveryBackup) : null
+		recoveryBackup: backup
 	};
 }

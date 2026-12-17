@@ -5,15 +5,23 @@ import { vi } from 'vitest';
 import CreatePage from '../../../routes/(console)/team/[team]/postgres/create/+page.svelte';
 import { load } from '../../../routes/(console)/team/[team]/postgres/create/+page.js';
 
-const { loadEnvironments, loadOptions, loadSources, loadSource, loadBackups, loadBackup } =
-	vi.hoisted(() => ({
-		loadSources: vi.fn(),
-		loadSource: vi.fn(),
-		loadBackups: vi.fn(),
-		loadBackup: vi.fn(),
-		loadEnvironments: vi.fn(),
-		loadOptions: vi.fn()
-	}));
+const {
+	loadEnvironments,
+	loadOptions,
+	loadSources,
+	fetchSource,
+	loadBackups,
+	fetchBackup,
+	subscribe
+} = vi.hoisted(() => ({
+	loadSources: vi.fn(),
+	fetchSource: vi.fn(),
+	loadBackups: vi.fn(),
+	fetchBackup: vi.fn(),
+	loadEnvironments: vi.fn(),
+	loadOptions: vi.fn(),
+	subscribe: vi.fn()
+}));
 
 vi.mock('$app/forms', () => ({ enhance: () => {} }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -25,9 +33,15 @@ vi.mock('$houdini', () => ({
 	load_CreatePostgresEnvironments: loadEnvironments,
 	load_PostgresAvailableValues: loadOptions,
 	load_PostgresRecoverySources: loadSources,
-	load_PostgresRecoverySource: loadSource,
 	load_PostgresRecoveryBackups: loadBackups,
-	load_PostgresRecoveryBackup: loadBackup
+	PostgresRecoverySourceStore: class {
+		subscribe = subscribe;
+		fetch = fetchSource;
+	},
+	PostgresRecoveryBackupStore: class {
+		subscribe = subscribe;
+		fetch = fetchBackup;
+	}
 }));
 
 const environments = [
@@ -214,50 +228,66 @@ describe('Postgres creation loading', () => {
 		]);
 	});
 	test('loads the preset source and paginated sources in the same team/environment', async () => {
+		const unsubscribe = vi.fn();
+		subscribe.mockReturnValueOnce(unsubscribe);
 		loadEnvironments.mockResolvedValue({
 			CreatePostgresEnvironments: readable({ data: { team: { environments } } })
 		});
 		loadOptions.mockResolvedValue({ PostgresAvailableValues: readable({ data: null }) });
 		loadSources.mockResolvedValue({ PostgresRecoverySources: readable({ data: null }) });
-		loadSource.mockResolvedValue({ PostgresRecoverySource: readable({ data: null }) });
-		const result = await load({
+		const snapshot = { data: { team: { environment: { postgres: { name: 'original' } } } } };
+		fetchSource.mockResolvedValue(snapshot);
+		const event = {
 			parent: async () => ({ viewerIsMember: true }),
 			params: { team: 'test' },
 			url: new URL(
 				'https://console.test/team/test/postgres/create?mode=recovery&environment=prod&source=original&after=cursor'
 			)
-		} as Parameters<typeof load>[0]);
+		} as Parameters<typeof load>[0];
+		const result = await load(event);
 		expect(result.recoveryMode).toBe(true);
 		expect(result.selectedEnvironment).toBe('prod');
 		expect(loadSources).toHaveBeenCalledWith(
 			expect.objectContaining({ variables: { team: 'test', env: 'prod', after: 'cursor' } })
 		);
-		expect(loadSource).toHaveBeenCalledWith(
-			expect.objectContaining({ variables: { team: 'test', env: 'prod', name: 'original' } })
-		);
+		expect(fetchSource).toHaveBeenCalledWith({
+			event,
+			blocking: true,
+			variables: { team: 'test', env: 'prod', name: 'original' }
+		});
+		expect(result.recoverySource).toEqual(snapshot);
+		expect(unsubscribe).toHaveBeenCalledOnce();
 	});
 	test('loads the preset backup and paginated backups for team members in backup mode', async () => {
+		const unsubscribe = vi.fn();
+		subscribe.mockReturnValueOnce(unsubscribe);
 		loadEnvironments.mockResolvedValue({
 			CreatePostgresEnvironments: readable({ data: { team: { environments } } })
 		});
 		loadOptions.mockResolvedValue({ PostgresAvailableValues: readable({ data: null }) });
 		loadBackups.mockResolvedValue({ PostgresRecoveryBackups: readable({ data: null }) });
-		loadBackup.mockResolvedValue({ PostgresRecoveryBackup: readable({ data: null }) });
-		const result = await load({
+		const snapshot = { data: null, errors: [{ message: 'Backup unavailable.' }] };
+		fetchBackup.mockResolvedValue(snapshot);
+		const event = {
 			parent: async () => ({ viewerIsMember: true }),
 			params: { team: 'test' },
 			url: new URL(
 				'https://console.test/team/test/postgres/create?mode=backup&environment=prod&backup=frogres-dr-1&after=cursor'
 			)
-		} as Parameters<typeof load>[0]);
+		} as Parameters<typeof load>[0];
+		const result = await load(event);
 		expect(result.backupMode).toBe(true);
 		expect(result.selectedEnvironment).toBe('prod');
 		expect(loadBackups).toHaveBeenCalledWith(
 			expect.objectContaining({ variables: { team: 'test', env: 'prod', after: 'cursor' } })
 		);
-		expect(loadBackup).toHaveBeenCalledWith(
-			expect.objectContaining({ variables: { team: 'test', env: 'prod', name: 'frogres-dr-1' } })
-		);
+		expect(fetchBackup).toHaveBeenCalledWith({
+			event,
+			blocking: true,
+			variables: { team: 'test', env: 'prod', name: 'frogres-dr-1' }
+		});
+		expect(result.recoveryBackup).toEqual(snapshot);
+		expect(unsubscribe).toHaveBeenCalledOnce();
 	});
 	test('rejects non-members when requesting backup mode even if admin', async () => {
 		await expect(
