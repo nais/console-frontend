@@ -136,19 +136,25 @@
 		};
 	});
 
-	const refreshCookie = graphql(`
-		query RefreshCookie {
-			me {
-				__typename
-			}
-		}
-	`);
-
 	onMount(() => {
 		const refreshCookieInterval = setInterval(
 			async () => {
 				if (user?.__typename !== 'User') return;
-				refreshCookie.fetch({ policy: 'NoCache' });
+				const refreshCookie = graphql(`
+					query RefreshCookie {
+						me {
+							__typename
+						}
+					}
+				`);
+				const unsubscribe = refreshCookie.subscribe(() => {});
+				try {
+					await refreshCookie.fetch({ policy: 'NoCache' });
+				} catch (error) {
+					console.error('Unable to refresh the session cookie:', error);
+				} finally {
+					unsubscribe();
+				}
 			},
 			1000 * 60 * 10
 		);

@@ -1,7 +1,12 @@
 import { reconcilerStatusOwner } from '#lib/reconcilerStatus.js';
 import { appVersionUpdated, checkForUpdate, reloadForUpdate } from '#lib/stores/appVersion.js';
 import { afterNavigate } from '$app/navigation';
-import { AdminReconcilerStatusStore, UserInfoStore, load_UserInfo } from '$houdini';
+import {
+	AdminReconcilerStatusStore,
+	RefreshCookieStore,
+	UserInfoStore,
+	load_UserInfo
+} from '$houdini';
 import { setClientStarted } from '$houdini/plugins/houdini-svelte/runtime/adapter.js';
 import { initClient } from '$houdini/plugins/houdini-svelte/runtime/client.js';
 import { flushSync, mount, unmount } from 'svelte';
@@ -34,12 +39,18 @@ vi.mock('$app/state', () => ({
 	navigating: navigationState,
 	updated: { current: false }
 }));
-vi.mock('$houdini', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$houdini')>()),
-	UserInfoStore: class {},
-	load_UserInfo: vi.fn(),
-	graphql: () => ({ fetch: vi.fn() })
-}));
+vi.mock('$houdini', async (importOriginal) => {
+	const houdini = await importOriginal<typeof import('$houdini')>();
+	return {
+		...houdini,
+		UserInfoStore: class {},
+		load_UserInfo: vi.fn(),
+		graphql: (document: string) =>
+			document.includes('query RefreshCookie')
+				? new houdini.RefreshCookieStore()
+				: { fetch: vi.fn() }
+	};
+});
 vi.mock('#lib/stores/theme.svelte.js', () => ({ themeSwitch: { theme: 'light' } }));
 vi.mock('#lib/stores/appVersion.js', async () => {
 	const { writable } = await import('svelte/store');
@@ -194,6 +205,54 @@ function renderLayout(initialData: LayoutProps['data']) {
 	flushSync();
 	return current;
 }
+
+it.each(['success', 'GraphQL error', 'network rejection'])(
+	'releases the pending NoCache cookie refresh after layout destruction on %s',
+	async (outcome) => {
+		const pending = Promise.withResolvers<Response>();
+		network.mockReturnValueOnce(pending.promise);
+		const fetch = vi.spyOn(RefreshCookieStore.prototype, 'fetch');
+		const subscribe = RefreshCookieStore.prototype.subscribe;
+		const unsubscribe = vi.fn();
+		const subscription = vi
+			.spyOn(RefreshCookieStore.prototype, 'subscribe')
+			.mockImplementation(function (this: RefreshCookieStore, ...args) {
+				const release = subscribe.apply(this, args);
+				return () => {
+					release();
+					unsubscribe();
+				};
+			});
+		renderLayout(data({ isAdmin: false }));
+
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+		expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ policy: 'NoCache' }));
+		expect(network).toHaveBeenCalledOnce();
+		expect(JSON.parse(String(network.mock.calls[0]?.[1]?.body)).operationName).toBe(
+			'RefreshCookie'
+		);
+		expect(subscription).toHaveBeenCalledOnce();
+		expect(unsubscribe).not.toHaveBeenCalled();
+
+		await unmount(component!);
+		component = undefined;
+		expect(unsubscribe).not.toHaveBeenCalled();
+		if (outcome === 'network rejection') {
+			pending.reject(new Error('Cookie refresh failed'));
+		} else {
+			pending.resolve(
+				Response.json(
+					outcome === 'success'
+						? { data: { me: { __typename: 'User', id: 'alice' } } }
+						: { errors: [{ message: 'Cookie refresh failed' }] }
+				)
+			);
+		}
+		await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(network).toHaveBeenCalledOnce();
+	}
+);
 
 it.each([
 	{ from: '/team/nais', to: '/vulnerabilities', loading: true },
