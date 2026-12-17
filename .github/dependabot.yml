@@ -26,6 +26,24 @@ updates:
       - dependency-name: "typescript"
         versions: [">=6.1.0"]
 
+  - package-ecosystem: "npm"
+    directory: "/tests/package-consumer"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+    groups:
+      npm-package-consumer:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "svelte"
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -15,17 +15,13 @@ function pnpm(args, cwd) {
 try {
 	pnpm(['--dir', 'packages/ui', 'pack', '--pack-destination', temporary], root);
 	const consumer = join(temporary, 'consumer');
-	cpSync(resolve(root, 'tests/package-consumer'), consumer, { recursive: true });
-	pnpm(
-		[
-			'add',
-			'--ignore-workspace',
-			'--store-dir',
-			join(temporary, 'store'),
-			join(temporary, `nais-ui-${version}.tgz`)
-		],
-		consumer
-	);
+	const store = join(temporary, 'store');
+	cpSync(resolve(root, 'tests/package-consumer'), consumer, {
+		recursive: true,
+		filter: (source) => !['node_modules', 'dist', 'dist-server'].includes(basename(source))
+	});
+	pnpm(['install', '--frozen-lockfile', '--lockfile-only', '--store-dir', store], consumer);
+	pnpm(['add', '--store-dir', store, join(temporary, `nais-ui-${version}.tgz`)], consumer);
 	pnpm(['run', 'check'], consumer);
 	pnpm(['run', 'build'], consumer);
 	pnpm(['run', 'build:ssr'], consumer);

@@ -60,6 +60,16 @@ pnpm --filter @nais/ui exec svelte-package --watch
 - **Packed consumer:** `pnpm run test:package` packs the library and installs the tarball into a temporary standalone Svelte app outside the workspace. It checks types and builds client and SSR output using the minimum supported Svelte version. It needs access to the consumer's dependency registries, cleans up its temporary files, and does not publish anything.
 - **Browser behavior:** After `pnpm exec playwright install chromium`, run `pnpm run test:browser ui-package`. It runs the consumer fixture in Chromium with the workspace package, without Console CSS, to check forms, styling and themed overlays. This command also starts the authentication fixture and builds Console. It does not install or test the packed tarball.
 
+The standalone consumer has its own checked-in lockfile and Dependabot updates. From the repository root:
+
+```bash
+pnpm -C tests/package-consumer outdated
+pnpm -C tests/package-consumer update --latest --lockfile-only vite @sveltejs/vite-plugin-svelte svelte-check
+pnpm run test:package
+```
+
+Commit the consumer manifest and lockfile together. Keep the Svelte pin at the package's minimum supported version and update TypeScript alongside the main workspace. The packed consumer check validates the lockfile before adding the tarball to the temporary copy.
+
 ### Version and release
 
 For a publishable package change, run `pnpm changeset` from the repository root, select `@nais/ui`, and include the generated Changeset with the change. App-only changes do not need a UI Changeset.
