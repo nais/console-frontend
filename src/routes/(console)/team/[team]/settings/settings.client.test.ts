@@ -1,4 +1,4 @@
-import { cache } from '$houdini';
+import { cache, CurrentDeployKeyStore } from '$houdini';
 import type { UpdateTeamEnvironmentInput, UpdateTeamInput } from '$houdini/graphql/inputs';
 import { setClientStarted } from '$houdini/plugins/houdini-svelte/runtime/adapter.js';
 import { buildSchema, graphql, GraphQLError, GraphQLSchema } from 'graphql';
@@ -200,6 +200,19 @@ function requests(operation: string) {
 }
 
 test('links a confirmed new key after a read-only recovery, without starting a second write', async () => {
+	const subscribe = CurrentDeployKeyStore.prototype.subscribe;
+	const releases: ReturnType<typeof vi.fn>[] = [];
+	const subscription = vi
+		.spyOn(CurrentDeployKeyStore.prototype, 'subscribe')
+		.mockImplementation(function (this: CurrentDeployKeyStore, ...args) {
+			const release = vi.fn(subscribe.apply(this, args));
+			releases.push(release);
+			return release;
+		});
+	onTestFinished(() => {
+		subscription.mockRestore();
+	});
+
 	const firstRead = Promise.withResolvers<Response>();
 	deliver.mockImplementation((name, response) => {
 		return name === 'CurrentDeployKey' && requests(name).length === 1
@@ -212,13 +225,18 @@ test('links a confirmed new key after a read-only recovery, without starting a s
 	create.click();
 	await vi.waitFor(() => expect(requests('CurrentDeployKey')).toHaveLength(1));
 	expect(button('Cancel', dialog()!).disabled).toBe(true);
+	expect(releases).toHaveLength(1);
+	expect(releases[0]).not.toHaveBeenCalled();
 
 	firstRead.reject(new Error('fixture-key-1'));
 	await vi.waitFor(() => expect(dialog()?.textContent).toContain('The deploy key was created'));
 	expect(dialog()?.textContent).not.toContain('fixture-key-1');
+	expect(releases[0]).toHaveBeenCalledOnce();
 	click('Check current key', dialog()!);
 
 	await vi.waitFor(() => expect(dialog()).toBeNull());
+	expect(releases).toHaveLength(2);
+	expect(releases[1]).toHaveBeenCalledOnce();
 	expect(button('Copy key')).toBeDefined();
 	expect(button('Rotate key')).toBeDefined();
 	click('Show deploy key');

@@ -182,8 +182,10 @@
 
 			if (destroyed || !canManageKey) return;
 			showKey = false;
+			const unsubscribe = currentDeployKey.subscribe(() => {});
 			const result = await currentDeployKey
 				.fetch({ variables: { team: teamSlug }, policy: 'NetworkOnly' })
+				.finally(unsubscribe)
 				.catch(() => null);
 			const team = result?.data?.team;
 			if (
