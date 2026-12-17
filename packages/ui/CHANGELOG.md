@@ -1,5 +1,11 @@
 # @nais/ui
 
+## 0.3.1
+
+### Patch Changes
+
+- 03bc0ee: Update the Lucide Svelte dependency to 1.87.0.
+
 ## 0.3.0
 
 ### Minor Changes
