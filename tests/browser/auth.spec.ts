@@ -545,6 +545,51 @@ test('authenticated SSR is reused during hydration and pathname navigation is ve
 	expect(operations.filter((name) => name === 'TenantActivityLog')).toHaveLength(1);
 });
 
+test('service account roles render on the server and update across edits and navigation', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	const base = '/admin/service_accounts';
+	const response = await page.goto(`${base}/alpha`);
+	expect(response?.status()).toBe(200);
+	expect(await response?.text()).toMatch(/<dt\b[^>]*>auditor<\/dt>/);
+	await hydrated(page);
+
+	const roles = page.getByRole('region', { name: 'Assigned Roles' });
+	await expect(roles.getByText('Inspect audit logs')).toBeVisible();
+	const openEditor = async () => {
+		await page.getByRole('button', { name: 'Actions' }).click();
+		await page.getByRole('menuitem', { name: 'Edit roles' }).click();
+	};
+	const dialog = page.getByRole('dialog', { name: 'Edit roles' });
+	await openEditor();
+	await expect(dialog.getByRole('checkbox', { name: 'auditor' })).toBeChecked();
+	await dialog.getByRole('checkbox', { name: 'publisher' }).check();
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(roles.locator('dt')).toHaveText(['auditor', 'publisher']);
+
+	await openEditor();
+	await expect(dialog.getByRole('checkbox', { name: 'publisher' })).toBeChecked();
+	await dialog.getByRole('checkbox', { name: 'publisher' }).uncheck();
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(roles.locator('dt')).toHaveText(['auditor']);
+
+	await page.evaluate(() => (document.documentElement.dataset.authNavigation = 'mounted'));
+	await (await navigationLink(page, `${base}/beta`)).click();
+	await expect(roles.locator('dt')).toHaveText(['publisher']);
+	await expect(roles.getByText('Publish artifacts')).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.dataset.authNavigation)).toBe(
+		'mounted'
+	);
+	expect((await auth.operations()).filter((name) => name.includes('ServiceAccount'))).toEqual([
+		'AdminServiceAccountDetail',
+		'AssignRoleToServiceAccount',
+		'RevokeRoleFromServiceAccount',
+		'AdminServiceAccountDetail'
+	]);
+});
+
 test('expired sessions stop native preloads before universal GraphQL loaders', async ({
 	page,
 	auth

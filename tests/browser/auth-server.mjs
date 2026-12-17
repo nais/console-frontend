@@ -8,6 +8,7 @@ process.env.LEGACY_DEPLOY_DISABLED = 'false';
 const { handler } = await import('../../build/handler.js');
 const requests = new Map();
 const adminUsers = new Map();
+const serviceAccountGrants = new Map();
 const pageInfo = {
 	__typename: 'PageInfo',
 	hasNextPage: false,
@@ -32,6 +33,47 @@ const user = {
 	isAdmin: false,
 	teams: memberships
 };
+
+const serviceAccountRoles = [
+	{ name: 'publisher', description: 'Publish artifacts' },
+	{ name: 'auditor', description: 'Inspect audit logs' }
+].map((role) => ({ __typename: 'Role', id: role.name, ...role }));
+
+function roleConnection(roles) {
+	return {
+		__typename: 'RoleConnection',
+		pageInfo,
+		edges: roles.map((node) => ({ __typename: 'RoleEdge', cursor: node.id, node }))
+	};
+}
+
+function serviceAccount(id, accountID, change) {
+	const key = `${id}:${accountID}`;
+	if (!serviceAccountGrants.has(key)) {
+		serviceAccountGrants.set(key, new Set([accountID === 'alpha' ? 'auditor' : 'publisher']));
+	}
+	const granted = serviceAccountGrants.get(key);
+	if (change?.grant) granted.add(change.roleName);
+	else if (change) granted.delete(change.roleName);
+	return {
+		__typename: 'ServiceAccount',
+		id: accountID,
+		name: accountID,
+		description: '',
+		createdAt: '2026-01-30T12:00:00Z',
+		updatedAt: '2026-01-30T12:00:00Z',
+		lastUsedAt: null,
+		team: null,
+		roles: roleConnection(serviceAccountRoles.filter((role) => granted.has(role.name))),
+		workloadBindings: {
+			__typename: 'ServiceAccountWorkloadBindingConnection',
+			pageInfo,
+			edges: []
+		},
+		tokens: { __typename: 'ServiceAccountTokenConnection', pageInfo, edges: [] },
+		activityLog: { __typename: 'ActivityLogEntryConnection', pageInfo, edges: [] }
+	};
+}
 
 function managedUsers(id) {
 	if (!adminUsers.has(id)) {
@@ -311,6 +353,27 @@ async function serve(request, response) {
 		case 'AdminUsers':
 			json(response, { data: { users: usersConnection(entries, variables) } });
 			return;
+		case 'AdminServiceAccountDetail':
+			json(response, {
+				data: {
+					serviceAccount: serviceAccount(id, variables.id),
+					roles: roleConnection(serviceAccountRoles)
+				}
+			});
+			return;
+		case 'AssignRoleToServiceAccount':
+		case 'RevokeRoleFromServiceAccount': {
+			const { serviceAccountID, roleName } = variables.input;
+			const grant = operationName === 'AssignRoleToServiceAccount';
+			json(response, {
+				data: {
+					[grant ? 'assignRoleToServiceAccount' : 'revokeRoleFromServiceAccount']: {
+						serviceAccount: serviceAccount(id, serviceAccountID, { grant, roleName })
+					}
+				}
+			});
+			return;
+		}
 		case 'AdminGrantUserAdmin':
 		case 'AdminRevokeUserAdmin': {
 			const target = entries.find((user) => user.email === variables.email);

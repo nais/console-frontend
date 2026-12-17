@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { graphql, paginatedFragment, type ServiceAccountRolesFragment } from '$houdini';
+	import { fragment, graphql, type ServiceAccountRolesFragment } from '$houdini';
 	import {
 		BodyLong,
 		Checkbox,
@@ -24,12 +24,12 @@
 	const uid = $props.id();
 
 	const actualRoles = $derived(
-		paginatedFragment(
+		fragment(
 			serviceAccountRoles,
 			graphql(`
 				fragment ServiceAccountRolesFragment on ServiceAccount {
 					id
-					roles(first: 20) @paginate {
+					roles(first: 20) {
 						edges {
 							node {
 								name
@@ -67,11 +67,11 @@
 	let mutationError = $state<string | undefined>();
 
 	const list = $derived.by(() => {
-		if (!$actualRoles.data?.roles) {
+		if (!$actualRoles?.roles) {
 			return [];
 		}
 
-		const actualRoleNames = new Set($actualRoles.data.roles.edges.map(({ node }) => node.name));
+		const actualRoleNames = new Set($actualRoles.roles.edges.map(({ node }) => node.name));
 
 		return availableRoles
 			.map((role) => ({
@@ -97,7 +97,7 @@
 		const mutation = hasRole ? assignRole : revokeRole;
 		const result = await mutation.mutate({
 			input: {
-				serviceAccountID: $actualRoles.data?.id ?? '',
+				serviceAccountID: $actualRoles?.id ?? '',
 				roleName
 			}
 		});
