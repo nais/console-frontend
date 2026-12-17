@@ -10,6 +10,8 @@ import { load as loadEdit } from '../../../routes/(console)/team/[team]/settings
 
 const mocks = vi.hoisted(() => ({
 	access: vi.fn(),
+	subscribeAccess: vi.fn(),
+	unsubscribeAccess: vi.fn(),
 	list: vi.fn(),
 	listActivity: vi.fn(),
 	settings: vi.fn(),
@@ -19,7 +21,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$houdini', () => ({
-	load_WebhookManagementAccess: mocks.access,
+	WebhookManagementAccessStore: class {
+		subscribe = mocks.subscribeAccess;
+		fetch = mocks.access;
+	},
 	load_TeamWebhooks: mocks.list,
 	load_TeamWebhooksActivity: mocks.listActivity,
 	load_WebhookSettings: mocks.settings,
@@ -31,10 +36,8 @@ vi.mock('#lib/utils/pageMeta.js', () => ({ addPageMeta: async () => ({ meta: {} 
 
 function access(viewerIsMember = false, viewerIsOwner = false, isAdmin = false) {
 	mocks.access.mockResolvedValue({
-		WebhookManagementAccess: readable({
-			data: { team: { viewerIsMember, viewerIsOwner }, me: { __typename: 'User', isAdmin } },
-			errors: null
-		})
+		data: { team: { viewerIsMember, viewerIsOwner }, me: { __typename: 'User', isAdmin } },
+		errors: null
 	});
 }
 
@@ -65,6 +68,7 @@ const routes = {
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	mocks.subscribeAccess.mockReturnValue(mocks.unsubscribeAccess);
 	access();
 	mocks.settings.mockResolvedValue({
 		WebhookSettings: readable({
@@ -107,15 +111,27 @@ describe('webhook read authorization', () => {
 			variables: { team: 'my-team' },
 			blocking: true
 		});
+		expect(mocks.subscribeAccess).toHaveBeenCalledBefore(mocks.access);
+		expect(mocks.unsubscribeAccess).toHaveBeenCalledOnce();
 	});
 
 	it('fails explicitly when access cannot be verified', async () => {
-		mocks.access.mockResolvedValue({
-			WebhookManagementAccess: readable({ data: null, errors: [{ message: 'API unavailable' }] })
-		});
+		mocks.access.mockResolvedValue({ data: null, errors: [{ message: 'API unavailable' }] });
 		await expect(loadAccess(event() as Parameters<typeof loadAccess>[0])).rejects.toMatchObject({
 			status: 500
 		});
+		expect(mocks.unsubscribeAccess).toHaveBeenCalledOnce();
+	});
+
+	it('keeps the subscription until a rejected access request settles', async () => {
+		const request = Promise.withResolvers<never>();
+		const failure = new Error('Connection lost');
+		mocks.access.mockReturnValue(request.promise);
+		const result = loadAccess(event() as Parameters<typeof loadAccess>[0]);
+		expect(mocks.unsubscribeAccess).not.toHaveBeenCalled();
+		request.reject(failure);
+		await expect(result).rejects.toBe(failure);
+		expect(mocks.unsubscribeAccess).toHaveBeenCalledOnce();
 	});
 
 	it.each(Object.entries(routes))(

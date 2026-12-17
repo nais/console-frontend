@@ -1,15 +1,13 @@
-import { load_WebhookManagementAccess } from '$houdini';
 import { canViewWebhooks } from '#lib/domain/webhooks/webhooks.js';
+import { WebhookManagementAccessStore } from '$houdini';
 import { error } from '@sveltejs/kit';
-import { get } from 'svelte/store';
 
 export async function load(event) {
-	const { WebhookManagementAccess } = await load_WebhookManagementAccess({
-		event,
-		variables: { team: event.params.team },
-		blocking: true
-	});
-	const access = get(WebhookManagementAccess);
+	const store = new WebhookManagementAccessStore();
+	const unsubscribe = store.subscribe(() => {});
+	const access = await store
+		.fetch({ event, variables: { team: event.params.team }, blocking: true })
+		.finally(unsubscribe);
 	if (access.errors?.length || !access.data) {
 		error(500, 'Unable to verify webhook permissions.');
 	}
