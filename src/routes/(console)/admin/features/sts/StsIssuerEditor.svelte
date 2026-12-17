@@ -64,9 +64,15 @@
 		notice = '';
 	}
 
-	async function save(event: SubmitEvent) {
+	function discard() {
+		reset();
+		document.getElementById(addButtonId)?.focus();
+	}
+
+	async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
 		if (saving || !dirty) return;
+		const restoreFocus = event.currentTarget.contains(document.activeElement);
 		saving = true;
 		error = '';
 		notice = '';
@@ -74,35 +80,50 @@
 			const result = await update.mutate({
 				input: { environment, revision: saved.revision, externalSubjectTokenIssuers: issuers }
 			});
-			const configuration = result.data?.updateStsConfiguration?.configuration;
-			if (result.errors?.length || !configuration) {
+			const payload = result.data?.updateStsConfiguration;
+			if (result.errors?.length || !payload?.configuration) {
 				error = result.errors?.[0]?.message ?? 'Could not save the STS configuration.';
 				return;
 			}
-			saved = configuration;
+			saved = payload.configuration;
 			reset();
-			notice = `External subject-token issuers saved for ${environment}.`;
+			notice = `Issuer settings saved for ${environment}.`;
 		} catch {
 			error = 'Could not save the STS configuration. Check your connection and try again.';
 		} finally {
 			saving = false;
+			if (restoreFocus) {
+				await tick();
+				if (document.activeElement === document.body) {
+					document.getElementById(addButtonId)?.focus();
+				}
+			}
 		}
 	}
 </script>
 
 <form onsubmit={save} aria-labelledby={`${id}-heading`}>
-	<Heading id={`${id}-heading`} as="h3">External subject-token issuers for {environment}</Heading>
-	<p>
-		Add identity providers whose tokens can be exchanged by STS. Give each issuer a unique alias and
-		enter its exact HTTPS issuer URL, including any port or trailing slash.
-	</p>
+	<div class="editor-header">
+		<Heading id={`${id}-heading`} as="h3">{environment}</Heading>
+		<Button
+			id={addButtonId}
+			type="button"
+			variant="secondary"
+			size="small"
+			disabled={saving || rows.length >= 50}
+			onclick={addIssuer}
+		>
+			<PlusIcon aria-hidden="true" /> Add issuer
+		</Button>
+	</div>
 
 	{#each rows as row, index (row.id)}
 		<fieldset class="issuer" disabled={saving}>
-			<legend>Issuer {index + 1}</legend>
+			<legend class="sr-only">Issuer {index + 1}</legend>
 			<TextField
 				id={`${id}-alias-${row.id}`}
 				label="Alias"
+				size="small"
 				bind:value={row.alias}
 				placeholder="identity"
 				pattern={'[A-Za-z0-9][A-Za-z0-9._\\-]{0,62}'}
@@ -112,6 +133,7 @@
 			/>
 			<TextField
 				label="Issuer URL"
+				size="small"
 				type="url"
 				bind:value={row.issuerURL}
 				placeholder="https://identity.example.com"
@@ -121,6 +143,7 @@
 			<Button
 				type="button"
 				variant="tertiary"
+				size="icon-sm"
 				aria-label={`Remove issuer ${row.alias || index + 1}`}
 				onclick={() => removeIssuer(row.id)}
 			>
@@ -128,36 +151,39 @@
 			</Button>
 		</fieldset>
 	{:else}
-		<p>No external issuers configured.</p>
+		<p class="empty">No issuers configured.</p>
 	{/each}
-
-	<div class="actions">
-		<Button
-			id={addButtonId}
-			type="button"
-			variant="secondary"
-			disabled={saving || rows.length >= 50}
-			onclick={addIssuer}
-		>
-			<PlusIcon aria-hidden="true" /> Add external issuer
-		</Button>
-	</div>
 
 	{#if error}<Alert variant="error">{error}</Alert>{/if}
 	{#if notice}<Alert variant="success">{notice}</Alert>{/if}
 
-	<div class="actions">
-		<Button type="submit" loading={saving} disabled={!dirty || saving}>Save changes</Button>
-		<Button type="button" variant="tertiary" disabled={!dirty || saving} onclick={reset}>
-			Discard changes
-		</Button>
-	</div>
+	{#if dirty || saving}
+		<div class="actions">
+			<Button type="submit" size="small" loading={saving} disabled={saving}>Save changes</Button>
+			<Button type="button" variant="tertiary" size="small" disabled={saving} onclick={discard}>
+				Discard changes
+			</Button>
+		</div>
+	{/if}
 </form>
 
 <style>
 	form {
 		display: grid;
-		gap: var(--nais-space-16);
+		gap: var(--nais-space-12);
+	}
+
+	.editor-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--nais-space-8);
+	}
+
+	.empty {
+		margin: 0;
+		color: var(--muted-foreground);
 	}
 
 	.issuer {
@@ -167,9 +193,9 @@
 		gap: var(--nais-space-12);
 		min-width: 0;
 		margin: 0;
-		padding: var(--nais-space-12);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
+		padding: var(--nais-space-12) 0 0;
+		border: 0;
+		border-top: 1px solid var(--border);
 	}
 
 	.actions {

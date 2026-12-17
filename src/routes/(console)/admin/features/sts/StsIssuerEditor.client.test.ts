@@ -45,6 +45,7 @@ it('keeps unsaved issuers on failure and uses the returned revision on the next 
 	});
 	flushSync();
 	const form = document.querySelector('form')!;
+	expect(form.querySelector('button[type="submit"]')).toBeNull();
 	const aliasInput = form.querySelector<HTMLInputElement>('input[pattern]')!;
 	expect(aliasInput.checkValidity()).toBe(true);
 	aliasInput.value = 'invalid alias';
@@ -54,7 +55,7 @@ it('keeps unsaved issuers on failure and uses the returned revision on the next 
 	input.value = updated.issuerURL;
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
-	const submit = () => form.dispatchEvent(new Event('submit', { cancelable: true }));
+	const submit = () => form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
 
 	submit();
 	await vi.waitFor(() => expect(form.textContent).toContain('Save failed'));
@@ -64,11 +65,13 @@ it('keeps unsaved issuers on failure and uses the returned revision on the next 
 	});
 
 	submit();
-	await vi.waitFor(() => expect(form.textContent).toContain('saved for dev'));
+	await vi.waitFor(() => expect(form.textContent).toContain('Issuer settings saved for dev.'));
+	expect(form.querySelector('button[type="submit"]')).toBeNull();
 	form.querySelector<HTMLButtonElement>('[aria-label="Remove issuer identity"]')!.click();
 	flushSync();
 	submit();
 	expect(mutate).toHaveBeenNthCalledWith(3, {
 		input: { environment: 'dev', revision: '2', externalSubjectTokenIssuers: [] }
 	});
+	await vi.waitFor(() => expect(form.textContent).toContain('Issuer settings saved for dev.'));
 });
