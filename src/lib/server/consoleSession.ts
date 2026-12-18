@@ -3,30 +3,58 @@ import { GRAPHQL_ENDPOINT } from '$app/env/private';
 import type { RequestEvent } from '@sveltejs/kit';
 import ConsoleViewer from './consoleViewer.gql?raw';
 
-export async function readConsoleUser(event: RequestEvent): Promise<{ id: string } | null> {
-	if (!dev && !event.request.headers.get('cookie')) return null;
+type SessionResult =
+	| { user: { id: string } | null }
+	| {
+			failure:
+				| 'timeout'
+				| 'fetch_failed'
+				| 'upstream_http'
+				| 'invalid_response'
+				| 'graphql_errors'
+				| 'missing_identity';
+	  };
 
-	const response = await event.fetch(GRAPHQL_ENDPOINT || 'http://localhost:3000/graphql', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ query: ConsoleViewer, operationName: 'ConsoleViewer' }),
-		signal: AbortSignal.any([event.request.signal, AbortSignal.timeout(2000)]),
-		redirect: 'error'
-	});
+export async function readConsoleUser(event: RequestEvent): Promise<SessionResult> {
+	if (!dev && !event.request.headers.get('cookie')) return { user: null };
+
+	const timeout = AbortSignal.timeout(2000);
+	const signal = AbortSignal.any([event.request.signal, timeout]);
+	let response: Response;
+	try {
+		response = await event.fetch(GRAPHQL_ENDPOINT || 'http://localhost:3000/graphql', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ query: ConsoleViewer, operationName: 'ConsoleViewer' }),
+			signal,
+			redirect: 'error'
+		});
+	} catch (error) {
+		return {
+			failure: timeout.aborted && error === timeout.reason ? 'timeout' : 'fetch_failed'
+		};
+	}
 
 	if (response.status === 401) {
 		await response.body?.cancel();
-		return null;
+		return { user: null };
 	}
 	if (!response.ok) {
 		await response.body?.cancel();
-		throw new Error(`Session lookup failed with status ${response.status}`);
+		return { failure: 'upstream_http' };
 	}
 
-	const result: {
+	let result: {
 		data?: { me?: { __typename: string; id?: string } };
 		errors?: { message?: string; extensions?: { code?: string } }[];
-	} = await response.json();
+	};
+	try {
+		result = await response.json();
+	} catch (error) {
+		return {
+			failure: timeout.aborted && error === timeout.reason ? 'timeout' : 'invalid_response'
+		};
+	}
 
 	if (result.errors?.length) {
 		if (
@@ -34,13 +62,15 @@ export async function readConsoleUser(event: RequestEvent): Promise<{ id: string
 				(error) => error.message === 'Unauthorized' || error.extensions?.code === 'UNAUTHENTICATED'
 			)
 		) {
-			return null;
+			return { user: null };
 		}
-		throw new Error('Session lookup returned GraphQL errors');
+		return { failure: 'graphql_errors' };
 	}
 
 	const user = result.data?.me;
-	if (user?.__typename === 'User' && typeof user.id === 'string' && user.id) return { id: user.id };
-	if (user?.__typename === 'ServiceAccount') return null;
-	throw new Error('Session lookup did not return an identity');
+	if (user?.__typename === 'User' && typeof user.id === 'string' && user.id) {
+		return { user: { id: user.id } };
+	}
+	if (user?.__typename === 'ServiceAccount') return { user: null };
+	return { failure: 'missing_identity' };
 }

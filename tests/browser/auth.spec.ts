@@ -1,5 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const origin = 'http://127.0.0.1:4176';
 const test = base.extend<{
@@ -22,6 +24,30 @@ const test = base.extend<{
 			}
 		});
 	}
+});
+
+test('SvelteKit logs SSR and data errors once without changing their responses', () => {
+	const output = execFileSync(
+		process.execPath,
+		[fileURLToPath(new URL('./server-errors.mjs', import.meta.url))],
+		{ encoding: 'utf8', env: { ...process.env, LOG_LEVEL: 'info', VITE_SCHEMA_ENDPOINT: '' } }
+	);
+	const entries = output
+		.trim()
+		.split('\n')
+		.map((line) => JSON.parse(line));
+	expect(entries).toHaveLength(2);
+	for (const entry of entries) {
+		expect(entry).toMatchObject({
+			event: 'unexpected_server_error',
+			routeId: '/login',
+			method: 'GET',
+			status: 500,
+			timeToErrorMs: expect.any(Number)
+		});
+		expect(entry.timeToErrorMs).toBeGreaterThan(1_000);
+	}
+	expect(output).not.toMatch(/synthetic-private|LEGACY_DEPLOY_DISABLED|\bstack\b/);
 });
 
 async function navigationLink(page: Page, destination: string, preload = false) {

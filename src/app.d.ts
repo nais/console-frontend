@@ -13,6 +13,8 @@ declare global {
 			tenantName: string;
 			githubOrganization: string;
 			user?: { id: string } | null;
+			requestStartedAt?: number;
+			serverErrorLogged?: true;
 		}
 		interface PageData {
 			meta: {
