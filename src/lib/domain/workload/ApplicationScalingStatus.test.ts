@@ -1,10 +1,18 @@
 import { render } from 'svelte/server';
 import ApplicationScalingStatus from './ApplicationScalingStatus.svelte';
 
-test('distinguishes missing autoscaling from autoscaling disabled at zero', async () => {
-	const notSetUp = await render(ApplicationScalingStatus, {
-		props: { scaling: { minInstances: 1, maxInstances: 1, status: null } }
+test('shows unavailable status and keeps configured limits when autoscaling status is null', async () => {
+	const unavailable = await render(ApplicationScalingStatus, {
+		props: { scaling: { minInstances: 1, maxInstances: 4, status: null } }
 	});
+
+	expect(unavailable.body).toContain('Automatic scaling status is unavailable.');
+	expect(unavailable.body).toMatch(/Configured range<\/dt>\s*<dd[^>]*>1 – 4<\/dd>/);
+	expect(unavailable.body).not.toContain('Currently running');
+	expect(unavailable.body).not.toContain('Autoscaler target');
+});
+
+test('shows autoscaling disabled at zero', async () => {
 	const disabled = await render(ApplicationScalingStatus, {
 		props: {
 			scaling: {
@@ -20,8 +28,6 @@ test('distinguishes missing autoscaling from autoscaling disabled at zero', asyn
 		}
 	});
 
-	expect(notSetUp.body).toContain('Automatic scaling is not set up');
-	expect(notSetUp.body).not.toContain('Autoscaler target');
 	expect(disabled.body).toContain('Disabled');
 	expect(disabled.body).toContain('The application was scaled to zero.');
 	expect(disabled.body).toMatch(/Currently running<\/dt>\s*<dd[^>]*>0<\/dd>/);
