@@ -37,6 +37,9 @@ enum ActivityLogActivityType {
   """Activity log entry for deployment activity."""
   DEPLOYMENT
 
+  """Tenant feature settings were updated."""
+  FEATURE_SETTINGS_UPDATED
+
   """A generic kubernetes resource was created via apply."""
   GENERIC_KUBERNETES_RESOURCE_CREATED
 
@@ -358,6 +361,9 @@ enum ActivityLogEntryResourceType {
   All activity log entries related to deploy keys will use this resource type.
   """
   DEPLOY_KEY
+
+  """Tenant feature settings."""
+  FEATURE_SETTINGS
 
   """All activity log entries related to jobs will use this resource type."""
   JOB
@@ -3408,6 +3414,61 @@ type FeatureOpenSearch implements Node {
 
   """Unique identifier for the feature."""
   id: ID!
+}
+
+"""An activity log entry for a change to tenant feature settings."""
+type FeatureSettingsUpdatedActivityLogEntry implements ActivityLogEntry & Node {
+  """The identity of the actor who changed the settings."""
+  actor: String!
+
+  """When the entry was created."""
+  createdAt: Time!
+
+  """Details of the change."""
+  data: FeatureSettingsUpdatedActivityLogEntryData!
+
+  """The environment whose settings changed, if any."""
+  environmentName: String
+
+  """
+  GitHub Actions identity claims captured when the action was authenticated by a repository.
+  """
+  gitHubActorClaims: GitHubActorClaims
+
+  """The ID of the entry."""
+  id: ID!
+
+  """A summary of the activity."""
+  message: String!
+
+  """The name of the feature whose settings changed."""
+  resourceName: String!
+
+  """The type of resource affected."""
+  resourceType: ActivityLogEntryResourceType!
+
+  """The owning team, if any."""
+  teamSlug: Slug
+}
+
+"""Details of a feature settings update."""
+type FeatureSettingsUpdatedActivityLogEntryData {
+  """The settings that changed."""
+  updatedFields: [FeatureSettingsUpdatedField!]!
+}
+
+"""A changed feature setting."""
+type FeatureSettingsUpdatedField {
+  """The name of the setting."""
+  field: String!
+
+  """
+  The replacement value, when it can be shown in the tenant activity log.
+  """
+  newValue: String
+
+  """The previous value, when it can be shown in the tenant activity log."""
+  oldValue: String
 }
 
 type FeatureUnleash implements Node {

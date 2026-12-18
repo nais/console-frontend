@@ -620,6 +620,24 @@
 							}
 						}
 					}
+					... on FeatureSettingsUpdatedActivityLogEntry {
+						__typename
+						id
+						actor
+						createdAt
+						environmentName
+						message
+						resourceName
+						resourceType
+						teamSlug
+						featureSettingsUpdated: data {
+							updatedFields {
+								field
+								oldValue
+								newValue
+							}
+						}
+					}
 					... on ReconcilerConfiguredActivityLogEntry {
 						__typename
 					}

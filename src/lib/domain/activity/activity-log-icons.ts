@@ -128,6 +128,7 @@ export const icons: { [typename: string]: Component } = {
 
 	/* Fallback / infra ops */
 	TeamDeployKeyUpdatedActivityLogEntry: CogIcon,
+	FeatureSettingsUpdatedActivityLogEntry: CogIcon,
 	ReconcilerConfiguredActivityLogEntry: CogIcon,
 	ReconcilerEnabledActivityLogEntry: CogIcon,
 	ReconcilerDisabledActivityLogEntry: CogIcon,
