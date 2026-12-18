@@ -11,6 +11,7 @@ import ConfigDeletedActivityLogEntryText from './shared/texts/ConfigDeletedActiv
 import ConfigUpdatedActivityLogEntryText from './shared/texts/ConfigUpdatedActivityLogEntryText.svelte';
 import DefaultText from './shared/texts/DefaultText.svelte';
 import DeploymentActivityLogEntryText from './shared/texts/DeploymentActivityLogEntryText.svelte';
+import FeatureSettingsUpdatedActivityLogEntryText from './shared/texts/FeatureSettingsUpdatedActivityLogEntryText.svelte';
 import GenericKubernetesResourceActivityLogEntryText from './shared/texts/GenericKubernetesResourceActivityLogEntryText.svelte';
 import JobCreatedActivityLogEntryText from './shared/texts/JobCreatedActivityLogEntryText.svelte';
 import JobDeletedActivityLogEntryText from './shared/texts/JobDeletedActivityLogEntryText.svelte';
@@ -218,6 +219,8 @@ export function activityTextComponent(typename: string | null): Component<textCo
 			return VulnerabilityUpdatedActivityLogEntryText as Component<textComponentProps>;
 		case 'VulnerabilitySuppressionActivityLogEntry':
 			return VulnerabilitySuppressionActivityLogEntryText as Component<textComponentProps>;
+		case 'FeatureSettingsUpdatedActivityLogEntry':
+			return FeatureSettingsUpdatedActivityLogEntryText as Component<textComponentProps>;
 		case 'WebhookCreatedActivityLogEntry':
 		case 'WebhookDeletedActivityLogEntry':
 		case 'WebhookUpdatedActivityLogEntry':

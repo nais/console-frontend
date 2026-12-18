@@ -31,6 +31,11 @@
 			tab: 'Service accounts',
 			routeId: '/(console)/admin/service_accounts',
 			withSubRoutes: true
+		},
+		{
+			tab: 'Features',
+			routeId: '/(console)/admin/features',
+			withSubRoutes: true
 		}
 	];
 

@@ -92,6 +92,8 @@ export function activityTooltip(typename: string): string {
 		case 'RoleAssignedToServiceAccountActivityLogEntry':
 		case 'RoleRevokedFromServiceAccountActivityLogEntry':
 			return 'Service account';
+		case 'FeatureSettingsUpdatedActivityLogEntry':
+			return 'Feature settings';
 		case 'ReconcilerConfiguredActivityLogEntry':
 		case 'ReconcilerEnabledActivityLogEntry':
 		case 'ReconcilerDisabledActivityLogEntry':
