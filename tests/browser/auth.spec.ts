@@ -563,15 +563,18 @@ test('service account roles render on the server and update across edits and nav
 		await page.getByRole('menuitem', { name: 'Edit roles' }).click();
 	};
 	const dialog = page.getByRole('dialog', { name: 'Edit roles' });
+	const publisher = dialog.getByRole('checkbox', { name: 'publisher' });
 	await openEditor();
 	await expect(dialog.getByRole('checkbox', { name: 'auditor' })).toBeChecked();
-	await dialog.getByRole('checkbox', { name: 'publisher' }).check();
+	await publisher.click();
+	await expect(publisher).toBeChecked();
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(roles.locator('dt')).toHaveText(['auditor', 'publisher']);
 
 	await openEditor();
-	await expect(dialog.getByRole('checkbox', { name: 'publisher' })).toBeChecked();
-	await dialog.getByRole('checkbox', { name: 'publisher' }).uncheck();
+	await expect(publisher).toBeChecked();
+	await publisher.click();
+	await expect(publisher).not.toBeChecked();
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(roles.locator('dt')).toHaveText(['auditor']);
 

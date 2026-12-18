@@ -232,7 +232,13 @@
 	{#snippet header()}
 		<Heading size="small" as="h3">Edit roles</Heading>
 	{/snippet}
-	<ServiceAccountRoles serviceAccountRoles={serviceAccount} {availableRoles} editable />
+	{#key serviceAccount.id}
+		<ServiceAccountRoles
+			serviceAccountRoles={serviceAccount}
+			{availableRoles}
+			editable={canManage}
+		/>
+	{/key}
 	{#snippet footer()}
 		<Button size="small" onclick={() => (editRolesOpen = false)}>Done</Button>
 	{/snippet}

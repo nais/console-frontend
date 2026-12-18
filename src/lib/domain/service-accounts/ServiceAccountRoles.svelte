@@ -64,7 +64,10 @@
 		}
 	`);
 
-	let mutationError = $state<string | undefined>();
+	const unconfirmed =
+		'Unable to confirm the role change. The change may have been saved. Refresh the page before trying again.';
+	let mutationError = $state<string>();
+	let pendingRoles = $state.raw<string[]>();
 
 	const list = $derived.by(() => {
 		if (!$actualRoles?.roles) {
@@ -82,31 +85,53 @@
 			.sort((a, b) => a.name.localeCompare(b.name));
 	});
 
-	const handleOnChange = async (
-		e: Event & { currentTarget: EventTarget & HTMLFieldSetElement }
-	) => {
-		if (!editable) {
+	const selectedRoles = $derived(list.filter((role) => role.hasRole).map((role) => role.name));
+
+	async function handleOnChange(e: Event) {
+		const target = e.target;
+		if (!(target instanceof HTMLInputElement)) return;
+		const roleName = target.value;
+		const assign = target.checked;
+		const hadRole = (pendingRoles ?? selectedRoles).includes(roleName);
+		target.checked = hadRole;
+		if (!editable || pendingRoles || assign === hadRole) return;
+
+		const serviceAccountID = $actualRoles?.id;
+		if (!serviceAccountID) {
+			mutationError = unconfirmed;
 			return;
 		}
 
 		mutationError = undefined;
-		const target = e.target as HTMLInputElement;
-		const roleName = target.value;
-		const hasRole = target.checked;
-
-		const mutation = hasRole ? assignRole : revokeRole;
-		const result = await mutation.mutate({
-			input: {
-				serviceAccountID: $actualRoles?.id ?? '',
-				roleName
+		pendingRoles = selectedRoles;
+		try {
+			const mutation = assign ? assignRole : revokeRole;
+			const { data, errors } = await mutation.mutate({ input: { serviceAccountID, roleName } });
+			if (errors?.length) {
+				const rejected =
+					!data &&
+					errors.every(
+						({ extensions }) =>
+							extensions?.code === 'GRAPHQL_PARSE_FAILED' ||
+							extensions?.code === 'GRAPHQL_VALIDATION_FAILED'
+					);
+				mutationError = rejected ? errors[0].message : unconfirmed;
+				return;
 			}
-		});
 
-		if ((result.errors?.length ?? 0) > 0) {
-			target.checked = !hasRole;
-			mutationError = result.errors![0].message;
+			const account =
+				data &&
+				('assignRoleToServiceAccount' in data
+					? data.assignRoleToServiceAccount?.serviceAccount
+					: data.revokeRoleFromServiceAccount?.serviceAccount);
+			if (account?.id !== serviceAccountID) mutationError = unconfirmed;
+		} catch (error) {
+			console.error('Unable to confirm service account role change:', error);
+			mutationError = unconfirmed;
+		} finally {
+			pendingRoles = undefined;
 		}
-	};
+	}
 </script>
 
 <section aria-labelledby="roles-heading-{uid}">
@@ -120,9 +145,10 @@
 			<ErrorMessage>{mutationError}</ErrorMessage>
 		{/if}
 		<CheckboxGroup
-			value={list.filter((r) => r.hasRole).map((r) => r.name)}
+			value={[...(pendingRoles ?? selectedRoles)]}
 			legend="Assigned roles"
 			hideLegend
+			disabled={pendingRoles !== undefined}
 			onchange={handleOnChange}
 		>
 			{#each list as role (role.name)}
