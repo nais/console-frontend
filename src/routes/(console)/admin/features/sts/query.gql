@@ -14,6 +14,7 @@ query AdminStsConfiguration($environment: String!) @cache(policy: NetworkOnly) {
 			externalSubjectTokenIssuers {
 				alias
 				issuerURL
+				discoveryURL
 			}
 		}
 	}

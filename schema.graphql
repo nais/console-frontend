@@ -9665,6 +9665,11 @@ type StsIssuer {
   """The alias used to refer to the issuer."""
   alias: String!
 
+  """
+  The custom URL for the issuer's OpenID Connect discovery document, if configured.
+  """
+  discoveryURL: String
+
   """The issuer's exact HTTPS URL."""
   issuerURL: String!
 }
@@ -9675,6 +9680,11 @@ input StsIssuerInput {
   A unique alias of up to 63 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit.
   """
   alias: String!
+
+  """
+  An optional HTTPS URL for the issuer's OpenID Connect discovery document, without credentials, a query, or a fragment. Omit it to use the issuer's default discovery URL.
+  """
+  discoveryURL: String
 
   """
   The issuer's exact HTTPS URL, without credentials, a query, or a fragment.

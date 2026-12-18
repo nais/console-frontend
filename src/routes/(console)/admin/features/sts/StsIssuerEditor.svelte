@@ -12,20 +12,32 @@
 	const id = $props.id();
 	let nextId = 0;
 	const makeRows = (issuers: readonly Issuer[]) =>
-		issuers.map(({ alias, issuerURL }) => ({ id: nextId++, alias, issuerURL }));
+		issuers.map(({ alias, issuerURL, discoveryURL }) => ({
+			id: nextId++,
+			alias,
+			issuerURL,
+			discoveryURL: discoveryURL ?? ''
+		}));
 	let saved = $state.raw(untrack(() => configuration));
 	let rows = $state(untrack(() => makeRows(configuration.externalSubjectTokenIssuers)));
 	let saving = $state(false);
 	let error = $state('');
 	let notice = $state('');
 	const addButtonId = `${id}-add`;
-	let issuers = $derived(rows.map(({ alias, issuerURL }) => ({ alias, issuerURL })));
+	let issuers = $derived(
+		rows.map(({ alias, issuerURL, discoveryURL }) => ({
+			alias,
+			issuerURL,
+			discoveryURL: discoveryURL || null
+		}))
+	);
 	let dirty = $derived(
 		issuers.length !== saved.externalSubjectTokenIssuers.length ||
 			issuers.some(
 				(issuer, index) =>
 					issuer.alias !== saved.externalSubjectTokenIssuers[index]?.alias ||
-					issuer.issuerURL !== saved.externalSubjectTokenIssuers[index]?.issuerURL
+					issuer.issuerURL !== saved.externalSubjectTokenIssuers[index]?.issuerURL ||
+					issuer.discoveryURL !== saved.externalSubjectTokenIssuers[index]?.discoveryURL
 			)
 	);
 
@@ -37,6 +49,7 @@
 					externalSubjectTokenIssuers {
 						alias
 						issuerURL
+						discoveryURL
 					}
 				}
 			}
@@ -45,7 +58,7 @@
 
 	async function addIssuer() {
 		const rowId = nextId++;
-		rows.push({ id: rowId, alias: '', issuerURL: '' });
+		rows.push({ id: rowId, alias: '', issuerURL: '', discoveryURL: '' });
 		await tick();
 		document.getElementById(`${id}-alias-${rowId}`)?.focus();
 	}
@@ -140,6 +153,14 @@
 				maxlength={2048}
 				required
 			/>
+			<TextField
+				label="Discovery URL (optional)"
+				size="small"
+				type="url"
+				bind:value={row.discoveryURL}
+				placeholder="https://example.com/.well-known/openid-configuration"
+				maxlength={2048}
+			/>
 			<Button
 				type="button"
 				variant="tertiary"
@@ -188,7 +209,7 @@
 
 	.issuer {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+		grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 2fr)) auto;
 		align-items: end;
 		gap: var(--nais-space-12);
 		min-width: 0;

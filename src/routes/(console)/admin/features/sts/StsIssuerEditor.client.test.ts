@@ -18,8 +18,12 @@ afterEach(async () => {
 });
 
 it('keeps unsaved issuers on failure and uses the returned revision on the next edit', async () => {
-	const original = { alias: 'identity', issuerURL: 'https://identity.example.com/' };
-	const updated = { ...original, issuerURL: 'https://identity.example.com:443/mock/' };
+	const original = {
+		alias: 'identity',
+		issuerURL: 'https://identity.example.com/',
+		discoveryURL: 'https://oidc.example.com/.well-known/openid-configuration'
+	};
+	const updated = { ...original, discoveryURL: null };
 	mutate
 		.mockResolvedValueOnce({ errors: [{ message: 'Save failed' }] })
 		.mockResolvedValueOnce({
@@ -51,15 +55,19 @@ it('keeps unsaved issuers on failure and uses the returned revision on the next 
 	aliasInput.value = 'invalid alias';
 	expect(aliasInput.checkValidity()).toBe(false);
 	aliasInput.value = original.alias;
-	const input = form.querySelector<HTMLInputElement>('input[type="url"]')!;
-	input.value = updated.issuerURL;
+	const label = Array.from(form.querySelectorAll('label')).find((label) =>
+		label.textContent?.includes('Discovery URL')
+	);
+	const input = label?.control as HTMLInputElement;
+	expect(input.value).toBe(original.discoveryURL);
+	input.value = '';
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 	const submit = () => form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
 
 	submit();
 	await vi.waitFor(() => expect(form.textContent).toContain('Save failed'));
-	expect(input.value).toBe(updated.issuerURL);
+	expect(input.value).toBe('');
 	expect(mutate).toHaveBeenNthCalledWith(1, {
 		input: { environment: 'dev', revision: '1', externalSubjectTokenIssuers: [updated] }
 	});
