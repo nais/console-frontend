@@ -1,8 +1,66 @@
+import { dev } from '$app/env';
 import { GITHUB_ORGANIZATION, GRAPHQL_ENDPOINT, TENANT_NAME } from '$app/env/private';
 import { logger } from '#lib/logger.js';
 import { loginHref } from '#lib/loginReturn.js';
 import { readConsoleUser } from '#lib/server/consoleSession.js';
-import type { Handle, HandleFetch } from '@sveltejs/kit';
+import type { Handle, HandleFetch, HandleServerError, RequestEvent } from '@sveltejs/kit';
+
+const errorTypes = new Map([
+	[TypeError.prototype, 'TypeError'],
+	[ReferenceError.prototype, 'ReferenceError'],
+	[SyntaxError.prototype, 'SyntaxError'],
+	[RangeError.prototype, 'RangeError']
+]);
+
+function requestLogFields(event: RequestEvent, status: number) {
+	return { routeId: event.route.id, method: event.request.method, status };
+}
+
+function errorLogFields(event: RequestEvent, status: number) {
+	const { requestStartedAt } = event.locals;
+	return {
+		...requestLogFields(event, status),
+		...(requestStartedAt === undefined
+			? {}
+			: { timeToErrorMs: Math.round(performance.now() - requestStartedAt) })
+	};
+}
+
+function exceptionLogFields(error: unknown) {
+	if (!Error.isError(error)) return {};
+
+	const errorType = errorTypes.get(Object.getPrototypeOf(error));
+	const fields = errorType ? { errorType } : {};
+	if (!dev) return fields;
+
+	try {
+		const stack = error.stack;
+		const frames =
+			typeof stack === 'string'
+				? stack
+						.split('\n')
+						.filter((line) => line.startsWith('    at '))
+						.join('\n')
+				: '';
+		return frames ? { ...fields, stack: frames } : fields;
+	} catch {
+		return { ...fields, stackUnavailable: true };
+	}
+}
+
+export const handleError: HandleServerError = ({ error, event, status }) => {
+	if (status < 500) return;
+
+	logger.error(
+		{
+			...errorLogFields(event, status),
+			event: 'unexpected_server_error',
+			...exceptionLogFields(error)
+		},
+		'Unexpected server error'
+	);
+	event.locals.serverErrorLogged = true;
+};
 
 export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const targetGraphqlEndpoint = GRAPHQL_ENDPOINT;
@@ -47,12 +105,20 @@ async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
 
 	const routeId = event.route.id;
 	if (requiresAuthentication(routeId)) {
-		try {
-			event.locals.user = await readConsoleUser(event);
-		} catch (error) {
-			logger.error({ err: error }, 'Unable to verify the Console session');
+		const session = await readConsoleUser(event).catch(() => ({ failure: 'unexpected' }) as const);
+		if ('failure' in session) {
+			logger.error(
+				{
+					...errorLogFields(event, 503),
+					event: 'session_verification_failed',
+					failure: session.failure
+				},
+				'Unable to verify the Console session'
+			);
+			event.locals.serverErrorLogged = true;
 			return new Response('Unable to verify the session. Try again shortly.', { status: 503 });
 		}
+		event.locals.user = session.user;
 
 		if (!event.locals.user) {
 			const { method } = event.request;
@@ -74,7 +140,8 @@ async function routeRequest({ event, resolve }: Parameters<Handle>[0]) {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-	const startTime = Date.now();
+	const startTime = performance.now();
+	event.locals.requestStartedAt = startTime;
 
 	event.locals.tenantName = TENANT_NAME || '';
 	event.locals.githubOrganization = GITHUB_ORGANIZATION || '';
@@ -103,21 +170,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-	const duration = Date.now() - startTime;
+	const { status } = response;
+	if (event.locals.serverErrorLogged && (status >= 500 || (event.isDataRequest && response.ok))) {
+		return response;
+	}
 
+	const duration = Math.round(performance.now() - startTime);
 	// Only log errors or slow requests
-	if (response.status >= 400 || duration > 1000) {
-		const logData = {
-			method: event.request.method,
-			url: event.url.pathname + event.url.search,
-			status: response.status,
-			duration,
-			userAgent: event.request.headers.get('user-agent')
-		};
+	if (status >= 400 || duration > 1000) {
+		const logData = { ...requestLogFields(event, status), duration };
 
-		if (response.status >= 500) {
+		if (status >= 500) {
 			logger.error(logData, 'request failed');
-		} else if (response.status >= 400) {
+		} else if (status >= 400) {
 			logger.warn(logData, 'request failed');
 		} else {
 			logger.info(logData, 'slow request');

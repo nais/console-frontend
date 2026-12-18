@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { logger } = vi.hoisted(() => ({
+const { environment, logger } = vi.hoisted(() => ({
+	environment: { dev: false },
 	logger: {
 		error: vi.fn(),
 		info: vi.fn(),
@@ -13,10 +14,10 @@ vi.mock('$app/env/private', () => ({
 	GRAPHQL_ENDPOINT: 'http://api.example.com/graphql',
 	TENANT_NAME: 'tenant'
 }));
-vi.mock('$app/env', () => ({ dev: false }));
+vi.mock('$app/env', () => environment);
 vi.mock('#lib/logger.js', () => ({ logger }));
 
-import { handle, handleFetch } from './hooks.server';
+import { handle, handleError, handleFetch } from './hooks.server';
 
 function handleFetchEvent(url: string, cookie?: string) {
 	return {
@@ -40,12 +41,15 @@ function handleEvent(
 		cookie?: string;
 		isDataRequest?: boolean;
 		accept?: string;
+		authorization?: string;
+		body?: string;
 	} = {}
 ) {
 	const url = new URL(`https://console.example.com${path}`);
 	const requestHeaders = new Headers({ 'user-agent': 'test-agent' });
 	if (options.cookie) requestHeaders.set('cookie', options.cookie);
 	if (options.accept) requestHeaders.set('accept', options.accept);
+	if (options.authorization) requestHeaders.set('authorization', options.authorization);
 	const event = {
 		fetch: vi.fn<typeof fetch>(),
 		locals: {},
@@ -53,7 +57,8 @@ function handleEvent(
 		isDataRequest: options.isDataRequest ?? false,
 		request: new Request(url, {
 			method: options.method,
-			headers: requestHeaders
+			headers: requestHeaders,
+			body: options.body
 		}),
 		url
 	};
@@ -90,10 +95,11 @@ describe('handleFetch', () => {
 
 describe('handle', () => {
 	beforeEach(() => {
-		vi.spyOn(Date, 'now').mockReturnValue(1_000);
+		vi.spyOn(performance, 'now').mockReturnValue(1_000);
 	});
 
 	afterEach(() => {
+		environment.dev = false;
 		vi.restoreAllMocks();
 		vi.clearAllMocks();
 	});
@@ -110,7 +116,7 @@ describe('handle', () => {
 		expect(logger.warn).toHaveBeenCalledWith(
 			expect.objectContaining({
 				status: 400,
-				url: '//untrusted.example/team/nais'
+				routeId: null
 			}),
 			'request failed'
 		);
@@ -243,13 +249,32 @@ describe('handle', () => {
 		);
 	});
 
+	const lookupTimeout = new DOMException('Private timeout detail', 'TimeoutError');
+
 	it.each([
-		{ name: 'HTTP 503', reply: () => new Response(null, { status: 503 }) },
-		{ name: 'unexpected HTTP 403', reply: () => new Response(null, { status: 403 }) },
-		{ name: 'invalid JSON', reply: () => new Response('not json') },
-		{ name: 'missing identity', reply: () => Response.json({ data: { me: null } }) },
+		{
+			name: 'HTTP 503',
+			failure: 'upstream_http',
+			reply: () => new Response(null, { status: 503 })
+		},
+		{
+			name: 'unexpected HTTP 403',
+			failure: 'upstream_http',
+			reply: () => new Response(null, { status: 403 })
+		},
+		{
+			name: 'invalid JSON',
+			failure: 'invalid_response',
+			reply: () => new Response('synthetic-sensitive-upstream-body')
+		},
+		{
+			name: 'missing identity',
+			failure: 'missing_identity',
+			reply: () => Response.json({ data: { me: null } })
+		},
 		{
 			name: 'mixed GraphQL errors',
+			failure: 'graphql_errors',
 			reply: () =>
 				Response.json({
 					errors: [{ message: 'Unauthorized' }, { message: 'Database unavailable' }]
@@ -257,26 +282,54 @@ describe('handle', () => {
 		},
 		{
 			name: 'network failure',
+			failure: 'fetch_failed',
 			reply: () => Promise.reject(new TypeError('fetch failed'))
 		},
 		{
-			name: 'timeout',
-			reply: () => Promise.reject(new DOMException('Session lookup timed out', 'TimeoutError'))
+			name: 'unrelated timeout exception',
+			failure: 'fetch_failed',
+			reply: () => Promise.reject(new DOMException('Unrelated timeout', 'TimeoutError'))
+		},
+		{
+			name: 'session lookup deadline',
+			failure: 'timeout',
+			reply: () => Promise.reject(lookupTimeout),
+			timeoutReason: lookupTimeout
+		},
+		{
+			name: 'unexpected malformed session envelope',
+			failure: 'unexpected',
+			reply: () => Response.json(null)
 		}
-	])('reports $name as an upstream failure, not a signed-out session', async ({ reply }) => {
+	])('reports $name as a session failure, not a signed-out session', async (testCase) => {
+		const { reply, failure } = testCase;
 		const input = handleEvent(200, undefined, '/future-page', {
 			route: '/future-page',
 			cookie: 'session=abc'
 		});
-		vi.mocked(input.event.fetch).mockImplementation(async () => reply());
+		const clock = vi.mocked(performance.now);
+		if ('timeoutReason' in testCase) {
+			vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort(testCase.timeoutReason));
+		}
+		vi.mocked(input.event.fetch).mockImplementation(async () => {
+			clock.mockReturnValue(1_042);
+			return reply();
+		});
 		const response = await handle(input);
 		expect(response.status).toBe(503);
 		expect(response.headers.has('Location')).toBe(false);
 		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
 		expect(await response.text()).toBe('Unable to verify the session. Try again shortly.');
 		expect(input.resolve).not.toHaveBeenCalled();
-		expect(logger.error).toHaveBeenCalledWith(
-			{ err: expect.any(Error) },
+		expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+			{
+				event: 'session_verification_failed',
+				routeId: '/future-page',
+				method: 'GET',
+				status: 503,
+				timeToErrorMs: 42,
+				failure
+			},
 			'Unable to verify the Console session'
 		);
 	});
@@ -309,7 +362,8 @@ describe('handle', () => {
 
 		expect(input.event.locals).toEqual({
 			githubOrganization: 'nais',
-			tenantName: 'tenant'
+			tenantName: 'tenant',
+			requestStartedAt: 1_000
 		});
 		expect(input.resolve).toHaveBeenCalledWith(
 			input.event,
@@ -355,21 +409,132 @@ describe('handle', () => {
 
 		await handle(input);
 
-		expect(logger[method]).toHaveBeenCalledWith(
+		expect(logger[method]).toHaveBeenCalledExactlyOnceWith(
 			{
 				duration: 0,
 				method: 'GET',
 				status,
-				url: '/team/nais?tab=apps',
-				userAgent: 'test-agent'
+				routeId: null
 			},
 			'request failed'
 		);
 	});
 
+	it.each([
+		{ status: 500, isDataRequest: false },
+		{ status: 200, isDataRequest: true }
+	])(
+		'logs an unexpected error once for HTTP $status without reading exception details',
+		async ({ status, isDataRequest }) => {
+			const routeId = '/(console)/team/[team]';
+			const input = handleEvent(status, undefined, '/team/private-team?filter=private-query', {
+				route: routeId,
+				method: 'POST',
+				isDataRequest,
+				cookie: 'session=private-cookie',
+				authorization: 'Bearer private-token',
+				body: 'private-body'
+			});
+			vi.mocked(input.event.fetch).mockResolvedValue(
+				Response.json({ data: { me: { __typename: 'User', id: 'private-user' } } })
+			);
+			const stack = vi.fn(() => 'private-stack');
+			const error = Object.assign(
+				new TypeError('private-message', { cause: new Error('private-cause') }),
+				{ name: 'private-name', extra: 'private-extra' }
+			);
+			Object.defineProperty(error, 'stack', { get: stack });
+			vi.mocked(input.resolve).mockImplementation(async (event) => {
+				vi.mocked(performance.now).mockReturnValue(2_250);
+				await handleError({ error, event, status: 500, message: 'Internal Error' });
+				vi.mocked(performance.now).mockReturnValue(3_000);
+				return new Response('Internal Error', { status });
+			});
+
+			const response = await handle(input);
+
+			expect(response.status).toBe(status);
+			expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+			expect(await response.text()).toBe('Internal Error');
+			expect(stack).not.toHaveBeenCalled();
+			expect(logger.info).not.toHaveBeenCalled();
+			expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+				{
+					event: 'unexpected_server_error',
+					routeId,
+					method: 'POST',
+					status: 500,
+					timeToErrorMs: 1_250,
+					errorType: 'TypeError'
+				},
+				'Unexpected server error'
+			);
+		}
+	);
+
+	it.each([400, 404])('does not add an unexpected-error log for a Kit %i', async (status) => {
+		const input = handleEvent(status);
+		vi.mocked(input.resolve).mockImplementation(async (event) => {
+			await handleError({
+				error: new Error('private-message'),
+				event,
+				status,
+				message: 'Client error'
+			});
+			return new Response(null, { status });
+		});
+
+		const response = await handle(input);
+
+		expect(response.status).toBe(status);
+		expect(logger.error).not.toHaveBeenCalled();
+		expect(logger.warn).toHaveBeenCalledOnce();
+	});
+
+	it('does not classify a thrown object that imitates an Error', async () => {
+		const { event } = handleEvent();
+		const error = new Proxy(Object.create(TypeError.prototype), {
+			get: () => {
+				throw new Error('Unexpected read');
+			},
+			getPrototypeOf: () => {
+				throw new Error('Unexpected prototype read');
+			}
+		});
+
+		await handleError({ error, event, status: 500, message: 'Internal Error' });
+
+		expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+			{ event: 'unexpected_server_error', routeId: null, method: 'GET', status: 500 },
+			'Unexpected server error'
+		);
+	});
+
+	it('includes local stack frames in development without returning exception details', async () => {
+		environment.dev = true;
+		const { event } = handleEvent();
+		const error = new ReferenceError('private-message');
+		error.stack = 'ReferenceError: private-message\n    at syntheticLoad (load.ts:1:1)';
+
+		expect(
+			await handleError({ error, event, status: 500, message: 'Internal Error' })
+		).toBeUndefined();
+		expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+			{
+				event: 'unexpected_server_error',
+				routeId: null,
+				method: 'GET',
+				status: 500,
+				errorType: 'ReferenceError',
+				stack: '    at syntheticLoad (load.ts:1:1)'
+			},
+			'Unexpected server error'
+		);
+	});
+
 	it('logs successful requests that take longer than one second', async () => {
-		vi.spyOn(Date, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(2_001);
-		const input = handleEvent();
+		vi.mocked(performance.now).mockReturnValueOnce(1_000).mockReturnValueOnce(2_001);
+		const input = handleEvent(200, undefined, '/login', { route: '/login', isDataRequest: true });
 
 		await handle(input);
 
