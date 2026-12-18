@@ -28,8 +28,8 @@ importers:
         specifier: 6.44.2
         version: 6.44.2
       '@layerstack/utils':
-        specifier: 2.0.0-next.19
-        version: 2.0.0-next.19
+        specifier: 2.0.0-next.20
+        version: 2.0.0-next.20
       '@nais/ui':
         specifier: workspace:*
         version: link:packages/ui
@@ -801,6 +801,9 @@ packages:
 
   '@layerstack/utils@2.0.0-next.19':
     resolution: {integrity: sha512-HyXCEz9pge4rFWklrSgFr3YIwdE1gP8WM6GPetmnKPDfYLF1/oetRFKI9FqiE+dw4brnULGPKJsVhjM3vQfD4A==}
+
+  '@layerstack/utils@2.0.0-next.20':
+    resolution: {integrity: sha512-/r2ufC9yNrUsT9/txwo8pUKnboQT8PiDaERMOhAcFU6GmmpGfd2kYT/s4JLCfbI4DMnoRzEalN6mfSdfvFAu0A==}
 
   '@lezer/common@1.5.2':
     resolution: {integrity: sha512-sxQE460fPZyU3sdc8lafxiPwJHBzZRy/udNFynGQky1SePYBdhkBl1kOagA9uT3pxR8K09bOrmTUqA9wb/PjSQ==}
@@ -3818,6 +3821,12 @@ snapshots:
       '@layerstack/utils': 2.0.0-next.19
 
   '@layerstack/utils@2.0.0-next.19':
+    dependencies:
+      d3-array: 3.2.5
+      d3-time: 3.1.1
+      d3-time-format: 4.1.1
+
+  '@layerstack/utils@2.0.0-next.20':
     dependencies:
       d3-array: 3.2.5
       d3-time: 3.1.1

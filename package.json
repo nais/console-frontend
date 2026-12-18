@@ -72,7 +72,7 @@
 		"@codemirror/state": "6.7.6",
 		"@codemirror/theme-one-dark": "6.1.3",
 		"@codemirror/view": "6.44.2",
-		"@layerstack/utils": "2.0.0-next.19",
+		"@layerstack/utils": "2.0.0-next.20",
 		"@nais/ui": "workspace:*",
 		"@prometheus-io/codemirror-promql": "0.316.0",
 		"@slack/types": "3.3.1",
