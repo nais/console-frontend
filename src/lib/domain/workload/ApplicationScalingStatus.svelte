@@ -35,7 +35,7 @@
 				<div><Tag size="small" variant={presentation.variant}>{presentation.label}</Tag></div>
 				<p>{status.message}</p>
 			{:else}
-				<p>Automatic scaling is not set up for this application.</p>
+				<p>Automatic scaling status is unavailable.</p>
 			{/if}
 
 			<dl>
