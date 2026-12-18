@@ -4,8 +4,8 @@
 	import Collection from '#lib/ui/Collection.svelte';
 	import GraphErrors from '#lib/ui/GraphErrors.svelte';
 	import ListItem from '#lib/ui/ListItem.svelte';
-	import { Button, ShSpinner } from '#lib/shadcn/ui/index.js';
-	import { onMount } from 'svelte';
+	import { Alert, Button, ShSpinner } from '#lib/shadcn/ui/index.js';
+	import { onDestroy, onMount } from 'svelte';
 
 	interface Props {
 		runsQuery: JobRunsListStore;
@@ -15,35 +15,115 @@
 
 	let { runsQuery, jobPath, ondelete }: Props = $props();
 
+	type Operation = 'pagination' | 'refresh';
+
+	let runs = $derived($runsQuery.data?.team?.environment?.job?.runs);
+	let pending = $state<Operation | null>(null);
+	let active: Promise<void> | undefined;
+	let refreshRequested = false;
+	let destroyed = false;
+	let partialPageErrors = $state.raw<{ message: string }[] | null>(null);
+	let pageFailure = $state.raw<{ cursor: string | null; errors: { message: string }[] } | null>(
+		null
+	);
+	let loadError = $state<string | null>(null);
+	const errors = $derived(loadError ? [{ message: loadError }] : $runsQuery.errors);
+	const paginationErrors = $derived(
+		runs?.pageInfo.hasNextPage && pageFailure?.cursor === runs.pageInfo.endCursor
+			? pageFailure?.errors
+			: null
+	);
+
 	onMount(() => {
-		const interval = setInterval(() => refetch(), 10_000);
+		const interval = setInterval(() => {
+			if (!pending) void refetch();
+		}, 10_000);
 		return () => clearInterval(interval);
 	});
 
+	onDestroy(() => {
+		destroyed = true;
+	});
+
 	export async function refetch() {
-		try {
-			await runsQuery.fetch({ policy: 'NetworkOnly' });
-			loadError = null;
-		} catch {
-			loadError = 'Could not refresh job runs.';
+		if (destroyed) return;
+		if (active) {
+			refreshRequested = true;
+			await active;
+		} else {
+			await start('refresh');
 		}
 	}
 
-	let runs = $derived($runsQuery.data?.team?.environment?.job?.runs);
-	let loadingMore = $state(false);
-	let paginationErrors = $state<{ message: string }[] | null>(null);
-	let loadError = $state<string | null>(null);
-	const errors = $derived(loadError ? [{ message: loadError }] : $runsQuery.errors);
+	function start(operation: Operation) {
+		pending = operation;
+		active = run(operation, runsQuery);
+		return active;
+	}
 
-	async function loadMore() {
-		loadingMore = true;
-		paginationErrors = null;
+	async function run(operation: Operation, query: JobRunsListStore) {
 		try {
-			paginationErrors = (await runsQuery.loadNextPage()).errors;
-		} catch {
-			paginationErrors = [{ message: 'Could not load more job runs.' }];
+			if (operation === 'pagination') await loadPage(query);
+			else await refreshRuns(query);
+
+			while (!destroyed && refreshRequested) {
+				refreshRequested = false;
+				pending = 'refresh';
+				await refreshRuns(runsQuery);
+			}
 		} finally {
-			loadingMore = false;
+			refreshRequested = false;
+			pending = null;
+			active = undefined;
+		}
+	}
+
+	function isCurrent(query: JobRunsListStore) {
+		return !destroyed && query === runsQuery;
+	}
+
+	async function refreshRuns(query: JobRunsListStore) {
+		try {
+			await query.fetch({ policy: 'NetworkOnly' });
+			if (isCurrent(query)) loadError = null;
+		} catch {
+			if (isCurrent(query)) loadError = 'Could not refresh job runs.';
+		}
+	}
+
+	function loadMore() {
+		if (destroyed || pending || $runsQuery.fetching || !runs?.pageInfo.hasNextPage) return;
+		void start('pagination');
+	}
+
+	async function loadPage(query: JobRunsListStore) {
+		const cursor = runs?.pageInfo.endCursor ?? null;
+		try {
+			const result = await query.loadNextPage();
+			if (!isCurrent(query)) return;
+
+			const next = result.data?.team?.environment?.job?.runs.pageInfo;
+			const accepted =
+				result.source === 'network' &&
+				next &&
+				(next.hasNextPage === false ||
+					(typeof next.endCursor === 'string' && next.endCursor !== cursor));
+			if (accepted) {
+				pageFailure = null;
+				if (result.errors?.length) partialPageErrors = result.errors;
+			} else {
+				pageFailure = {
+					cursor,
+					errors: [{ message: 'Could not load more job runs.' }, ...(result.errors ?? [])]
+				};
+			}
+		} catch {
+			if (isCurrent(query)) {
+				pageFailure = {
+					cursor,
+					errors: [{ message: 'The request to load more job runs failed.' }]
+				};
+			}
 		}
 	}
 </script>
@@ -66,18 +146,28 @@
 		{/if}
 	{/each}
 </Collection>
-{#if runs?.pageInfo.hasNextPage}
+{#if partialPageErrors || paginationErrors || runs?.pageInfo.hasNextPage}
 	<div class="load-more">
+		{#if partialPageErrors}
+			<Alert variant="warning" size="small">
+				Some job run data could not be loaded. Available results are shown.
+				{#each new Set(partialPageErrors.map(({ message }) => message)) as message (message)}
+					<div>{message}</div>
+				{/each}
+			</Alert>
+		{/if}
 		<GraphErrors size="small" errors={paginationErrors} />
-		<Button
-			variant="tertiary"
-			size="small"
-			onclick={loadMore}
-			loading={loadingMore}
-			disabled={$runsQuery.fetching}
-		>
-			Load more runs
-		</Button>
+		{#if runs?.pageInfo.hasNextPage}
+			<Button
+				variant="tertiary"
+				size="small"
+				onclick={loadMore}
+				loading={pending === 'pagination'}
+				disabled={pending !== null || $runsQuery.fetching}
+			>
+				{paginationErrors ? 'Retry loading runs' : 'Load more runs'}
+			</Button>
+		{/if}
 	</div>
 {/if}
 

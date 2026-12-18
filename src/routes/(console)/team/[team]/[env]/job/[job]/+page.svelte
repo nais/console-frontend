@@ -54,6 +54,7 @@
 
 	let jobName = $derived(page.params.job);
 	let environment = $derived(page.params.env);
+	const jobPath = $derived(`/team/${teamSlug}/${environment}/job/${jobName}`);
 
 	let criticalEdges = $derived(
 		job?.issues.edges.filter((e) => e.node.severity === 'CRITICAL') ?? []
@@ -73,6 +74,8 @@
 
 	const confirmDeleteRun = async () => {
 		if (!jobName || !environment) return;
+		const origin = jobPath;
+		const runList = runsComponent;
 
 		const resp = await deleteJobRunMutation.mutate({
 			teamSlug,
@@ -82,9 +85,12 @@
 
 		if ($deleteJobRunMutation.errors) return;
 		if (!resp.data?.deleteJobRun.success) return;
+		if (jobPath !== origin) return;
 
 		deleteRunName = '';
-		setTimeout(() => runsComponent?.refetch(), 500);
+		setTimeout(() => {
+			if (jobPath === origin) void runList?.refetch();
+		}, 500);
 	};
 </script>
 
@@ -134,12 +140,14 @@
 					loading={jobFetching}
 				/>
 				{#if teamSlug && environment && jobName}
-					<Runs
-						bind:this={runsComponent}
-						runsQuery={JobRunsList}
-						jobPath="/team/{teamSlug}/{environment}/job/{jobName}"
-						ondelete={viewerIsMember ? handleDeleteRun : undefined}
-					/>
+					{#key jobPath}
+						<Runs
+							bind:this={runsComponent}
+							runsQuery={JobRunsList}
+							{jobPath}
+							ondelete={viewerIsMember ? handleDeleteRun : undefined}
+						/>
+					{/key}
 				{/if}
 				<SurfaceCard>
 					<div class="configuration-section">
