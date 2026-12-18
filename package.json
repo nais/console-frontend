@@ -20,7 +20,7 @@
 		"prepare": "svelte-kit sync",
 		"preview": "vite preview",
 		"test": "vitest",
-		"test:browser": "pnpm --filter @nais/ui build && playwright test",
+		"test:browser": "playwright test",
 		"test:package": "node scripts/check-ui-package.mjs",
 		"changeset": "changeset",
 		"release:version": "changeset version && pnpm install --lockfile-only --ignore-scripts && prettier --write packages/ui/package.json packages/ui/CHANGELOG.md pnpm-lock.yaml",
