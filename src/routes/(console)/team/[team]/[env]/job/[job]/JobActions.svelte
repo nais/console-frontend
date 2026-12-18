@@ -77,7 +77,10 @@
 		}
 	`);
 
+	const unconfirmedTrigger =
+		'Unable to confirm the trigger. The run may have started. Check the job run list before trying again.';
 	let triggerOpen = $state(false);
+	let triggerPending = $state(false);
 	let showManifest = $state(false);
 	let runName = $state('');
 	let runNameError = $derived(validateJobRunName(runName));
@@ -88,22 +91,59 @@
 	};
 
 	const submitTrigger = async (): Promise<{ ok: boolean; message: string }> => {
+		if (triggerPending) {
+			return { ok: false, message: 'A trigger request is already in progress.' };
+		}
 		if (runNameError) {
 			return { ok: false, message: runNameError };
 		}
 		if (!jobName || !environment || !teamSlug) {
 			return { ok: false, message: 'Job name or environment is not defined.' };
 		}
-		const result = await triggerRunMutation.mutate({
-			jobName,
-			environment,
-			teamSlug,
-			runName
-		});
-		if (result.errors) {
-			return { ok: false, message: result.errors.map((e) => e.message).join(', ') };
+		const submittedRunName = runName;
+		triggerPending = true;
+		try {
+			const { data, errors } = await triggerRunMutation.mutate({
+				jobName,
+				environment,
+				teamSlug,
+				runName: submittedRunName
+			});
+			if (
+				errors?.length &&
+				!data &&
+				errors.every(
+					({ path, extensions }) =>
+						!path?.length &&
+						(extensions?.code === 'GRAPHQL_PARSE_FAILED' ||
+							extensions?.code === 'GRAPHQL_VALIDATION_FAILED')
+				)
+			) {
+				return { ok: false, message: errors[0].message };
+			}
+
+			const confirmedRun = data?.triggerJob?.jobRun;
+			if (
+				typeof confirmedRun?.id !== 'string' ||
+				!confirmedRun.id ||
+				confirmedRun.name !== submittedRunName
+			) {
+				return { ok: false, message: unconfirmedTrigger };
+			}
+			const message = `Successfully triggered run "${submittedRunName}".`;
+			if (!errors?.length) {
+				return { ok: true, message };
+			}
+			if (errors.every(({ path }) => path?.[0] === 'triggerJob' && path[1] === 'job')) {
+				return { ok: true, message: `${message} Job details could not be refreshed.` };
+			}
+			return { ok: false, message: unconfirmedTrigger };
+		} catch (error) {
+			console.error('Unable to confirm the job trigger:', error);
+			return { ok: false, message: unconfirmedTrigger };
+		} finally {
+			triggerPending = false;
 		}
-		return { ok: true, message: `Successfully triggered run "${runName}".` };
 	};
 </script>
 
@@ -123,7 +163,7 @@
 		{#if viewerIsMember}
 			<ActionMenuItem
 				icon={PlayIcon}
-				disabled={job?.deletionStartedAt !== null}
+				disabled={triggerPending || job?.deletionStartedAt !== null}
 				onselect={openTrigger}
 			>
 				Trigger run
@@ -152,7 +192,11 @@
 	</ActionMenu>
 </HeaderActions>
 
-<ActionConfirm bind:open={triggerOpen} onconfirm={submitTrigger} confirmDisabled={!!runNameError}>
+<ActionConfirm
+	bind:open={triggerOpen}
+	onconfirm={submitTrigger}
+	confirmDisabled={triggerPending || !!runNameError}
+>
 	{#snippet header()}
 		<Heading as="h2" size="medium">Trigger run</Heading>
 	{/snippet}
