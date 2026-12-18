@@ -545,6 +545,55 @@ test('authenticated SSR is reused during hydration and pathname navigation is ve
 	expect(operations.filter((name) => name === 'TenantActivityLog')).toHaveLength(1);
 });
 
+test('reconciler logs reload the document after losing pagination cursors', async ({
+	page,
+	auth
+}) => {
+	await auth.session('valid-admin');
+	const id = 'reconciler-recovery';
+	const destination = `/admin/reconcilerLogs/${id}?keep=1`;
+	const pagingRequests: unknown[] = [];
+	page.on('request', (request) => {
+		if (request.method() !== 'POST' || new URL(request.url()).pathname !== '/graphql') return;
+		const payload: { operationName?: string; variables?: unknown } | null = request.postDataJSON();
+		if (payload?.operationName === 'ReconcilerLogs') pagingRequests.push(payload.variables);
+	});
+
+	await page.goto(`${destination}#logs`);
+	await hydrated(page);
+	const firstLog = page.getByText('Reconciler log 1', { exact: true });
+	const nextLog = page.getByText('Reconciler log 21', { exact: true });
+	const next = page.getByRole('button', { name: 'Next page' });
+	await expect(firstLog).toBeVisible();
+	await next.click();
+	await expect(nextLog).toBeVisible();
+	await next.click();
+
+	const alert = page
+		.getByRole('alert')
+		.filter({ hasText: 'Could not load the requested reconciler logs.' });
+	const recover = alert.getByRole('link', { name: 'Load first page' });
+	await expect(recover).toHaveAttribute('href', destination);
+	await Promise.all([
+		page.waitForRequest(
+			(request) => request.isNavigationRequest() && request.url() === `${origin}${destination}`
+		),
+		recover.click()
+	]);
+	await hydrated(page);
+	await expect(firstLog).toBeVisible();
+	await expect(alert).toHaveCount(0);
+
+	await next.click();
+	await expect(nextLog).toBeVisible();
+	await page.getByRole('button', { name: 'Previous page' }).click();
+	await expect(firstLog).toBeVisible();
+	expect(pagingRequests).toEqual(
+		['20', '40', '20', null].map((after) => ({ id, first: 20, after, before: null, last: null }))
+	);
+	expect((await auth.operations()).filter((name) => name === 'ReconcilerLogs')).toHaveLength(6);
+});
+
 test('service account roles render on the server and update across edits and navigation', async ({
 	page,
 	auth

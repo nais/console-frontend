@@ -411,6 +411,62 @@ async function serve(request, response) {
 		case 'OnboardingTeams':
 			json(response, { data: { teams: { __typename: 'TeamConnection', edges: [], pageInfo } } });
 			return;
+		case 'ReconcilerLogs': {
+			const { id: reconciler, first, after } = variables;
+			if (after === '40') {
+				json(response, {
+					data: { node: null },
+					errors: [
+						{ message: 'Team lookup failed', path: ['node', 'errors', 'edges', 0, 'node', 'team'] }
+					]
+				});
+				return;
+			}
+			const start = Number(after ?? 0);
+			const end = Math.min(start + first, 41);
+			json(response, {
+				data: {
+					node: {
+						__typename: 'Reconciler',
+						id: reconciler,
+						displayName: reconciler,
+						name: reconciler,
+						description: '',
+						enabled: true,
+						errors: {
+							__typename: 'ReconcilerErrorConnection',
+							pageInfo: {
+								...pageInfo,
+								hasNextPage: end < 41,
+								hasPreviousPage: start > 0,
+								startCursor: String(start + 1),
+								endCursor: String(end),
+								totalCount: 41,
+								pageStart: start + 1,
+								pageEnd: end
+							},
+							edges: Array.from({ length: end - start }, (_, offset) => {
+								const position = start + offset + 1;
+								const id = `${reconciler}-${position}`;
+								return {
+									__typename: 'ReconcilerErrorEdge',
+									cursor: String(position),
+									node: {
+										__typename: 'ReconcilerError',
+										id,
+										correlationID: id,
+										createdAt: '2026-01-01T10:00:00Z',
+										message: `Reconciler log ${position}`,
+										team: { __typename: 'Team', id: 'auth-test-team', slug: 'auth-test-team' }
+									}
+								};
+							})
+						}
+					}
+				}
+			});
+			return;
+		}
 		case 'TenantActivityLog':
 			json(response, { data: { activityLog: memberActivityLog(variables) } });
 			return;
