@@ -110,9 +110,19 @@ tests depend on generated artifacts.
 | Check authentication or SSR isolation | `pnpm run test:browser --project=authentication` exercises the built app with a local GraphQL/OAuth test double. Also run the affected Vitest tests.                                                   |
 | Build Console                         | `pnpm run build` builds `@nais/ui` and then the production app. See the schema warning above.                                                                                                          |
 
-By default [Playwright](playwright.config.ts) starts both the isolated component fixture and the authentication server, even for a filtered run. This builds the full app and uses local ports `4175`–`4177`, but does not need the API proxy or a schema pull.
+By default [Playwright](playwright.config.ts) starts both fixtures, even for a filtered run. The authentication fixture builds Console first, preparing `@nais/ui` and the Houdini artifacts before the component server starts. Neither fixture needs the API proxy or a schema pull.
 
-The opt-in home hydration test uses an already-running local Console with authenticated API data and a user with team membership instead of starting fixture servers:
+Set `CONSOLE_E2E_FIXTURE` to start only the fixture you need. Playwright still handles `--project`, file and title filters:
+
+```bash
+pnpm run test:browser
+CONSOLE_E2E_FIXTURE=components pnpm run test:browser ui-package
+CONSOLE_E2E_FIXTURE=authentication pnpm run test:browser --project=authentication
+```
+
+The component-only run builds `@nais/ui`, syncs SvelteKit and generates Houdini artifacts without building Console. Add `--list` to any of these commands to discover tests without building or starting servers.
+
+The opt-in home hydration test uses an already-running local Console with authenticated API data and a user with team membership. `CONSOLE_E2E_URL` takes precedence over fixture selection:
 
 ```bash
 CONSOLE_E2E_URL=http://127.0.0.1:5173 pnpm run test:browser home-network

@@ -58,7 +58,7 @@ pnpm --filter @nais/ui exec svelte-package --watch
 ### Validate a package change
 
 - **Packed consumer:** `pnpm run test:package` packs the library and installs the tarball into a temporary standalone Svelte app outside the workspace. It checks types and builds client and SSR output using the minimum supported Svelte version. It needs access to the consumer's dependency registries, cleans up its temporary files, and does not publish anything.
-- **Browser behavior:** After `pnpm exec playwright install chromium`, run `pnpm run test:browser ui-package`. It runs the consumer fixture in Chromium with the workspace package, without Console CSS, to check forms, styling and themed overlays. This command also starts the authentication fixture and builds Console. It does not install or test the packed tarball.
+- **Browser behavior:** After `pnpm exec playwright install chromium`, run `CONSOLE_E2E_FIXTURE=components pnpm run test:browser ui-package`. It runs the consumer fixture in Chromium with the workspace package, without Console CSS, to check forms, styling and themed overlays. It does not build Console or install the packed tarball.
 
 The standalone consumer has its own checked-in lockfile and Dependabot updates. From the repository root:
 
