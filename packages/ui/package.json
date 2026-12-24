@@ -35,8 +35,8 @@
 		"svelte": "^5.57.3"
 	},
 	"dependencies": {
-		"@lucide/svelte": "1.87.0",
-		"bits-ui": "2.22.0"
+		"@lucide/svelte": "1.89.0",
+		"bits-ui": "2.24.0"
 	},
 	"devDependencies": {
 		"@sveltejs/package": "3.0.3",
@@ -44,6 +44,6 @@
 		"svelte": "5.61.1",
 		"svelte-check": "4.7.9",
 		"typescript": "6.0.3",
-		"vite": "8.4.1"
+		"vite": "8.4.2"
 	}
 }
