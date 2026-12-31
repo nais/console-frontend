@@ -35,15 +35,15 @@
 		"svelte": "^5.57.3"
 	},
 	"dependencies": {
-		"@lucide/svelte": "1.87.0",
-		"bits-ui": "2.22.0"
+		"@lucide/svelte": "1.93.0",
+		"bits-ui": "2.24.1"
 	},
 	"devDependencies": {
 		"@sveltejs/package": "3.0.3",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"svelte": "5.61.1",
-		"svelte-check": "4.7.9",
+		"svelte-check": "4.8.1",
 		"typescript": "6.0.3",
-		"vite": "8.4.1"
+		"vite": "8.4.4"
 	}
 }
