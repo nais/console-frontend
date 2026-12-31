@@ -67,7 +67,7 @@ jobs:
           //europe-north1-npm.pkg.dev/nais-io/nais-public-npm/:always-auth=true
           EOF
       - name: Create release PR or publish UI package
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # ratchet:changesets/action@v2.1.2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # ratchet:changesets/action@v2.2.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version-script: pnpm run release:version
